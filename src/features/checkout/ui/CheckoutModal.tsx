@@ -1,0 +1,461 @@
+import {
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  Loader2,
+  MessageCircle,
+  QrCode,
+  Smartphone,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import type { Order, PaymentMethod } from '@/entities/order';
+import { useAuth } from '@/features/auth';
+import { computeCartTotals, useCartStore } from '@/features/cart';
+import { useTownContext } from '@/features/town-discovery';
+import { analyticsTracker, orderRepository, paymentGateway } from '@/shared/config/container';
+import { formatPaiseToInr } from '@/shared/lib/format';
+
+const SERVICE_SLOTS = [
+  'Today, 9:00 AM – 12:00 PM',
+  'Today, 12:00 PM – 4:00 PM',
+  'Today, 4:00 PM – 8:00 PM',
+  'Tomorrow, 9:00 AM – 12:00 PM',
+];
+
+export interface CheckoutModalProps {
+  readonly isOpen: boolean;
+  readonly onClose: () => void;
+}
+
+export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
+  const { user, profile, openAuthModal } = useAuth();
+  const { userCoords } = useTownContext();
+  const { shop, items, clearCart, setDrawerOpen } = useCartStore();
+  const totals = computeCartTotals(items, shop);
+
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [buyerPhone, setBuyerPhone] = useState(profile?.phone ?? '');
+  const [serviceSlot, setServiceSlot] = useState(SERVICE_SLOTS[0] ?? 'Today, 9:00 AM – 12:00 PM');
+  const [notes, setNotes] = useState('');
+  const [isSubmitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
+  const [copiedUpi, setCopiedUpi] = useState(false);
+  const [flaggedPaid, setFlaggedPaid] = useState(false);
+
+  if (!isOpen) {
+    return null;
+  }
+
+  const resetAndClose = () => {
+    setErrorMsg(null);
+    setPlacedOrder(null);
+    setCopiedUpi(false);
+    setFlaggedPaid(false);
+    onClose();
+  };
+
+  if (!user) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4"
+      >
+        <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl">
+          <h2 className="text-base font-bold text-slate-900">Sign in to place your order</h2>
+          <p className="mt-1.5 text-xs text-slate-600">
+            Register or sign in so the shop can confirm your order and send live updates.
+          </p>
+          <div className="mt-5 flex gap-2">
+            <button
+              type="button"
+              onClick={resetAndClose}
+              className="flex-1 rounded-xl border border-slate-300 py-2.5 text-xs font-semibold text-slate-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                resetAndClose();
+                openAuthModal('signin');
+              }}
+              className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-semibold text-white"
+            >
+              Sign In
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const handleCheckout = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!shop || items.length === 0) {
+      return;
+    }
+
+    setErrorMsg(null);
+    setSubmitting(true);
+
+    const res = await orderRepository.createOrderAtomic({
+      townId: shop.townId,
+      shopId: shop.id,
+      items: items.map((item) => ({ listing_id: item.listingId, qty: item.qty })),
+      paymentMethod,
+      deliveryAddress,
+      buyerPhone: buyerPhone || profile?.phone || '',
+      deliveryLat: userCoords?.lat,
+      deliveryLng: userCoords?.lng,
+      serviceSlot: totals.hasServiceItem ? serviceSlot : undefined,
+      notes: notes || undefined,
+    });
+
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setErrorMsg(res.error.message);
+      return;
+    }
+
+    setPlacedOrder(res.value);
+    clearCart();
+    setDrawerOpen(false);
+    void analyticsTracker.track('order_placed', {
+      userId: user.id,
+      townId: shop.townId,
+      entityId: res.value.id,
+      metadata: { total_paise: res.value.total_paise, payment_method: paymentMethod },
+    });
+  };
+
+  if (placedOrder) {
+    const shopWhatsapp = placedOrder.shop?.phone_whatsapp ?? shop?.phoneWhatsapp ?? '';
+    const shopName = placedOrder.shop?.name ?? shop?.name ?? 'Shop';
+    const upiId = placedOrder.shop?.upi_id ?? shop?.upiId ?? null;
+    const whatsappUrl = paymentGateway.buildWhatsAppOrderSlipUrl(
+      placedOrder,
+      shopWhatsapp,
+      shopName,
+    );
+
+    const upiLinks = upiId
+      ? paymentGateway.buildUpiLinks({
+          upiId,
+          payeeName: shopName,
+          amountPaise: placedOrder.total_paise,
+          orderNumber: placedOrder.order_number,
+        })
+      : null;
+
+    const handleCopyUpi = async () => {
+      if (!upiId) {
+        return;
+      }
+      await navigator.clipboard.writeText(upiId);
+      setCopiedUpi(true);
+      setTimeout(() => setCopiedUpi(false), 2000);
+    };
+
+    const handleFlagPaid = async () => {
+      const res = await orderRepository.markPaymentStatus(placedOrder.id, 'PENDING_VERIFICATION');
+      if (res.ok) {
+        setFlaggedPaid(true);
+      }
+    };
+
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Order confirmation"
+        className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 sm:items-center sm:p-4"
+      >
+        <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2 text-emerald-700">
+              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+              <h2 className="text-base font-bold text-slate-900">
+                Order Placed • {placedOrder.order_number}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={resetAndClose}
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="mt-4 space-y-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+              <p className="font-bold text-slate-900">{shopName}</p>
+              <p className="mt-1">
+                Total Payable:{' '}
+                <span className="font-bold text-emerald-700">
+                  {formatPaiseToInr(placedOrder.total_paise)}
+                </span>{' '}
+                ({placedOrder.payment_method})
+              </p>
+              {placedOrder.service_slot ? (
+                <p className="mt-1 font-medium text-slate-800">
+                  Service Slot: {placedOrder.service_slot}
+                </p>
+              ) : null}
+            </div>
+
+            {placedOrder.payment_method !== 'COD' && upiLinks && upiId ? (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-center">
+                <p className="text-xs font-bold text-slate-900">
+                  Pay {formatPaiseToInr(placedOrder.total_paise)} directly to {shopName}
+                </p>
+                <div className="mt-3 inline-block rounded-xl bg-white p-3 shadow-xs">
+                  <QRCodeSVG value={upiLinks.qrPayload} size={156} />
+                </div>
+
+                <div className="mt-3 flex items-center justify-center gap-2">
+                  <code className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800">
+                    {upiId}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyUpi()}
+                    className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white"
+                  >
+                    {copiedUpi ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedUpi ? 'Copied' : 'Copy UPI ID'}
+                  </button>
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <a
+                    href={upiLinks.gpayLink}
+                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white py-2 text-xs font-semibold text-slate-900 hover:bg-slate-50"
+                  >
+                    GPay <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <a
+                    href={upiLinks.phonepeLink}
+                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white py-2 text-xs font-semibold text-slate-900 hover:bg-slate-50"
+                  >
+                    PhonePe <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+
+                {!upiLinks.isIos ? (
+                  <a
+                    href={upiLinks.genericUpiLink}
+                    className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <Smartphone className="h-3.5 w-3.5" />
+                    Open Any UPI App
+                  </a>
+                ) : null}
+
+                <button
+                  type="button"
+                  disabled={flaggedPaid}
+                  onClick={() => void handleFlagPaid()}
+                  className="mt-2 w-full rounded-xl border border-emerald-600 bg-white py-2 text-xs font-semibold text-emerald-700 disabled:opacity-60"
+                >
+                  {flaggedPaid ? 'Payment Marked for Seller Verification ✓' : "I've Paid via UPI"}
+                </button>
+              </div>
+            ) : null}
+
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              Send Order Slip on WhatsApp
+            </a>
+
+            <Link
+              to="/orders"
+              onClick={resetAndClose}
+              className="block w-full rounded-xl border border-slate-300 py-2.5 text-center text-xs font-semibold text-slate-800 hover:bg-slate-50"
+            >
+              Track Order Live &amp; Message Shop
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!shop || items.length === 0) {
+    return null;
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Checkout"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
+    >
+      <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">Checkout • {shop.name}</h2>
+            <p className="text-xs text-slate-500">
+              {totals.itemCount} item{totals.itemCount === 1 ? '' : 's'} • Total{' '}
+              {formatPaiseToInr(totals.totalPaise)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={resetAndClose}
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        <form onSubmit={(e) => void handleCheckout(e)} className="mt-4 space-y-3.5">
+          {totals.hasServiceItem ? (
+            <div>
+              <label
+                htmlFor="checkout-slot"
+                className="flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+              >
+                <CalendarClock className="h-3.5 w-3.5 text-emerald-600" />
+                Preferred Service Visit Slot *
+              </label>
+              <select
+                id="checkout-slot"
+                value={serviceSlot}
+                onChange={(e) => setServiceSlot(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-emerald-600 focus:outline-none"
+              >
+                {SERVICE_SLOTS.map((slot) => (
+                  <option key={slot} value={slot}>
+                    {slot}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
+          <div>
+            <label htmlFor="checkout-address" className="block text-xs font-semibold text-slate-700">
+              {totals.hasServiceItem ? 'Service Address & Landmark *' : 'Delivery Address *'}
+            </label>
+            <textarea
+              id="checkout-address"
+              required
+              rows={2}
+              value={deliveryAddress}
+              onChange={(e) => setDeliveryAddress(e.target.value)}
+              placeholder="House no., street, colony, landmark"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="checkout-phone" className="block text-xs font-semibold text-slate-700">
+              Contact Phone *
+            </label>
+            <input
+              id="checkout-phone"
+              type="tel"
+              required
+              value={buyerPhone}
+              onChange={(e) => setBuyerPhone(e.target.value)}
+              placeholder="98XXXXXXXX"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-emerald-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <span className="block text-xs font-semibold text-slate-700">Payment Method</span>
+            <div className="mt-1.5 grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('COD')}
+                className={`flex flex-col items-center gap-1 rounded-xl border p-2.5 text-xs font-semibold ${
+                  paymentMethod === 'COD'
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                    : 'border-slate-200 text-slate-700'
+                }`}
+              >
+                <Wallet className="h-4 w-4" />
+                Cash / COD
+              </button>
+              <button
+                type="button"
+                disabled={!shop.upiId}
+                onClick={() => setPaymentMethod('UPI_INTENT')}
+                className={`flex flex-col items-center gap-1 rounded-xl border p-2.5 text-xs font-semibold disabled:opacity-40 ${
+                  paymentMethod === 'UPI_INTENT'
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                    : 'border-slate-200 text-slate-700'
+                }`}
+              >
+                <Smartphone className="h-4 w-4" />
+                UPI App
+              </button>
+              <button
+                type="button"
+                disabled={!shop.upiId}
+                onClick={() => setPaymentMethod('UPI_QR')}
+                className={`flex flex-col items-center gap-1 rounded-xl border p-2.5 text-xs font-semibold disabled:opacity-40 ${
+                  paymentMethod === 'UPI_QR'
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                    : 'border-slate-200 text-slate-700'
+                }`}
+              >
+                <QrCode className="h-4 w-4" />
+                UPI QR
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="checkout-notes" className="block text-xs font-semibold text-slate-700">
+              Notes (Optional)
+            </label>
+            <input
+              id="checkout-notes"
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="e.g. Call on arrival / issue description"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+            />
+          </div>
+
+          {errorMsg ? (
+            <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              {errorMsg}
+            </p>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={isSubmitting || !totals.minOrderMet}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+          >
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {totals.hasServiceItem
+              ? `Confirm Booking • ${formatPaiseToInr(totals.totalPaise)}`
+              : `Place Order • ${formatPaiseToInr(totals.totalPaise)}`}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

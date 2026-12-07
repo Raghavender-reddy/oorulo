@@ -1,0 +1,159 @@
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import type { ListingType } from '@/entities/listing';
+
+export interface CartShopMeta {
+  readonly id: string;
+  readonly townId: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly minOrderPaise: number;
+  readonly deliveryFeePaise: number;
+  readonly freeDeliveryAbovePaise: number;
+  readonly phoneWhatsapp: string;
+  readonly upiId: string | null;
+}
+
+export interface CartItem {
+  readonly listingId: string;
+  readonly title: string;
+  readonly listingType: ListingType;
+  readonly pricePaise: number;
+  readonly unitLabel: string;
+  readonly stockQty: number;
+  readonly imageUrl: string | null;
+  readonly qty: number;
+}
+
+export type AddToCartOutcome =
+  | { readonly status: 'added' }
+  | { readonly status: 'shop_conflict'; readonly existingShopName: string }
+  | { readonly status: 'stock_limit'; readonly maxQty: number };
+
+interface CartStoreState {
+  readonly shop: CartShopMeta | null;
+  readonly items: readonly CartItem[];
+  readonly isDrawerOpen: boolean;
+  setDrawerOpen: (open: boolean) => void;
+  addItem: (shop: CartShopMeta, item: Omit<CartItem, 'qty'>, qty?: number) => AddToCartOutcome;
+  replaceCartWithItem: (shop: CartShopMeta, item: Omit<CartItem, 'qty'>, qty?: number) => void;
+  updateQty: (listingId: string, qty: number) => void;
+  removeItem: (listingId: string) => void;
+  clearCart: () => void;
+}
+
+export function computeCartTotals(
+  items: readonly CartItem[],
+  shop: CartShopMeta | null,
+): {
+  readonly itemCount: number;
+  readonly subtotalPaise: number;
+  readonly deliveryFeePaise: number;
+  readonly totalPaise: number;
+  readonly minOrderMet: boolean;
+  readonly hasServiceItem: boolean;
+} {
+  const itemCount = items.reduce((sum, item) => sum + item.qty, 0);
+  const subtotalPaise = items.reduce((sum, item) => sum + item.pricePaise * item.qty, 0);
+  const hasServiceItem = items.some((item) => item.listingType === 'SERVICE');
+
+  if (!shop || items.length === 0) {
+    return {
+      itemCount: 0,
+      subtotalPaise: 0,
+      deliveryFeePaise: 0,
+      totalPaise: 0,
+      minOrderMet: true,
+      hasServiceItem: false,
+    };
+  }
+
+  let deliveryFeePaise = shop.deliveryFeePaise;
+  if (shop.freeDeliveryAbovePaise > 0 && subtotalPaise >= shop.freeDeliveryAbovePaise) {
+    deliveryFeePaise = 0;
+  }
+
+  return {
+    itemCount,
+    subtotalPaise,
+    deliveryFeePaise,
+    totalPaise: subtotalPaise + deliveryFeePaise,
+    minOrderMet: subtotalPaise >= shop.minOrderPaise,
+    hasServiceItem,
+  };
+}
+
+export const useCartStore = create<CartStoreState>()(
+  persist(
+    (set, get) => ({
+      shop: null,
+      items: [],
+      isDrawerOpen: false,
+      setDrawerOpen: (open) => set({ isDrawerOpen: open }),
+      addItem: (shop, item, qty = 1) => {
+        const state = get();
+        if (state.shop && state.shop.id !== shop.id && state.items.length > 0) {
+          return { status: 'shop_conflict', existingShopName: state.shop.name };
+        }
+
+        const existing = state.items.find((i) => i.listingId === item.listingId);
+        const nextQty = (existing?.qty ?? 0) + qty;
+        if (item.listingType === 'PRODUCT' && nextQty > item.stockQty) {
+          return { status: 'stock_limit', maxQty: item.stockQty };
+        }
+
+        const nextItems = existing
+          ? state.items.map((i) => (i.listingId === item.listingId ? { ...i, qty: nextQty } : i))
+          : [...state.items, { ...item, qty }];
+
+        set({ shop, items: nextItems });
+        return { status: 'added' };
+      },
+      replaceCartWithItem: (shop, item, qty = 1) => {
+        const cappedQty =
+          item.listingType === 'PRODUCT' ? Math.min(qty, Math.max(1, item.stockQty)) : qty;
+        set({
+          shop,
+          items: [{ ...item, qty: cappedQty }],
+        });
+      },
+      updateQty: (listingId, qty) => {
+        const state = get();
+        if (qty <= 0) {
+          const filtered = state.items.filter((i) => i.listingId !== listingId);
+          set({
+            items: filtered,
+            shop: filtered.length === 0 ? null : state.shop,
+          });
+          return;
+        }
+
+        const nextItems = state.items.map((i) => {
+          if (i.listingId !== listingId) {
+            return i;
+          }
+          const capped = i.listingType === 'PRODUCT' ? Math.min(qty, i.stockQty) : qty;
+          return { ...i, qty: capped };
+        });
+        set({ items: nextItems });
+      },
+      removeItem: (listingId) => {
+        const state = get();
+        const filtered = state.items.filter((i) => i.listingId !== listingId);
+        set({
+          items: filtered,
+          shop: filtered.length === 0 ? null : state.shop,
+        });
+      },
+      clearCart: () => set({ shop: null, items: [] }),
+    }),
+    {
+      name: 'townmarket-cart-storage',
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({
+        shop: state.shop,
+        items: state.items,
+      }),
+    },
+  ),
+);

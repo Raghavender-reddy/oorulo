@@ -1,0 +1,183 @@
+import { z } from 'zod';
+import { ListingTypeSchema } from '@/entities/listing';
+
+export const OrderStatusSchema = z.enum([
+  'PENDING',
+  'CONFIRMED',
+  'PREPARING',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+  'CANCELLED',
+]);
+export type OrderStatus = z.infer<typeof OrderStatusSchema>;
+
+export const PaymentMethodSchema = z.enum(['COD', 'UPI_INTENT', 'UPI_QR']);
+export type PaymentMethod = z.infer<typeof PaymentMethodSchema>;
+
+export const PaymentStatusSchema = z.enum([
+  'UNPAID',
+  'PENDING_VERIFICATION',
+  'PAID',
+  'REFUNDED',
+]);
+export type PaymentStatus = z.infer<typeof PaymentStatusSchema>;
+
+export const ALLOWED_ORDER_TRANSITIONS: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = {
+  PENDING: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['PREPARING', 'OUT_FOR_DELIVERY', 'CANCELLED'],
+  PREPARING: ['OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'],
+  OUT_FOR_DELIVERY: ['DELIVERED', 'CANCELLED'],
+  DELIVERED: [],
+  CANCELLED: [],
+};
+
+export function canTransitionOrderStatus(
+  fromStatus: OrderStatus,
+  toStatus: OrderStatus,
+  actorRole: 'BUYER' | 'SELLER' | 'ADMIN',
+): boolean {
+  const allowed = ALLOWED_ORDER_TRANSITIONS[fromStatus];
+  if (!allowed.includes(toStatus)) {
+    return false;
+  }
+  if (actorRole === 'BUYER') {
+    return fromStatus === 'PENDING' && toStatus === 'CANCELLED';
+  }
+  return true;
+}
+
+export const OrderItemSchema = z.object({
+  id: z.string().uuid().optional(),
+  listing_id: z.string().uuid(),
+  listing_type: ListingTypeSchema,
+  title_snapshot: z.string(),
+  unit_price_paise: z.number().int().nonnegative(),
+  qty: z.number().int().positive(),
+  line_total_paise: z.number().int().nonnegative(),
+});
+
+export type OrderItem = z.infer<typeof OrderItemSchema>;
+
+export const OrderStatusHistorySchema = z.object({
+  id: z.string().uuid(),
+  order_id: z.string().uuid(),
+  from_status: OrderStatusSchema.nullable(),
+  to_status: OrderStatusSchema,
+  changed_by: z.string().uuid(),
+  reason: z.string().nullable(),
+  created_at: z.string(),
+});
+
+export type OrderStatusHistory = z.infer<typeof OrderStatusHistorySchema>;
+
+export const OrderMessageSchema = z.object({
+  id: z.string().uuid(),
+  order_id: z.string().uuid(),
+  sender_id: z.string().uuid(),
+  sender_name: z.string(),
+  body: z.string(),
+  created_at: z.string(),
+});
+
+export type OrderMessage = z.infer<typeof OrderMessageSchema>;
+
+export const OrderShopSummarySchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  slug: z.string(),
+  phone_whatsapp: z.string(),
+  upi_id: z.string().nullable(),
+  address_line: z.string(),
+});
+
+export const OrderSchema = z.object({
+  id: z.string().uuid(),
+  order_number: z.string(),
+  town_id: z.string().uuid(),
+  buyer_id: z.string().uuid(),
+  shop_id: z.string().uuid(),
+  status: OrderStatusSchema,
+  payment_method: PaymentMethodSchema,
+  payment_status: PaymentStatusSchema,
+  subtotal_paise: z.number().int().nonnegative(),
+  delivery_fee_paise: z.number().int().nonnegative(),
+  commission_paise: z.number().int().nonnegative(),
+  total_paise: z.number().int().nonnegative(),
+  delivery_address: z.string(),
+  buyer_phone: z.string(),
+  service_slot: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string().optional(),
+  items: z.array(OrderItemSchema).default([]),
+  shop: OrderShopSummarySchema.optional(),
+  status_history: z.array(OrderStatusHistorySchema).optional(),
+});
+
+export type Order = z.infer<typeof OrderSchema>;
+
+export const CreateOrderInputSchema = z.object({
+  townId: z.string().uuid(),
+  shopId: z.string().uuid(),
+  items: z
+    .array(
+      z.object({
+        listing_id: z.string().uuid(),
+        qty: z.number().int().positive(),
+      }),
+    )
+    .min(1),
+  paymentMethod: PaymentMethodSchema,
+  deliveryAddress: z.string().trim().min(5, 'Please enter your full address'),
+  buyerPhone: z.string().trim().min(10, 'Enter a valid 10-digit phone number').max(16),
+  deliveryLat: z.number().min(-90).max(90).optional(),
+  deliveryLng: z.number().min(-180).max(180).optional(),
+  serviceSlot: z.string().trim().max(120).optional(),
+  notes: z.string().trim().max(400).optional(),
+});
+
+export type CreateOrderInput = z.infer<typeof CreateOrderInputSchema>;
+
+export const ReorderBasketSchema = z.object({
+  order_id: z.string().uuid(),
+  order_number: z.string(),
+  delivered_at: z.string(),
+  shop_id: z.string().uuid(),
+  shop_name: z.string(),
+  shop_slug: z.string(),
+  shop_is_open: z.boolean(),
+  shop_phone_whatsapp: z.string(),
+  shop_upi_id: z.string().nullable(),
+  shop_min_order_paise: z.number().int().nonnegative(),
+  shop_delivery_fee_paise: z.number().int().nonnegative(),
+  can_reorder_all: z.boolean(),
+  items: z.array(
+    z.object({
+      listing_id: z.string().uuid(),
+      title: z.string(),
+      listing_type: ListingTypeSchema,
+      qty: z.number().int().positive(),
+      old_unit_price_paise: z.number().int().nonnegative(),
+      current_price_paise: z.number().int().nonnegative(),
+      unit_label: z.string(),
+      image_url: z.string().nullable().optional(),
+      stock_qty: z.number().int().nonnegative(),
+      is_available: z.boolean(),
+    }),
+  ),
+});
+
+export type ReorderBasket = z.infer<typeof ReorderBasketSchema>;
+
+export const ReviewSchema = z.object({
+  id: z.string().uuid(),
+  order_id: z.string().uuid(),
+  shop_id: z.string().uuid(),
+  town_id: z.string().uuid(),
+  buyer_id: z.string().uuid(),
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().nullable(),
+  created_at: z.string(),
+});
+
+export type Review = z.infer<typeof ReviewSchema>;
