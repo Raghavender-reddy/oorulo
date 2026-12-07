@@ -83,7 +83,12 @@ CREATE TRIGGER trg_feature_flags_updated_at
   BEFORE UPDATE ON public.feature_flags
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
--- 4. Row-Level Security (RLS)
+-- 4. Row-Level Security (RLS) & Table Grants
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT ON TABLE public.towns TO anon, authenticated;
+GRANT SELECT ON TABLE public.feature_flags TO anon, authenticated;
+GRANT INSERT ON TABLE public.town_waitlist TO anon, authenticated;
+
 ALTER TABLE public.towns ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.town_waitlist ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.feature_flags ENABLE ROW LEVEL SECURITY;

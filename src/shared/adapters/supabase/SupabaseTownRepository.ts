@@ -260,23 +260,30 @@ export class SupabaseTownRepository implements ITownRepository {
         : null;
 
     try {
-      const { data, error } = await this.client
-        .from('town_waitlist')
-        .insert({
-          requested_town_name: payload.requestedTownName,
-          state: payload.state && payload.state.length > 0 ? payload.state : null,
-          location: locationWkt,
-          contact_handle: payload.contactHandle,
-          interest_type: payload.interestType,
-        })
-        .select('id, requested_town_name, state, contact_handle, interest_type, created_at')
-        .single();
+      const entryId = crypto.randomUUID();
+      const createdAt = new Date().toISOString();
+
+      const { error } = await this.client.from('town_waitlist').insert({
+        id: entryId,
+        requested_town_name: payload.requestedTownName,
+        state: payload.state && payload.state.length > 0 ? payload.state : null,
+        location: locationWkt,
+        contact_handle: payload.contactHandle,
+        interest_type: payload.interestType,
+      });
 
       if (error) {
         return err(mapPostgrestError(error, 'submitWaitlist'));
       }
 
-      const parsed = TownWaitlistEntrySchema.safeParse(data);
+      const parsed = TownWaitlistEntrySchema.safeParse({
+        id: entryId,
+        requested_town_name: payload.requestedTownName,
+        state: payload.state && payload.state.length > 0 ? payload.state : null,
+        contact_handle: payload.contactHandle,
+        interest_type: payload.interestType,
+        created_at: createdAt,
+      });
       if (!parsed.success) {
         return err(
           new ValidationError('Unexpected waitlist response format', parsed.error.message),
