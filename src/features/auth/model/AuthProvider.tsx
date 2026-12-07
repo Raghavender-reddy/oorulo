@@ -135,6 +135,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
         email: params.email.trim(),
         password: params.password,
         options: {
+          emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
           data: {
             full_name: params.fullName.trim(),
             phone: params.phone.trim(),
