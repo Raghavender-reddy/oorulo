@@ -1,0 +1,16 @@
+import type { z } from 'zod';
+import type {
+  CreateTownWaitlistInputSchema,
+  FeatureFlagSchema,
+  ResolveNearestTownResponseSchema,
+  TownSchema,
+  TownWaitlistEntrySchema,
+  WaitlistInterestTypeSchema,
+} from './schemas';
+
+export type Town = z.infer<typeof TownSchema>;
+export type ResolveNearestTownResult = z.infer<typeof ResolveNearestTownResponseSchema>;
+export type WaitlistInterestType = z.infer<typeof WaitlistInterestTypeSchema>;
+export type CreateTownWaitlistInput = z.infer<typeof CreateTownWaitlistInputSchema>;
+export type TownWaitlistEntry = z.infer<typeof TownWaitlistEntrySchema>;
+export type FeatureFlag = z.infer<typeof FeatureFlagSchema>;
