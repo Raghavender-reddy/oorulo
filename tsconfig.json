@@ -22,8 +22,8 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "types": ["vitest/globals", "vite/client", "vite-plugin-pwa/client"]
+    "types": ["node", "vitest/globals", "vite/client", "vite-plugin-pwa/client"]
   },
-  "include": ["src", "tests", "vite.config.ts"],
+  "include": ["src", "tests", "vite.config.ts", "vitest.config.ts"],
   "exclude": ["node_modules", "dist", "supabase/functions"]
 }
