@@ -59,6 +59,20 @@ VALUES
     0,
     ARRAY['Groceries', 'Food', 'Pharmacy', 'Electronics', 'Home Services', 'Repairs'],
     false
+  ),
+  (
+    'a1000000-0000-4000-8000-000000000004',
+    'Makthal',
+    'makthal',
+    'Telangana',
+    ST_SetSRID(ST_MakePoint(77.5133, 16.5011), 4326)::geography,
+    15000,
+    10000,
+    2000,
+    29900,
+    0,
+    ARRAY['Groceries', 'Food', 'Pharmacy', 'Electronics', 'Home Services', 'Repairs'],
+    true
   )
 ON CONFLICT (slug) DO UPDATE SET
   name = EXCLUDED.name,
