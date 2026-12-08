@@ -8,9 +8,11 @@ import {
   type Order,
 } from '@/entities/order';
 import { UpdateShopDetailsInputSchema } from '@/entities/shop';
+import { computeDefaultVisiblePages } from '@/features/auth';
 import {
   computeCartTotals,
   useCartStore,
+  useSavedItemsStore,
   type CartShopMeta,
 } from '@/features/cart';
 import {
@@ -383,6 +385,69 @@ describe('Marketplace Core Features — Cart, FSM, UPI/WhatsApp & Geo', () => {
       );
       expect(resolveProductImageUrl('Cold-Pressed Groundnut Oil', 'Groceries', '')).toBe(
         '/images/grocery/cooking-oil.webp',
+      );
+    });
+
+    it('computes default visible pages based on user + admin + seller capabilities', () => {
+      const buyerOnly = computeDefaultVisiblePages({
+        isBuyer: true,
+        isSeller: false,
+        isAdmin: false,
+        hasMultipleRoles: false,
+        adminTownIds: [],
+        ownedShopCount: 0,
+      });
+      expect(buyerOnly.admin).toBe(false);
+      expect(buyerOnly.seller).toBe(false);
+      expect(buyerOnly.saved).toBe(true);
+      expect(buyerOnly.map).toBe(true);
+
+      const userAndAdmin = computeDefaultVisiblePages({
+        isBuyer: true,
+        isSeller: false,
+        isAdmin: true,
+        hasMultipleRoles: true,
+        adminTownIds: ['a1000000-0000-4000-8000-000000000004'],
+        ownedShopCount: 0,
+      });
+      expect(userAndAdmin.admin).toBe(true);
+      expect(userAndAdmin.seller).toBe(false);
+    });
+
+    it('toggles saved favorite items cleanly', () => {
+      const store = useSavedItemsStore.getState();
+      store.toggleSavedItem({
+        listingId: 'd1000000-0000-4000-8000-000000000101',
+        townSlug: 'makthal',
+        shopId: SHOP_A.id,
+        shopSlug: SHOP_A.slug,
+        shopName: SHOP_A.name,
+        title: 'Telangana Sona Rice',
+        category: 'Groceries',
+        listingType: 'PRODUCT',
+        pricePaise: 62000,
+        unitLabel: '10 kg bag',
+        imageUrl: '/images/grocery/rice-sona.webp',
+      });
+      expect(useSavedItemsStore.getState().isSaved('d1000000-0000-4000-8000-000000000101')).toBe(
+        true,
+      );
+
+      useSavedItemsStore.getState().toggleSavedItem({
+        listingId: 'd1000000-0000-4000-8000-000000000101',
+        townSlug: 'makthal',
+        shopId: SHOP_A.id,
+        shopSlug: SHOP_A.slug,
+        shopName: SHOP_A.name,
+        title: 'Telangana Sona Rice',
+        category: 'Groceries',
+        listingType: 'PRODUCT',
+        pricePaise: 62000,
+        unitLabel: '10 kg bag',
+        imageUrl: '/images/grocery/rice-sona.webp',
+      });
+      expect(useSavedItemsStore.getState().isSaved('d1000000-0000-4000-8000-000000000101')).toBe(
+        false,
       );
     });
   });

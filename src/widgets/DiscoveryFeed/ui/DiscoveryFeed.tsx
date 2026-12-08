@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   BadgeCheck,
+  ChevronDown,
+  Layers,
   Map as MapIcon,
   MapPin,
   Search,
@@ -10,10 +12,11 @@ import {
   Star,
   Zap,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { ListingType, NearbyListing } from '@/entities/listing';
 import type { Town } from '@/entities/town';
+import { useAuth } from '@/features/auth';
 import {
   CartItemAction,
   ShopConflictModal,
@@ -48,8 +51,10 @@ export function DiscoveryFeed({
   onSelectCategory,
 }: DiscoveryFeedProps) {
   const { userCoords, setSwitcherOpen } = useTownContext();
+  const { capabilities, openWorkspaceModal } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const isCollectionsMode = searchParams.get('view') === 'collections';
+  const viewParam = searchParams.get('view');
+  const isCollectionsMode = viewParam === 'collections';
 
   const { shop: cartShop, items: cartItems, replaceCartWithItem, setDrawerOpen } = useCartStore();
   const cartTotals = computeCartTotals(cartItems, cartShop);
@@ -59,9 +64,26 @@ export function DiscoveryFeed({
   const [radiusMeters, setRadiusMeters] = useState<number>(10000);
   const [showFilters, setShowFilters] = useState(false);
   const [activeTileId, setActiveTileId] = useState<string | null>(null);
-  const [mapOpen, setMapOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(viewParam === 'map');
   const [detailItem, setDetailItem] = useState<NearbyListing | null>(null);
   const [conflictPrompt, setConflictPrompt] = useState<ShopConflictPrompt | null>(null);
+
+  useEffect(() => {
+    if (viewParam === 'map') {
+      setMapOpen(true);
+    }
+  }, [viewParam]);
+
+  const handleCloseMap = () => {
+    setMapOpen(false);
+    if (searchParams.get('view') === 'map') {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('view');
+        return next;
+      });
+    }
+  };
 
   const listingsQuery = useQuery({
     queryKey: [
@@ -193,94 +215,297 @@ export function DiscoveryFeed({
   };
 
   return (
-    <div className="space-y-5 pb-6">
-      {/* Center Screen Hero: Vibrant Emerald Search + Cart Pill + Fresh Veggies Header */}
+    <div className="pb-6">
+      {/* Full-Bleed Vibrant Emerald Hero Header matching Screen 1 */}
       {!isCollectionsMode ? (
-        <section className="overflow-hidden rounded-3xl bg-gradient-to-b from-[#0b8a44] via-[#139c4f] to-[#0a7a3b] text-white shadow-md">
-          {/* Integrated White Search Bar & Cart Badge */}
-          <div className="flex items-center gap-2.5 px-4 pt-4">
-            <div className="relative flex flex-1 items-center rounded-full bg-white px-3.5 py-2 shadow-xs">
-              <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-              <input
-                type="search"
-                value={searchInput}
-                onChange={(e) => {
-                  setActiveTileId(null);
-                  setSearchInput(e.target.value);
-                }}
-                placeholder={`Search rice, milk, veggies in ${town.name}...`}
-                className="w-full bg-transparent px-2.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-sm"
-              />
+        <>
+          <section className="relative -mx-4 -mt-5 overflow-hidden bg-gradient-to-br from-[#0a8743] via-[#109a4e] to-[#0b7a3c] px-4 pt-4 pb-11 text-white sm:mx-0 sm:mt-0 sm:rounded-t-3xl">
+            {/* Subtle top bar: Town Pill + White Search Input + White Cart Pill */}
+            <div className="relative z-10 flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setShowFilters((v) => !v)}
-                aria-label="Toggle search filters"
-                className={`rounded-full p-1 transition ${
-                  showFilters ? 'bg-emerald-100 text-emerald-700' : 'text-slate-500 hover:bg-slate-100'
-                }`}
+                onClick={() => setSwitcherOpen(true)}
+                aria-label="Switch town"
+                className="inline-flex h-10 max-w-[132px] shrink-0 items-center gap-1 rounded-full bg-white/15 px-3 text-xs font-bold text-white backdrop-blur-xs transition hover:bg-white/25"
               >
-                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-100" aria-hidden="true" />
+                <span className="truncate">{town.name}</span>
+                <ChevronDown className="h-3 w-3 shrink-0 opacity-85" aria-hidden="true" />
+              </button>
+
+              <div className="relative flex h-10 flex-1 items-center rounded-full bg-white px-3 shadow-xs">
+                <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={searchInput}
+                  onChange={(e) => {
+                    setActiveTileId(null);
+                    setSearchInput(e.target.value);
+                  }}
+                  placeholder="Search..."
+                  className="w-full bg-transparent px-2 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowFilters((v) => !v)}
+                  aria-label="Toggle search filters"
+                  className={`rounded-full p-1 transition ${
+                    showFilters
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Open shopping basket"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3 text-xs font-extrabold text-slate-900 shadow-xs transition hover:bg-emerald-50"
+              >
+                <ShoppingCart className="h-4 w-4 text-slate-900" aria-hidden="true" />
+                <span>{cartTotals.itemCount}</span>
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Open shopping basket"
-              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-extrabold text-slate-900 shadow-xs transition hover:bg-emerald-50"
-            >
-              <ShoppingCart className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-              <span>{cartTotals.itemCount}</span>
-            </button>
-          </div>
+            {/* Hero Copy + Produce Basket Visual */}
+            <div className="relative z-10 mt-5 flex items-center justify-between gap-3">
+              <div className="max-w-[58%]">
+                <h1 className="text-[22px] font-extrabold leading-[1.18] tracking-tight text-white sm:text-2xl">
+                  Find Your Daily Essentials
+                </h1>
+                <p className="mt-1.5 text-xs font-medium leading-relaxed text-emerald-100">
+                  Fresh harvest from local stores in {town.name}
+                </p>
 
-          {/* Headline + Town Quick Controls */}
-          <div className="px-4 pt-3.5 pb-2">
-            <div className="flex items-start justify-between gap-2">
-              <h1 className="text-[22px] font-extrabold leading-tight tracking-tight sm:text-2xl">
-                Find Your Daily
-                <br />
-                Grocery
-              </h1>
+                {capabilities.hasMultipleRoles ? (
+                  <button
+                    type="button"
+                    onClick={openWorkspaceModal}
+                    className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-white/18 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-xs hover:bg-white/28"
+                  >
+                    <Layers className="h-3 w-3" aria-hidden="true" />
+                    Switch Admin / View
+                  </button>
+                ) : null}
+              </div>
 
-              <div className="flex flex-col items-end gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setSwitcherOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs hover:bg-white/25"
-                >
-                  <MapPin className="h-3 w-3 text-emerald-200" aria-hidden="true" />
-                  {town.name}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMapOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs hover:bg-white/25"
-                >
-                  <MapIcon className="h-3 w-3 text-emerald-200" aria-hidden="true" />
-                  Map • {formatMetersToKm(radiusMeters)}
-                </button>
+              <div className="relative shrink-0">
+                <img
+                  src={GROCERY_HERO_IMAGES.promoVeg}
+                  alt="Fresh vegetable basket"
+                  className="h-24 w-32 rounded-2xl border-2 border-white/25 object-cover shadow-lg sm:h-28 sm:w-40"
+                />
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* Lush Fresh Produce Strip along hero bottom edge */}
-          <div className="relative mt-1 h-24 w-full overflow-hidden sm:h-32">
-            <img
-              src={GROCERY_HERO_IMAGES.heroVeggies}
-              alt="Fresh local groceries and vegetables"
-              className="h-full w-full object-cover object-center"
-            />
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-[#0d8c45] to-transparent" />
+          {/* Overlapping White Rounded-Top Sheet */}
+          <div className="relative z-10 -mx-4 -mt-6 space-y-5 rounded-t-[28px] bg-white px-4 pt-5 pb-4 sm:mx-0 sm:rounded-b-3xl sm:border sm:border-t-0 sm:border-slate-100">
+            {showFilters ? (
+              <FilterDrawer
+                listingTypeFilter={listingTypeFilter}
+                setListingTypeFilter={setListingTypeFilter}
+                radiusMeters={radiusMeters}
+                setRadiusMeters={setRadiusMeters}
+                categories={categories}
+                selectedCategory={selectedCategory}
+                onSelectCategory={(c) => {
+                  setActiveTileId(null);
+                  onSelectCategory(c);
+                }}
+                onOpenMap={() => setMapOpen(true)}
+              />
+            ) : null}
+
+            {/* 4x2 Pastel Category Grid with label inside tile */}
+            <section aria-label="Quick grocery categories">
+              <div className="grid grid-cols-4 gap-2.5 sm:gap-3.5">
+                {QUICK_CATEGORY_TILES.map((tile) => {
+                  const isSelected = activeTileId === tile.id;
+                  const matchingCartCount = cartItems
+                    .filter((ci) =>
+                      tile.searchHint
+                        ? ci.title.toLowerCase().includes(tile.searchHint)
+                        : false,
+                    )
+                    .reduce((sum, ci) => sum + ci.qty, 0);
+
+                  return (
+                    <button
+                      key={tile.id}
+                      type="button"
+                      onClick={() =>
+                        handleQuickTileClick(tile.id, tile.categoryFilter, tile.searchHint)
+                      }
+                      className={`relative flex flex-col items-center justify-between rounded-2xl p-2 text-center transition ${tile.bgClass} ${
+                        isSelected
+                          ? 'ring-2 ring-emerald-600 ring-offset-1'
+                          : 'hover:scale-[1.02]'
+                      }`}
+                    >
+                      {matchingCartCount > 0 ? (
+                        <span className="absolute -top-1 -right-1 flex items-center gap-0.5 rounded-full bg-slate-900 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-xs">
+                          <ShoppingCart className="h-2.5 w-2.5" aria-hidden="true" />
+                          {matchingCartCount}
+                        </span>
+                      ) : tile.badge ? (
+                        <span className="absolute -top-1 -right-1 rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-extrabold text-white shadow-xs">
+                          {tile.badge}
+                        </span>
+                      ) : null}
+
+                      <div className="aspect-square w-full overflow-hidden rounded-xl bg-white/85 p-1">
+                        <img
+                          src={tile.imageUrl}
+                          alt={tile.label}
+                          loading="lazy"
+                          className="h-full w-full rounded-lg object-cover"
+                        />
+                      </div>
+
+                      <span className="mt-1.5 w-full truncate text-[11px] font-bold text-slate-900">
+                        {tile.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Soft Mint "Morning Harvest Basket" Promo Card matching Screen 1 */}
+            <section>
+              <button
+                type="button"
+                onClick={openCollectionsView}
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-gradient-to-r from-[#eaf8ef] via-[#eefaf2] to-[#dcf4e5] p-3.5 text-left transition hover:brightness-[0.98]"
+              >
+                <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-full bg-emerald-600 text-center text-white shadow-xs">
+                  <span className="text-xs font-black leading-none">20%</span>
+                  <span className="text-[10px] font-bold leading-tight">Off</span>
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-extrabold text-slate-900">
+                    Morning Harvest Basket
+                  </p>
+                  <p className="truncate text-[11px] text-slate-600">
+                    Freshly picked daily essentials
+                  </p>
+                  <span className="mt-1.5 inline-block rounded-full bg-slate-900 px-3 py-1 text-[10px] font-extrabold tracking-wide text-white">
+                    ORDER NOW
+                  </span>
+                </div>
+
+                <img
+                  src={GROCERY_HERO_IMAGES.promoVeg}
+                  alt="Morning Harvest Basket"
+                  className="h-16 w-20 shrink-0 rounded-xl object-cover shadow-xs sm:w-24"
+                />
+              </button>
+            </section>
+
+            {/* "Stores to help you save" list matching Screen 1 */}
+            {displayedShops.length > 0 ? (
+              <section className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Stores to help you save
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTileId(null);
+                      setSearchInput('');
+                      onSelectCategory('All');
+                      openCollectionsView();
+                    }}
+                    className="text-xs font-bold text-emerald-700 hover:underline"
+                  >
+                    Show all
+                  </button>
+                </div>
+
+                <div className="divide-y divide-slate-100">
+                  {displayedShops.map((shop) => (
+                    <Link
+                      key={shop.id}
+                      to={`/t/${town.slug}/shop/${shop.slug}`}
+                      className="flex items-center gap-3 py-3 transition hover:bg-emerald-50/30"
+                    >
+                      <div className="flex h-13 w-13 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-50 p-1">
+                        <img
+                          src={resolveProductImageUrl(
+                            shop.name,
+                            shop.category,
+                            shop.cover_image_url,
+                          )}
+                          alt={shop.name}
+                          loading="lazy"
+                          className="h-full w-full rounded-full object-cover"
+                        />
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1">
+                          <h3 className="truncate text-sm font-extrabold text-slate-900">
+                            {shop.name}
+                          </h3>
+                          {shop.is_verified ? (
+                            <BadgeCheck
+                              className="h-4 w-4 shrink-0 text-emerald-600"
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                        </div>
+
+                        <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-slate-600">
+                          <Zap
+                            className="h-3 w-3 shrink-0 fill-amber-400 text-amber-500"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            Delivery in 25 mins • {shop.distance_km ?? 0} km • ₹
+                          </span>
+                          {shop.review_count > 0 ? (
+                            <span className="ml-1 inline-flex items-center gap-0.5 text-slate-600">
+                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                              {shop.avg_rating.toFixed(1)}
+                            </span>
+                          ) : null}
+                        </p>
+
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-full bg-amber-100/90 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+                            In-store price
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                              shop.is_open
+                                ? 'bg-slate-100 text-slate-700'
+                                : 'bg-rose-50 text-rose-700'
+                            }`}
+                          >
+                            {shop.is_open ? 'Low prices' : 'Closed'}
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            ) : null}
           </div>
-        </section>
+        </>
       ) : null}
 
-      {/* Expandable Filter Panel (or visible in Collections Mode) */}
-      {showFilters || isCollectionsMode ? (
-        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-          {isCollectionsMode ? (
-            <div className="relative flex items-center rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2">
+      {/* Collections View / Section */}
+      <section className={`space-y-3 ${isCollectionsMode ? '' : 'mt-6'}`}>
+        {isCollectionsMode ? (
+          <div className="space-y-3">
+            <div className="relative flex items-center rounded-full border border-slate-200 bg-white px-3.5 py-2 shadow-2xs">
               <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
               <input
                 type="search"
@@ -293,289 +518,23 @@ export function DiscoveryFeed({
                 className="w-full bg-transparent px-2.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-sm"
               />
             </div>
-          ) : null}
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex rounded-xl bg-slate-100 p-1">
-              {(['ALL', 'PRODUCT', 'SERVICE'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setListingTypeFilter(tab)}
-                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                    listingTypeFilter === tab
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {tab === 'ALL' ? 'All' : tab === 'PRODUCT' ? 'Products' : 'Services'}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <select
-                aria-label="Filter radius"
-                value={radiusMeters}
-                onChange={(e) => setRadiusMeters(Number(e.target.value))}
-                className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-emerald-600 focus:outline-none"
-              >
-                {RADIUS_OPTIONS.map((radius) => (
-                  <option key={radius} value={radius}>
-                    Within {formatMetersToKm(radius)}
-                  </option>
-                ))}
-              </select>
-
-              <button
-                type="button"
-                onClick={() => setMapOpen(true)}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:border-emerald-400"
-              >
-                <MapIcon className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                Map
-              </button>
-            </div>
+            <FilterDrawer
+              listingTypeFilter={listingTypeFilter}
+              setListingTypeFilter={setListingTypeFilter}
+              radiusMeters={radiusMeters}
+              setRadiusMeters={setRadiusMeters}
+              categories={categories}
+              selectedCategory={selectedCategory}
+              onSelectCategory={(c) => {
+                setActiveTileId(null);
+                onSelectCategory(c);
+              }}
+              onOpenMap={() => setMapOpen(true)}
+            />
           </div>
+        ) : null}
 
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
-            {categories.map((category) => {
-              const active = selectedCategory === category;
-              return (
-                <button
-                  key={category}
-                  type="button"
-                  onClick={() => {
-                    setActiveTileId(null);
-                    onSelectCategory(category);
-                  }}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                    active
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'border border-emerald-100 bg-emerald-50/70 text-slate-700 hover:border-emerald-300'
-                  }`}
-                >
-                  {category}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
-
-      {/* 4x2 Pastel Quick Category Grid & Promo Banners (Home Mode) */}
-      {!isCollectionsMode ? (
-        <>
-          <section aria-label="Quick grocery categories">
-            <div className="grid grid-cols-4 gap-2.5 sm:gap-4">
-              {QUICK_CATEGORY_TILES.map((tile) => {
-                const isSelected = activeTileId === tile.id;
-                const matchingCartCount = cartItems
-                  .filter((ci) =>
-                    tile.searchHint
-                      ? ci.title.toLowerCase().includes(tile.searchHint)
-                      : false,
-                  )
-                  .reduce((sum, ci) => sum + ci.qty, 0);
-
-                return (
-                  <button
-                    key={tile.id}
-                    type="button"
-                    onClick={() =>
-                      handleQuickTileClick(tile.id, tile.categoryFilter, tile.searchHint)
-                    }
-                    className="group flex flex-col items-center text-center"
-                  >
-                    <div
-                      className={`relative aspect-square w-full overflow-hidden rounded-2xl p-1.5 transition ${tile.bgClass} ${
-                        isSelected
-                          ? 'ring-2 ring-emerald-600 ring-offset-1'
-                          : 'group-hover:scale-[1.03]'
-                      }`}
-                    >
-                      <img
-                        src={tile.imageUrl}
-                        alt={tile.label}
-                        loading="lazy"
-                        className="h-full w-full rounded-xl object-cover"
-                      />
-                      {matchingCartCount > 0 ? (
-                        <span className="absolute top-1 right-1 flex items-center gap-0.5 rounded-full bg-slate-900 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                          <ShoppingCart className="h-2.5 w-2.5" aria-hidden="true" />
-                          {matchingCartCount}
-                        </span>
-                      ) : tile.badge ? (
-                        <span className="absolute top-1 right-1 rounded-full bg-slate-900 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                          {tile.badge}
-                        </span>
-                      ) : null}
-                    </div>
-                    <span className="mt-1.5 w-full truncate text-[11px] font-semibold text-slate-800">
-                      {tile.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Horizontal Promotional Banner Strip */}
-          <section className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
-            <button
-              type="button"
-              onClick={openCollectionsView}
-              className="relative flex w-[84%] max-w-sm shrink-0 items-center justify-between overflow-hidden rounded-2xl bg-gradient-to-r from-[#144717] via-[#277a1d] to-[#5aa726] p-4 text-left text-white shadow-sm transition hover:brightness-105"
-            >
-              <div className="z-10 max-w-[58%] space-y-1">
-                <span className="inline-block rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-50">
-                  Save up to 20%
-                </span>
-                <p className="text-sm font-semibold leading-tight text-emerald-50">
-                  Healthy &amp; Fresh
-                </p>
-                <p className="text-lg font-black uppercase tracking-tight">VEGETABLES</p>
-                <span className="inline-block rounded-lg bg-slate-950/80 px-2.5 py-1 text-[10px] font-bold text-white">
-                  ORDER NOW
-                </span>
-              </div>
-              <img
-                src={GROCERY_HERO_IMAGES.promoVeg}
-                alt="Fresh vegetable basket"
-                className="h-24 w-28 shrink-0 rounded-xl object-cover shadow-md"
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={openCollectionsView}
-              className="relative flex w-[76%] max-w-xs shrink-0 items-center justify-between overflow-hidden rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 p-4 text-left text-white shadow-sm transition hover:brightness-105"
-            >
-              <div className="z-10 max-w-[58%] space-y-1">
-                <span className="inline-block rounded-full bg-white/25 px-2 py-0.5 text-[10px] font-bold">
-                  Morning Fresh
-                </span>
-                <p className="text-base font-extrabold leading-tight">Dairy &amp; Bakery</p>
-                <span className="inline-block rounded-lg bg-slate-950/80 px-2.5 py-1 text-[10px] font-bold text-white">
-                  EXPLORE
-                </span>
-              </div>
-              <img
-                src={GROCERY_HERO_IMAGES.promoBakery}
-                alt="Fresh bakery & dairy"
-                className="h-24 w-24 shrink-0 rounded-xl object-cover shadow-md"
-              />
-            </button>
-          </section>
-
-          {/* Horizontal Town Category Filter Pills */}
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
-            {categories.map((category) => {
-              const active = selectedCategory === category;
-              return (
-                <button
-                  key={category}
-                  type="button"
-                  onClick={() => {
-                    setActiveTileId(null);
-                    setSearchInput('');
-                    onSelectCategory(category);
-                  }}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                    active
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'border border-slate-200 bg-white text-slate-700 hover:border-emerald-300'
-                  }`}
-                >
-                  {category}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* "Stores to help you save" list matching Center Phone */}
-          {displayedShops.length > 0 ? (
-            <section className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-extrabold text-slate-900">
-                  Stores to help you save
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTileId(null);
-                    setSearchInput('');
-                    onSelectCategory('All');
-                    openCollectionsView();
-                  }}
-                  className="text-xs font-bold text-emerald-700 hover:underline"
-                >
-                  Show all
-                </button>
-              </div>
-
-              <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-                {displayedShops.map((shop) => (
-                  <Link
-                    key={shop.id}
-                    to={`/t/${town.slug}/shop/${shop.slug}`}
-                    className="flex items-center gap-3.5 p-3.5 transition hover:bg-emerald-50/40"
-                  >
-                    <img
-                      src={resolveProductImageUrl(shop.name, shop.category, shop.cover_image_url)}
-                      alt={shop.name}
-                      loading="lazy"
-                      className="h-14 w-14 shrink-0 rounded-2xl border border-slate-100 object-cover"
-                    />
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1">
-                        <h3 className="truncate text-sm font-extrabold text-slate-900">
-                          {shop.name}
-                        </h3>
-                        {shop.is_verified ? (
-                          <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-                        ) : null}
-                      </div>
-
-                      <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-emerald-700">
-                        <Zap className="h-3 w-3 fill-emerald-600 text-emerald-600" aria-hidden="true" />
-                        <span>
-                          Fast delivery • {shop.distance_km ?? 0} km
-                        </span>
-                        {shop.review_count > 0 ? (
-                          <span className="ml-1 inline-flex items-center gap-0.5 text-slate-600">
-                            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                            {shop.avg_rating.toFixed(1)}
-                          </span>
-                        ) : null}
-                      </p>
-
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                          In-store price
-                        </span>
-                        <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                            shop.is_open
-                              ? 'bg-emerald-50 text-emerald-800'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {shop.is_open ? 'Low prices • OPEN' : 'CLOSED'}
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          ) : null}
-        </>
-      ) : null}
-
-      {/* Left Screen: "Groceries Collections" Staggered Pastel 2-Column Catalog */}
-      <section className="space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-xl font-extrabold leading-tight text-slate-900">
@@ -680,7 +639,7 @@ export function DiscoveryFeed({
                     <button
                       type="button"
                       onClick={() => setDetailItem(item)}
-                      className="mt-2 block w-full overflow-hidden rounded-2xl bg-white/85 p-1.5"
+                      className="mt-2 block w-full overflow-hidden rounded-2xl bg-white/90 p-1.5"
                     >
                       <img
                         src={imgUrl}
@@ -753,13 +712,102 @@ export function DiscoveryFeed({
 
       <MapViewModal
         isOpen={mapOpen}
-        onClose={() => setMapOpen(false)}
+        onClose={handleCloseMap}
         townSlug={town.slug}
         centerLat={userCoords?.lat ?? town.lat}
         centerLng={userCoords?.lng ?? town.lng}
         radiusMeters={radiusMeters}
         shops={displayedShops}
       />
+    </div>
+  );
+}
+
+interface FilterDrawerProps {
+  readonly listingTypeFilter: 'ALL' | ListingType;
+  readonly setListingTypeFilter: (val: 'ALL' | ListingType) => void;
+  readonly radiusMeters: number;
+  readonly setRadiusMeters: (val: number) => void;
+  readonly categories: readonly string[];
+  readonly selectedCategory: string;
+  readonly onSelectCategory: (cat: string) => void;
+  readonly onOpenMap: () => void;
+}
+
+function FilterDrawer({
+  listingTypeFilter,
+  setListingTypeFilter,
+  radiusMeters,
+  setRadiusMeters,
+  categories,
+  selectedCategory,
+  onSelectCategory,
+  onOpenMap,
+}: FilterDrawerProps) {
+  return (
+    <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex rounded-xl bg-slate-100 p-1">
+          {(['ALL', 'PRODUCT', 'SERVICE'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setListingTypeFilter(tab)}
+              className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                listingTypeFilter === tab
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {tab === 'ALL' ? 'All' : tab === 'PRODUCT' ? 'Products' : 'Services'}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Filter radius"
+            value={radiusMeters}
+            onChange={(e) => setRadiusMeters(Number(e.target.value))}
+            className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-emerald-600 focus:outline-none"
+          >
+            {RADIUS_OPTIONS.map((radius) => (
+              <option key={radius} value={radius}>
+                Within {formatMetersToKm(radius)}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={onOpenMap}
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:border-emerald-400"
+          >
+            <MapIcon className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+            Map
+          </button>
+        </div>
+      </div>
+
+      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+        {categories.map((category) => {
+          const active = selectedCategory === category;
+          return (
+            <button
+              key={category}
+              type="button"
+              onClick={() => onSelectCategory(category)}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                active
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'border border-emerald-100 bg-emerald-50/70 text-slate-700 hover:border-emerald-300'
+              }`}
+            >
+              {category}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

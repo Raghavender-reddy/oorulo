@@ -11,15 +11,102 @@ import {
 import { UserProfileSchema, type UserProfile } from '@/entities/user';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
+export type WorkspaceMode = 'buyer' | 'seller' | 'admin';
+
+export interface VisibleNavPages {
+  readonly orders: boolean;
+  readonly saved: boolean;
+  readonly map: boolean;
+  readonly seller: boolean;
+  readonly admin: boolean;
+}
+
+export interface UserCapabilities {
+  readonly isBuyer: boolean;
+  readonly isSeller: boolean;
+  readonly isAdmin: boolean;
+  readonly hasMultipleRoles: boolean;
+  readonly adminTownIds: readonly string[];
+  readonly ownedShopCount: number;
+}
+
+const DEFAULT_CAPABILITIES: UserCapabilities = {
+  isBuyer: true,
+  isSeller: false,
+  isAdmin: false,
+  hasMultipleRoles: false,
+  adminTownIds: [],
+  ownedShopCount: 0,
+};
+
+const DEFAULT_VISIBLE_PAGES: VisibleNavPages = {
+  orders: true,
+  saved: true,
+  map: true,
+  seller: false,
+  admin: false,
+};
+
+interface StoredWorkspacePrefs {
+  readonly mode: WorkspaceMode;
+  readonly pages: VisibleNavPages;
+}
+
+function getPrefsStorageKey(userId: string): string {
+  return `oorulo-workspace-prefs-${userId}`;
+}
+
+function readStoredPrefs(userId: string): StoredWorkspacePrefs | null {
+  try {
+    const raw = localStorage.getItem(getPrefsStorageKey(userId));
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as Partial<StoredWorkspacePrefs>;
+    if (!parsed.mode || !parsed.pages) {
+      return null;
+    }
+    return {
+      mode: parsed.mode,
+      pages: {
+        orders: parsed.pages.orders ?? true,
+        saved: parsed.pages.saved ?? true,
+        map: parsed.pages.map ?? true,
+        seller: parsed.pages.seller ?? false,
+        admin: parsed.pages.admin ?? false,
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function computeDefaultVisiblePages(caps: UserCapabilities): VisibleNavPages {
+  return {
+    orders: true,
+    saved: true,
+    map: true,
+    seller: caps.isSeller,
+    admin: caps.isAdmin,
+  };
+}
+
 export interface AuthContextValue {
   readonly user: User | null;
   readonly session: Session | null;
   readonly profile: UserProfile | null;
+  readonly capabilities: UserCapabilities;
+  readonly activeWorkspace: WorkspaceMode;
+  readonly visibleNavPages: VisibleNavPages;
+  readonly isWorkspaceModalOpen: boolean;
   readonly isLoading: boolean;
   readonly isAuthModalOpen: boolean;
   readonly authModalDefaultMode: 'signin' | 'signup';
   readonly openAuthModal: (mode?: 'signin' | 'signup') => void;
   readonly closeAuthModal: () => void;
+  readonly openWorkspaceModal: () => void;
+  readonly closeWorkspaceModal: () => void;
+  readonly applyWorkspacePreferences: (mode: WorkspaceMode, pages: VisibleNavPages) => void;
   readonly signInWithPassword: (email: string, password: string) => Promise<string | null>;
   readonly signUpWithPassword: (params: {
     readonly email: string;
@@ -41,26 +128,65 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
 
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [capabilities, setCapabilities] = useState<UserCapabilities>(DEFAULT_CAPABILITIES);
+  const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceMode>('buyer');
+  const [visibleNavPages, setVisibleNavPages] = useState<VisibleNavPages>(DEFAULT_VISIBLE_PAGES);
+  const [isWorkspaceModalOpen, setWorkspaceModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState<boolean>(configured);
   const [isAuthModalOpen, setAuthModalOpen] = useState(false);
   const [authModalDefaultMode, setAuthModalDefaultMode] = useState<'signin' | 'signup'>('signin');
 
-  const fetchProfile = useCallback(
+  const fetchUserContext = useCallback(
     async (userId: string) => {
-      const { data, error } = await client
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .maybeSingle();
+      const [profileRes, adminRes, shopsRes] = await Promise.all([
+        client.from('profiles').select('*').eq('id', userId).maybeSingle(),
+        client.from('town_admins').select('town_id').eq('user_id', userId),
+        client
+          .from('shops')
+          .select('id', { count: 'exact', head: true })
+          .eq('owner_id', userId)
+          .is('deleted_at', null),
+      ]);
 
-      if (!error && data) {
-        const parsed = UserProfileSchema.safeParse(data);
+      let nextProfile: UserProfile | null = null;
+      if (!profileRes.error && profileRes.data) {
+        const parsed = UserProfileSchema.safeParse(profileRes.data);
         if (parsed.success) {
-          setProfile(parsed.data);
-          return;
+          nextProfile = parsed.data;
         }
       }
-      setProfile(null);
+      setProfile(nextProfile);
+
+      const adminTownIds = !adminRes.error && adminRes.data
+        ? (adminRes.data as Array<{ readonly town_id: string }>).map((row) => row.town_id)
+        : [];
+      const ownedShopCount = !shopsRes.error ? (shopsRes.count ?? 0) : 0;
+
+      const isAdmin = nextProfile?.role === 'SUPER_ADMIN' || adminTownIds.length > 0;
+      const isSeller = nextProfile?.role === 'SELLER' || ownedShopCount > 0;
+      const hasMultipleRoles = isAdmin || isSeller;
+
+      const nextCaps: UserCapabilities = {
+        isBuyer: true,
+        isSeller,
+        isAdmin,
+        hasMultipleRoles,
+        adminTownIds,
+        ownedShopCount,
+      };
+      setCapabilities(nextCaps);
+
+      const saved = readStoredPrefs(userId);
+      if (saved) {
+        setActiveWorkspace(saved.mode);
+        setVisibleNavPages(saved.pages);
+      } else {
+        setActiveWorkspace('buyer');
+        setVisibleNavPages(computeDefaultVisiblePages(nextCaps));
+        if (hasMultipleRoles) {
+          setWorkspaceModalOpen(true);
+        }
+      }
     },
     [client],
   );
@@ -78,7 +204,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       }
       setSession(data.session);
       if (data.session?.user) {
-        await fetchProfile(data.session.user.id);
+        await fetchUserContext(data.session.user.id);
       }
       if (mounted) {
         setIsLoading(false);
@@ -88,9 +214,13 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     const { data: sub } = client.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       if (nextSession?.user) {
-        void fetchProfile(nextSession.user.id);
+        void fetchUserContext(nextSession.user.id);
       } else {
         setProfile(null);
+        setCapabilities(DEFAULT_CAPABILITIES);
+        setActiveWorkspace('buyer');
+        setVisibleNavPages(DEFAULT_VISIBLE_PAGES);
+        setWorkspaceModalOpen(false);
       }
     });
 
@@ -98,7 +228,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       mounted = false;
       sub.subscription.unsubscribe();
     };
-  }, [client, configured, fetchProfile]);
+  }, [client, configured, fetchUserContext]);
 
   const openAuthModal = useCallback((mode: 'signin' | 'signup' = 'signin') => {
     setAuthModalDefaultMode(mode);
@@ -108,6 +238,33 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
   const closeAuthModal = useCallback(() => {
     setAuthModalOpen(false);
   }, []);
+
+  const openWorkspaceModal = useCallback(() => {
+    setWorkspaceModalOpen(true);
+  }, []);
+
+  const closeWorkspaceModal = useCallback(() => {
+    setWorkspaceModalOpen(false);
+  }, []);
+
+  const applyWorkspacePreferences = useCallback(
+    (mode: WorkspaceMode, pages: VisibleNavPages) => {
+      setActiveWorkspace(mode);
+      setVisibleNavPages(pages);
+      setWorkspaceModalOpen(false);
+      if (session?.user) {
+        try {
+          localStorage.setItem(
+            getPrefsStorageKey(session.user.id),
+            JSON.stringify({ mode, pages }),
+          );
+        } catch {
+          // Ignore storage quota issues
+        }
+      }
+    },
+    [session],
+  );
 
   const signInWithPassword = useCallback(
     async (email: string, password: string): Promise<string | null> => {
@@ -159,13 +316,17 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
   const signOut = useCallback(async () => {
     await client.auth.signOut();
     setProfile(null);
+    setCapabilities(DEFAULT_CAPABILITIES);
+    setActiveWorkspace('buyer');
+    setVisibleNavPages(DEFAULT_VISIBLE_PAGES);
+    setWorkspaceModalOpen(false);
   }, [client]);
 
   const refreshProfile = useCallback(async () => {
     if (session?.user) {
-      await fetchProfile(session.user.id);
+      await fetchUserContext(session.user.id);
     }
-  }, [fetchProfile, session]);
+  }, [fetchUserContext, session]);
 
   const updatePreferredTown = useCallback(
     async (townId: string) => {
@@ -188,11 +349,18 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       user: session?.user ?? null,
       session,
       profile,
+      capabilities,
+      activeWorkspace,
+      visibleNavPages,
+      isWorkspaceModalOpen,
       isLoading,
       isAuthModalOpen,
       authModalDefaultMode,
       openAuthModal,
       closeAuthModal,
+      openWorkspaceModal,
+      closeWorkspaceModal,
+      applyWorkspacePreferences,
       signInWithPassword,
       signUpWithPassword,
       signOut,
@@ -202,11 +370,18 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     [
       session,
       profile,
+      capabilities,
+      activeWorkspace,
+      visibleNavPages,
+      isWorkspaceModalOpen,
       isLoading,
       isAuthModalOpen,
       authModalDefaultMode,
       openAuthModal,
       closeAuthModal,
+      openWorkspaceModal,
+      closeWorkspaceModal,
+      applyWorkspacePreferences,
       signInWithPassword,
       signUpWithPassword,
       signOut,
