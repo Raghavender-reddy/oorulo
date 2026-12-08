@@ -5,9 +5,7 @@ import {
   MapPin,
   MessageCircle,
   QrCode,
-  ShoppingBag,
   Star,
-  Wrench,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
