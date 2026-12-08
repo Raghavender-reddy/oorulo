@@ -36,6 +36,7 @@ import {
   QUICK_CATEGORY_TILES,
   resolveProductImageUrl,
 } from '@/shared/lib/productImages';
+import { EXPLORE_CATEGORY_STYLES } from '@/shared/ui/uiKit';
 
 export interface DiscoveryFeedProps {
   readonly town: Town;
@@ -502,11 +503,15 @@ export function DiscoveryFeed({
       ) : null}
 
       {/* Collections View / Section */}
-      <section className={`space-y-3 ${isCollectionsMode ? '' : 'mt-6'}`}>
+      <section className={`space-y-4 ${isCollectionsMode ? '' : 'mt-6'}`}>
         {isCollectionsMode ? (
-          <div className="space-y-3">
-            <div className="relative flex items-center rounded-full border border-slate-200 bg-white px-3.5 py-2 shadow-2xs">
-              <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+          <div className="space-y-4">
+            <div className="text-center">
+              <h1 className="text-lg font-extrabold text-[#181725]">Find Products</h1>
+            </div>
+
+            <div className="relative flex items-center rounded-2xl bg-[#F2F3F2] px-3.5 py-2.5">
+              <Search className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
               <input
                 type="search"
                 value={searchInput}
@@ -514,9 +519,41 @@ export function DiscoveryFeed({
                   setActiveTileId(null);
                   setSearchInput(e.target.value);
                 }}
-                placeholder={`Search collections in ${town.name}...`}
-                className="w-full bg-transparent px-2.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-sm"
+                placeholder={`Search Store in ${town.name}...`}
+                className="w-full bg-transparent px-2.5 text-xs font-medium text-[#181725] placeholder:text-[#7C7C7C] focus:outline-none sm:text-sm"
               />
+            </div>
+
+            {/* UI Kit 2-Column Bordered Pastel Explore Categories */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {EXPLORE_CATEGORY_STYLES.map((card) => {
+                const isSelected =
+                  selectedCategory.toLowerCase() === card.category.toLowerCase();
+                return (
+                  <button
+                    key={card.label}
+                    type="button"
+                    onClick={() => {
+                      const matched = categories.find(
+                        (c) => c.toLowerCase() === card.category.toLowerCase(),
+                      );
+                      onSelectCategory(isSelected ? 'All' : (matched ?? 'All'));
+                    }}
+                    className={`flex flex-col items-center justify-between rounded-2xl border p-3 text-center transition ${card.bgClass} ${
+                      isSelected ? 'ring-2 ring-[#53B175]' : card.borderClass
+                    }`}
+                  >
+                    <img
+                      src={card.imageUrl}
+                      alt={card.label}
+                      className="h-20 w-24 rounded-xl object-cover"
+                    />
+                    <span className="mt-2.5 text-xs font-extrabold leading-tight text-[#181725]">
+                      {card.label}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             <FilterDrawer

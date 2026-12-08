@@ -1,6 +1,8 @@
 import {
+  Bell,
   Check,
-  ChevronRight,
+  HelpCircle,
+  LayoutGrid,
   LogIn,
   LogOut,
   MapPin,
@@ -9,9 +11,10 @@ import {
   Store,
   User,
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth, type WorkspaceMode } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
+import { KitListRow, KitPrimaryButton, KitSecondaryButton } from '@/shared/ui/uiKit';
 
 export function ProfilePage() {
   const navigate = useNavigate();
@@ -46,42 +49,38 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-4 pb-8">
-      <h1 className="text-xl font-extrabold text-slate-900">Profile &amp; Preferences</h1>
-
+      {/* Header / Identity */}
       {!user ? (
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-xs">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xs">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#53B175]/15 text-[#53B175]">
             <User className="h-7 w-7" aria-hidden="true" />
           </span>
-          <h2 className="mt-3 text-base font-extrabold text-slate-900">Sign in to Oorulo</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Save delivery addresses, track orders live, or access Seller &amp; Town Admin tools.
+          <h1 className="mt-3 text-lg font-extrabold text-[#181725]">Sign in to Oorulo</h1>
+          <p className="mt-1 text-xs text-[#7C7C7C]">
+            Save delivery addresses, track orders live, or switch to Seller &amp; Admin views.
           </p>
-          <div className="mt-4 flex flex-col justify-center gap-2.5 sm:flex-row">
-            <button
-              type="button"
-              onClick={() => openAuthModal('signin')}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
-            >
-              <LogIn className="h-4 w-4" aria-hidden="true" />
-              Sign In / Register
-            </button>
-          </div>
+          <KitPrimaryButton
+            type="button"
+            onClick={() => openAuthModal('signin')}
+            className="mt-4 w-full sm:w-auto sm:px-8"
+          >
+            <LogIn className="h-4 w-4" aria-hidden="true" />
+            Sign In / Register
+          </KitPrimaryButton>
         </div>
       ) : (
         <>
-          {/* User Identity Card */}
-          <div className="flex items-center gap-3.5 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-lg font-extrabold text-white">
+          <div className="flex items-center gap-3.5 rounded-3xl border border-slate-200 bg-white p-4 shadow-2xs">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#53B175] text-lg font-extrabold text-white">
               {(profile?.full_name ?? user.email ?? 'U').slice(0, 1).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-base font-extrabold text-slate-900">
+              <h1 className="truncate text-base font-extrabold text-[#181725]">
                 {profile?.full_name ?? 'Oorulo Member'}
-              </h2>
-              <p className="truncate text-xs text-slate-500">{user.email}</p>
+              </h1>
+              <p className="truncate text-xs text-[#7C7C7C]">{user.email}</p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                <span className="rounded-full bg-[#53B175]/12 px-2 py-0.5 text-[10px] font-bold text-[#3f915d]">
                   Customer
                 </span>
                 {capabilities.isAdmin ? (
@@ -98,22 +97,22 @@ export function ProfilePage() {
             </div>
           </div>
 
-          {/* Role / Page Selection for Multi-Role Users */}
+          {/* Multi-role workspace & visible page chooser */}
           {capabilities.hasMultipleRoles ? (
-            <section className="rounded-3xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-2xs">
+            <section className="rounded-3xl border border-emerald-200 bg-[#53B175]/8 p-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-extrabold text-slate-900">
+                  <h2 className="text-sm font-extrabold text-[#181725]">
                     View &amp; Page Selector
-                  </h3>
-                  <p className="text-[11px] text-slate-600">
-                    Switch workspace or customize which pages appear in navigation.
+                  </h2>
+                  <p className="text-[11px] text-[#7C7C7C]">
+                    Choose active workspace or customize visible navigation tabs.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={openWorkspaceModal}
-                  className="shrink-0 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                  className="shrink-0 rounded-full bg-[#53B175] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#429a63]"
                 >
                   Customize
                 </button>
@@ -125,13 +124,13 @@ export function ProfilePage() {
                   onClick={() => handleQuickSwitch('buyer')}
                   className={`flex items-center justify-between rounded-2xl border p-3 text-left text-xs font-bold transition ${
                     activeWorkspace === 'buyer'
-                      ? 'border-emerald-600 bg-white text-emerald-800 shadow-xs'
-                      : 'border-slate-200 bg-white/70 text-slate-700 hover:bg-white'
+                      ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
+                      : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
                   }`}
                 >
                   <span>Customer Shop</span>
                   {activeWorkspace === 'buyer' ? (
-                    <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                    <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
                   ) : null}
                 </button>
 
@@ -141,13 +140,13 @@ export function ProfilePage() {
                     onClick={() => handleQuickSwitch('admin')}
                     className={`flex items-center justify-between rounded-2xl border p-3 text-left text-xs font-bold transition ${
                       activeWorkspace === 'admin'
-                        ? 'border-emerald-600 bg-white text-emerald-800 shadow-xs'
-                        : 'border-slate-200 bg-white/70 text-slate-700 hover:bg-white'
+                        ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
+                        : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
                     }`}
                   >
                     <span>Town Admin</span>
                     {activeWorkspace === 'admin' ? (
-                      <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                      <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
                     ) : null}
                   </button>
                 ) : null}
@@ -158,13 +157,13 @@ export function ProfilePage() {
                     onClick={() => handleQuickSwitch('seller')}
                     className={`flex items-center justify-between rounded-2xl border p-3 text-left text-xs font-bold transition ${
                       activeWorkspace === 'seller'
-                        ? 'border-emerald-600 bg-white text-emerald-800 shadow-xs'
-                        : 'border-slate-200 bg-white/70 text-slate-700 hover:bg-white'
+                        ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
+                        : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
                     }`}
                   >
                     <span>Seller Studio</span>
                     {activeWorkspace === 'seller' ? (
-                      <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                      <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
                     ) : null}
                   </button>
                 ) : null}
@@ -174,89 +173,72 @@ export function ProfilePage() {
         </>
       )}
 
-      {/* Town & Quick Links */}
-      <div className="divide-y divide-slate-100 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs">
-        <button
-          type="button"
+      {/* Nectar UI Kit Divided Account Menu Rows */}
+      <div className="divide-y divide-slate-100 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xs">
+        <KitListRow
+          icon={<Package className="h-5 w-5" aria-hidden="true" />}
+          label="Orders"
+          subtitle="Live order status, tracking & live chat"
+          onClick={() => navigate('/orders')}
+        />
+        <KitListRow
+          icon={<MapPin className="h-5 w-5" aria-hidden="true" />}
+          label="Delivery Location"
+          rightValue={
+            <span className="rounded-full bg-[#53B175]/12 px-2.5 py-0.5 text-[11px] font-bold text-[#3f915d]">
+              {activeTown ? activeTown.name : 'Select'}
+            </span>
+          }
           onClick={() => setSwitcherOpen(true)}
-          className="flex w-full items-center justify-between p-4 text-left hover:bg-slate-50"
-        >
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-              <MapPin className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-xs font-bold text-slate-900">Preferred Town</p>
-              <p className="text-[11px] text-slate-500">
-                {activeTown ? `${activeTown.name}, ${activeTown.state}` : 'Select your town'}
-              </p>
-            </div>
-          </div>
-          <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
-        </button>
-
-        <Link
-          to="/orders"
-          className="flex items-center justify-between p-4 hover:bg-slate-50"
-        >
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
-              <Package className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-xs font-bold text-slate-900">My Orders &amp; Reorder</p>
-              <p className="text-[11px] text-slate-500">Live status tracking &amp; store chat</p>
-            </div>
-          </div>
-          <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
-        </Link>
-
-        <Link
-          to="/seller"
-          className="flex items-center justify-between p-4 hover:bg-slate-50"
-        >
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-              <Store className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-xs font-bold text-slate-900">Seller Storefront Studio</p>
-              <p className="text-[11px] text-slate-500">
-                {capabilities.isSeller ? 'Manage your store & catalogue' : 'Register your local shop'}
-              </p>
-            </div>
-          </div>
-          <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
-        </Link>
-
+        />
+        <KitListRow
+          icon={<Store className="h-5 w-5" aria-hidden="true" />}
+          label="Seller Studio"
+          subtitle={capabilities.isSeller ? 'Orders, prices & settings' : 'Register your store'}
+          onClick={() => navigate('/seller')}
+        />
         {capabilities.isAdmin ? (
-          <Link
-            to="/town-admin"
-            className="flex items-center justify-between p-4 hover:bg-slate-50"
-          >
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div>
-                <p className="text-xs font-bold text-slate-900">Town Admin Console</p>
-                <p className="text-[11px] text-slate-500">Verify stores &amp; monitor analytics</p>
-              </div>
-            </div>
-            <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
-          </Link>
+          <KitListRow
+            icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
+            label="Town Admin Console"
+            subtitle="Moderate stores & view town analytics"
+            onClick={() => navigate('/town-admin')}
+          />
         ) : null}
+        <KitListRow
+          icon={<Bell className="h-5 w-5" aria-hidden="true" />}
+          label="Saved Items"
+          subtitle="Favourites & instant basket"
+          onClick={() => navigate('/saved')}
+        />
+        <KitListRow
+          icon={<LayoutGrid className="h-5 w-5 text-[#53B175]" aria-hidden="true" />}
+          label="Oorulo UI Kit Gallery"
+          subtitle="Browse all 18 mobile screens"
+          rightValue={
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+              18 Screens
+            </span>
+          }
+          onClick={() => navigate('/ui-kit')}
+        />
+        <KitListRow
+          icon={<HelpCircle className="h-5 w-5" aria-hidden="true" />}
+          label="About Oorulo"
+          subtitle="Hyperlocal multi-town marketplace PWA"
+          onClick={() => navigate('/')}
+        />
       </div>
 
       {user ? (
-        <button
+        <KitSecondaryButton
           type="button"
           onClick={() => void signOut()}
-          className="flex w-full items-center justify-center gap-2 rounded-full border border-red-200 bg-white py-3 text-xs font-bold text-red-600 hover:bg-red-50"
+          className="w-full text-[#53B175]"
         >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-          Sign Out
-        </button>
+          <LogOut className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+          Log Out
+        </KitSecondaryButton>
       ) : null}
     </div>
   );

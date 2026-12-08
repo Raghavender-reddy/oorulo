@@ -250,37 +250,49 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Order confirmation"
+        aria-label="Order accepted"
         className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 sm:items-center sm:p-4"
       >
-        <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2 text-emerald-700">
-              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-              <h2 className="text-base font-bold text-slate-900">
-                Order Placed • {placedOrder.order_number}
-              </h2>
-            </div>
+        <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl">
+          <div className="flex justify-end">
             <button
               type="button"
               onClick={resetAndClose}
               aria-label="Close order confirmation"
-              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+              className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="mt-4 space-y-4">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
-              <p className="font-bold text-slate-900">{shopName}</p>
-              <p className="mt-1">
-                Total Payable:{' '}
-                <span className="font-bold text-emerald-700">
-                  {formatPaiseToInr(placedOrder.total_paise)}
-                </span>{' '}
-                ({placedOrder.payment_method})
-              </p>
+          {/* Celebration Order Accepted Hero matching UI Kit */}
+          <div className="text-center">
+            <div className="relative mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-[#53B175]/12">
+              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#53B175] text-white shadow-md">
+                <CheckCircle2 className="h-9 w-9" aria-hidden="true" />
+              </span>
+              <span className="absolute top-1 left-2 h-2.5 w-2.5 rounded-full bg-amber-400" />
+              <span className="absolute right-1 bottom-2 h-2 w-2 rounded-full bg-rose-400" />
+              <span className="absolute top-3 right-2 h-2 w-2 rounded-full bg-sky-400" />
+            </div>
+
+            <h2 className="mt-5 text-xl font-extrabold text-[#181725]">
+              Your Order has been accepted
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#7C7C7C]">
+              Order <span className="font-bold text-[#181725]">{placedOrder.order_number}</span>{' '}
+              from {shopName} has been placed and is on its way to being processed.
+            </p>
+          </div>
+
+          <div className="mt-5 space-y-3.5">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#181725]">{shopName}</span>
+                <span className="font-extrabold text-[#53B175]">
+                  {formatPaiseToInr(placedOrder.total_paise)} ({placedOrder.payment_method})
+                </span>
+              </div>
               {placedOrder.service_slot ? (
                 <p className="mt-1 font-medium text-slate-800">
                   Service Slot: {placedOrder.service_slot}
@@ -289,12 +301,12 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
             </div>
 
             {placedOrder.payment_method !== 'COD' && upiLinks && upiId ? (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-center">
-                <p className="text-xs font-bold text-slate-900">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 text-center">
+                <p className="text-xs font-bold text-[#181725]">
                   Pay {formatPaiseToInr(placedOrder.total_paise)} directly to {shopName}
                 </p>
                 <div className="mt-3 inline-block rounded-xl bg-white p-3 shadow-xs">
-                  <QRCodeSVG value={upiLinks.qrPayload} size={156} />
+                  <QRCodeSVG value={upiLinks.qrPayload} size={148} />
                 </div>
 
                 <div className="mt-3 flex items-center justify-center gap-2">
@@ -329,7 +341,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 {!upiLinks.isIos ? (
                   <a
                     href={upiLinks.genericUpiLink}
-                    className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                    className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#53B175] py-2.5 text-xs font-semibold text-white hover:bg-[#429a63]"
                   >
                     <Smartphone className="h-3.5 w-3.5" />
                     Open Any UPI App
@@ -340,30 +352,38 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   type="button"
                   disabled={flaggedPaid}
                   onClick={() => void handleFlagPaid()}
-                  className="mt-2 w-full rounded-xl border border-emerald-600 bg-white py-2 text-xs font-semibold text-emerald-700 disabled:opacity-60"
+                  className="mt-2 w-full rounded-xl border border-[#53B175] bg-white py-2 text-xs font-semibold text-[#53B175] disabled:opacity-60"
                 >
                   {flaggedPaid ? 'Payment Marked for Seller Verification ✓' : "I've Paid via UPI"}
                 </button>
               </div>
             ) : null}
 
+            <Link
+              to="/orders"
+              onClick={resetAndClose}
+              className="flex w-full items-center justify-center rounded-2xl bg-[#53B175] py-3.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#429a63]"
+            >
+              Track Order
+            </Link>
+
             <a
               href={whatsappUrl}
               target="_blank"
               rel="noreferrer"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-3 text-xs font-bold text-[#181725] hover:bg-slate-50"
             >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              <MessageCircle className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
               Send Order Slip on WhatsApp
             </a>
 
-            <Link
-              to="/orders"
+            <button
+              type="button"
               onClick={resetAndClose}
-              className="block w-full rounded-xl border border-slate-300 py-2.5 text-center text-xs font-semibold text-slate-800 hover:bg-slate-50"
+              className="w-full py-2 text-center text-xs font-bold text-[#181725] hover:underline"
             >
-              Track Order Live &amp; Message Shop
-            </Link>
+              Back to home
+            </button>
           </div>
         </div>
       </div>
@@ -587,15 +607,32 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
           </div>
 
           {errorMsg ? (
-            <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
-              {errorMsg}
-            </p>
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 text-center">
+              <p className="text-sm font-extrabold text-[#181725]">Oops! Order Failed</p>
+              <p className="mt-1 text-xs text-rose-700">{errorMsg}</p>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setErrorMsg(null)}
+                  className="flex-1 rounded-xl bg-[#53B175] py-2 text-xs font-bold text-white"
+                >
+                  Please Try Again
+                </button>
+                <button
+                  type="button"
+                  onClick={resetAndClose}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700"
+                >
+                  Back to home
+                </button>
+              </div>
+            </div>
           ) : null}
 
           <button
             type="submit"
             disabled={isSubmitting || !totals.minOrderMet}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#53B175] py-3.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#429a63] disabled:opacity-60"
           >
             {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {totals.hasServiceItem

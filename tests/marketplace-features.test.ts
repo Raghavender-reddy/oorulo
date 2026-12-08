@@ -22,6 +22,7 @@ import {
 import { extractGeoPoint } from '@/shared/lib/geo';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { OutOfDeliveryRangeError, mapPostgrestError } from '@/shared/lib/result';
+import { EXPLORE_CATEGORY_STYLES } from '@/shared/ui/uiKit';
 
 const SHOP_A: CartShopMeta = {
   id: 'c1000000-0000-4000-8000-000000000011',
@@ -449,6 +450,14 @@ describe('Marketplace Core Features — Cart, FSM, UPI/WhatsApp & Geo', () => {
       expect(useSavedItemsStore.getState().isSaved('d1000000-0000-4000-8000-000000000101')).toBe(
         false,
       );
+    });
+
+    it('provides complete UI Kit category definitions with valid image assets', () => {
+      expect(EXPLORE_CATEGORY_STYLES.length).toBe(6);
+      for (const style of EXPLORE_CATEGORY_STYLES) {
+        expect(style.imageUrl.startsWith('/images/grocery/')).toBe(true);
+        expect(style.label.length).toBeGreaterThan(2);
+      }
     });
   });
 });

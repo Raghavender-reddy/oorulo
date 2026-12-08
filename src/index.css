@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+:root {
+  --kit-primary: #53b175;
+  --kit-primary-hover: #429a63;
+  --kit-surface: #ffffff;
+  --kit-muted-bg: #f2f3f2;
+  --kit-ink: #181725;
+  --kit-ink-muted: #7c7c7c;
+}
+
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
@@ -7,7 +16,7 @@
 
   body {
     background-color: #f8fafc;
-    color: #0f172a;
+    color: #181725;
     font-family:
       Inter,
       ui-sans-serif,

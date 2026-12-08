@@ -4,6 +4,7 @@ import { computeCartTotals, useCartStore } from '@/features/cart';
 import { CheckoutModal } from '@/features/checkout';
 import { listingRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { resolveProductImageUrl } from '@/shared/lib/productImages';
 
 export function CartDrawer() {
   const {
@@ -110,59 +111,71 @@ export function CartDrawer() {
                   {items.map((item) => (
                     <div
                       key={item.listingId}
-                      className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${
+                      className={`flex items-center gap-3 rounded-2xl border p-3 ${
                         item.unavailable
                           ? 'border-red-200 bg-red-50/50'
-                          : 'border-slate-200'
+                          : 'border-slate-200 bg-white'
                       }`}
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                            {item.listingType}
-                          </span>
-                          {item.unavailable ? (
-                            <span className="inline-block rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
-                              Out of stock
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="mt-1 truncate text-sm font-semibold text-slate-900">
-                          {item.title}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {formatPaiseToInr(item.pricePaise)} / {item.unitLabel}
-                        </p>
-                      </div>
+                      <img
+                        src={resolveProductImageUrl(item.title, item.listingType, item.imageUrl)}
+                        alt={item.title}
+                        className="h-14 w-14 shrink-0 rounded-xl border border-slate-100 object-cover"
+                      />
 
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => updateQty(item.listingId, item.qty - 1)}
-                          aria-label={`Decrease ${item.title}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
-                        >
-                          <Minus className="h-3.5 w-3.5" />
-                        </button>
-                        <span className="w-6 text-center text-xs font-bold text-slate-900">
-                          {item.qty}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => updateQty(item.listingId, item.qty + 1)}
-                          aria-label={`Increase ${item.title}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeItem(item.listingId)}
-                          aria-label={`Remove ${item.title}`}
-                          className="ml-1 rounded-lg p-1.5 text-slate-400 hover:text-red-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-[#181725]">
+                              {item.title}
+                            </p>
+                            <p className="text-xs text-[#7C7C7C]">
+                              {item.unitLabel}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeItem(item.listingId)}
+                            aria-label={`Remove ${item.title}`}
+                            className="rounded-lg p-1 text-slate-400 hover:text-red-600"
+                          >
+                            <X className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        {item.unavailable ? (
+                          <span className="mt-1 inline-block rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                            Out of stock
+                          </span>
+                        ) : null}
+
+                        <div className="mt-2 flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => updateQty(item.listingId, item.qty - 1)}
+                              aria-label={`Decrease ${item.title}`}
+                              className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
+                            >
+                              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <span className="w-5 text-center text-xs font-extrabold text-[#181725]">
+                              {item.qty}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateQty(item.listingId, item.qty + 1)}
+                              aria-label={`Increase ${item.title}`}
+                              className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 text-[#53B175] hover:bg-emerald-50"
+                            >
+                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+
+                          <span className="text-sm font-extrabold text-[#181725]">
+                            {formatPaiseToInr(item.pricePaise * item.qty)}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -220,9 +233,15 @@ export function CartDrawer() {
                     setDrawerOpen(false);
                     setCheckoutOpen(true);
                   }}
-                  className="mt-3 w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+                  className="mt-3 flex w-full items-center justify-between rounded-2xl bg-[#53B175] px-5 py-3.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#429a63] disabled:opacity-50"
                 >
-                  {totals.hasServiceItem ? 'Proceed to Book Service' : 'Proceed to Checkout'}
+                  <span className="w-12" />
+                  <span>
+                    {totals.hasServiceItem ? 'Book Service' : 'Go to Checkout'}
+                  </span>
+                  <span className="rounded-md bg-[#489E67] px-2 py-0.5 text-xs font-extrabold">
+                    {formatPaiseToInr(totals.totalPaise)}
+                  </span>
                 </button>
               </div>
             ) : null}

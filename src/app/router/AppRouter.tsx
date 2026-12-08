@@ -20,6 +20,7 @@ import { SellerDashboardPage } from '@/pages/SellerDashboardPage';
 import { ShopDetailPage } from '@/pages/ShopDetailPage';
 import { TownAdminPage } from '@/pages/TownAdminPage';
 import { TownHomePage } from '@/pages/TownHomePage';
+import { UiKitPage } from '@/pages/UiKitPage';
 import { SafeAreaShell } from '@/shared/ui/SafeAreaShell';
 import { CartDrawer, StickyBasketBar } from '@/widgets/CartDrawer';
 import { Navbar } from '@/widgets/Navbar';
@@ -190,6 +191,7 @@ export function AppRouter() {
           <Route path="/seller" element={<SellerDashboardPage />} />
           <Route path="/town-admin" element={<TownAdminPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/ui-kit" element={<UiKitPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </SafeAreaShell>
