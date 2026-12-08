@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { ListingType } from '@/entities/listing';
+import type { Listing, ListingType } from '@/entities/listing';
 
 export interface CartShopMeta {
   readonly id: string;
@@ -23,6 +23,7 @@ export interface CartItem {
   readonly stockQty: number;
   readonly imageUrl: string | null;
   readonly qty: number;
+  readonly unavailable?: boolean;
 }
 
 export type AddToCartOutcome =
@@ -39,6 +40,7 @@ interface CartStoreState {
   replaceCartWithItem: (shop: CartShopMeta, item: Omit<CartItem, 'qty'>, qty?: number) => void;
   updateQty: (listingId: string, qty: number) => void;
   removeItem: (listingId: string) => void;
+  reconcileWithListings: (listings: readonly Listing[]) => string[];
   clearCart: () => void;
 }
 
@@ -144,6 +146,70 @@ export const useCartStore = create<CartStoreState>()(
           items: filtered,
           shop: filtered.length === 0 ? null : state.shop,
         });
+      },
+      reconcileWithListings: (listings) => {
+        const state = get();
+        if (state.items.length === 0) {
+          return [];
+        }
+
+        const byId = new Map(listings.map((l) => [l.id, l]));
+        const warnings: string[] = [];
+        let changed = false;
+
+        const nextItems = state.items.map((item) => {
+          const live = byId.get(item.listingId);
+          if (!live) {
+            if (!item.unavailable) {
+              changed = true;
+            }
+            warnings.push(`${item.title} is no longer listed in this store.`);
+            return { ...item, unavailable: true, stockQty: 0 };
+          }
+
+          const isUnavailable =
+            !live.is_available || (live.listing_type === 'PRODUCT' && live.stock_qty <= 0);
+
+          let nextQty = item.qty;
+          if (!isUnavailable && live.listing_type === 'PRODUCT' && item.qty > live.stock_qty) {
+            nextQty = live.stock_qty;
+            warnings.push(
+              `${live.title} quantity adjusted to ${live.stock_qty} (remaining stock).`,
+            );
+          }
+          if (isUnavailable) {
+            warnings.push(`${live.title} is currently out of stock.`);
+          }
+          if (live.price_paise !== item.pricePaise) {
+            warnings.push(`${live.title} price updated.`);
+          }
+
+          if (
+            live.price_paise !== item.pricePaise ||
+            live.stock_qty !== item.stockQty ||
+            live.title !== item.title ||
+            live.unit_label !== item.unitLabel ||
+            nextQty !== item.qty ||
+            Boolean(item.unavailable) !== isUnavailable
+          ) {
+            changed = true;
+          }
+
+          return {
+            ...item,
+            title: live.title,
+            pricePaise: live.price_paise,
+            unitLabel: live.unit_label,
+            stockQty: live.stock_qty,
+            qty: nextQty,
+            unavailable: isUnavailable,
+          };
+        });
+
+        if (changed) {
+          set({ items: nextItems });
+        }
+        return warnings;
       },
       clearCart: () => set({ shop: null, items: [] }),
     }),

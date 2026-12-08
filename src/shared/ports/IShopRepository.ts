@@ -1,4 +1,9 @@
-import type { CreateShopInput, Shop, ShopKind } from '@/entities/shop';
+import type {
+  CreateShopInput,
+  Shop,
+  ShopKind,
+  UpdateShopDetailsInput,
+} from '@/entities/shop';
 import type { DomainError, Result } from '@/shared/lib/result';
 
 export interface NearbyShopsQuery {
@@ -18,6 +23,7 @@ export interface IShopRepository {
   listTownShopsForAdmin(townId: string): Promise<Result<Shop[], DomainError>>;
   createShop(ownerId: string, input: CreateShopInput): Promise<Result<Shop, DomainError>>;
   toggleShopOpen(shopId: string, isOpen: boolean): Promise<Result<Shop, DomainError>>;
+  updateShopDetails(shopId: string, patch: UpdateShopDetailsInput): Promise<Result<Shop, DomainError>>;
   adminModerateShop(
     shopId: string,
     patch: { readonly isVerified?: boolean; readonly isFeatured?: boolean },

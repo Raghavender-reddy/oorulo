@@ -60,3 +60,25 @@ export const CreateShopInputSchema = z.object({
 });
 
 export type CreateShopInput = z.infer<typeof CreateShopInputSchema>;
+
+export const UpdateShopDetailsInputSchema = z.object({
+  phoneWhatsapp: z
+    .string()
+    .trim()
+    .regex(/^[0-9+]{10,15}$/, 'Enter a valid WhatsApp number with country code')
+    .optional(),
+  upiId: z
+    .string()
+    .trim()
+    .regex(/^[a-zA-Z0-9._-]+@[a-zA-Z0-9]+$/, 'Enter a valid UPI ID (e.g. shop@okicici)')
+    .or(z.literal(''))
+    .nullable()
+    .optional(),
+  addressLine: z.string().trim().min(5, 'Enter street address').max(240).optional(),
+  landmark: z.string().trim().max(120).nullable().optional(),
+  minOrderPaise: z.number().int().nonnegative().optional(),
+  deliveryFeePaise: z.number().int().nonnegative().nullable().optional(),
+  deliveryRadiusMeters: z.number().int().min(500).max(25000).optional(),
+});
+
+export type UpdateShopDetailsInput = z.infer<typeof UpdateShopDetailsInputSchema>;

@@ -3,9 +3,11 @@ import {
   CreateListingInputSchema,
   ListingSchema,
   NearbyListingsResponseSchema,
+  UpdateListingInputSchema,
   type CreateListingInput,
   type Listing,
   type NearbyListingsResponse,
+  type UpdateListingInput,
 } from '@/entities/listing';
 import {
   NetworkError,
@@ -176,6 +178,70 @@ export class SupabaseListingRepository implements IListingRepository {
       return ok(parsed.data);
     } catch (caught) {
       return err(new NetworkError('Failed to update listing', caught));
+    }
+  }
+
+  public async updateListing(
+    listingId: string,
+    patch: UpdateListingInput,
+  ): Promise<Result<Listing, DomainError>> {
+    const parsedInput = UpdateListingInputSchema.safeParse(patch);
+    if (!parsedInput.success) {
+      return err(
+        new ValidationError(
+          parsedInput.error.issues[0]?.message ?? 'Invalid listing details',
+          parsedInput.error.message,
+        ),
+      );
+    }
+
+    const v = parsedInput.data;
+    const updateBody: Record<string, unknown> = {};
+    if (v.title !== undefined) updateBody['title'] = v.title;
+    if (v.description !== undefined) updateBody['description'] = v.description || null;
+    if (v.category !== undefined) updateBody['category'] = v.category;
+    if (v.pricePaise !== undefined) updateBody['price_paise'] = v.pricePaise;
+    if (v.mrpPaise !== undefined) updateBody['mrp_paise'] = v.mrpPaise;
+    if (v.unitLabel !== undefined) updateBody['unit_label'] = v.unitLabel;
+    if (v.stockQty !== undefined) updateBody['stock_qty'] = v.stockQty;
+    if (v.serviceDurationMins !== undefined) updateBody['service_duration_mins'] = v.serviceDurationMins;
+    if (v.isAvailable !== undefined) updateBody['is_available'] = v.isAvailable;
+
+    try {
+      const { data, error } = await this.client
+        .from('listings')
+        .update(updateBody)
+        .eq('id', listingId)
+        .select('*')
+        .single();
+
+      if (error) {
+        return err(mapPostgrestError(error, 'updateListing'));
+      }
+
+      const parsed = ListingSchema.safeParse(data);
+      if (!parsed.success) {
+        return err(new ValidationError('Invalid listing response', parsed.error.message));
+      }
+      return ok(parsed.data);
+    } catch (caught) {
+      return err(new NetworkError('Failed to update listing', caught));
+    }
+  }
+
+  public async archiveListing(listingId: string): Promise<Result<void, DomainError>> {
+    try {
+      const { error } = await this.client
+        .from('listings')
+        .update({ deleted_at: new Date().toISOString(), is_available: false })
+        .eq('id', listingId);
+
+      if (error) {
+        return err(mapPostgrestError(error, 'archiveListing'));
+      }
+      return ok(undefined);
+    } catch (caught) {
+      return err(new NetworkError('Failed to archive listing', caught));
     }
   }
 }

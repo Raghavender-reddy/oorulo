@@ -4,14 +4,17 @@ import {
   ImagePlus,
   Loader2,
   MessageSquare,
+  Pencil,
   PlusCircle,
   Power,
   QrCode,
+  Settings,
   Store,
+  Trash2,
   Wrench,
 } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import type { ListingType } from '@/entities/listing';
+import type { Listing, ListingType } from '@/entities/listing';
 import type { OrderStatus } from '@/entities/order';
 import type { ShopKind } from '@/entities/shop';
 import { useAuth } from '@/features/auth';
@@ -43,7 +46,7 @@ export function SellerDashboardPage() {
   const queryClient = useQueryClient();
 
   const [selectedShopId, setSelectedShopId] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'orders' | 'catalogue' | 'onboard'>('orders');
+  const [activeTab, setActiveTab] = useState<'orders' | 'catalogue' | 'settings' | 'onboard'>('orders');
   const [posterOpen, setPosterOpen] = useState(false);
   const [chatTarget, setChatTarget] = useState<{
     readonly orderId: string;
@@ -81,6 +84,26 @@ export function SellerDashboardPage() {
   const [listingImageUrl, setListingImageUrl] = useState<string | null>(null);
   const [isUploadingItemImg, setUploadingItemImg] = useState(false);
   const [isCreatingListing, setCreatingListing] = useState(false);
+
+  // Edit listing state
+  const [editingListingId, setEditingListingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [editPriceInr, setEditPriceInr] = useState('');
+  const [editMrpInr, setEditMrpInr] = useState('');
+  const [editUnit, setEditUnit] = useState('');
+  const [editStock, setEditStock] = useState('0');
+  const [isSavingEdit, setSavingEdit] = useState(false);
+
+  // Shop settings form state
+  const [settingsPhone, setSettingsPhone] = useState('');
+  const [settingsUpi, setSettingsUpi] = useState('');
+  const [settingsAddress, setSettingsAddress] = useState('');
+  const [settingsLandmark, setSettingsLandmark] = useState('');
+  const [settingsMinOrderInr, setSettingsMinOrderInr] = useState('0');
+  const [settingsDeliveryFeeInr, setSettingsDeliveryFeeInr] = useState('');
+  const [settingsRadiusKm, setSettingsRadiusKm] = useState('10');
+  const [isSavingSettings, setSavingSettings] = useState(false);
 
   const ownedShopsQuery = useQuery({
     queryKey: ['shops', 'owned', user?.id],
@@ -166,6 +189,23 @@ export function SellerDashboardPage() {
       void client.removeChannel(channel);
     };
   }, [activeShop, queryClient]);
+
+  useEffect(() => {
+    if (!activeShop) {
+      return;
+    }
+    setSettingsPhone(activeShop.phone_whatsapp);
+    setSettingsUpi(activeShop.upi_id ?? '');
+    setSettingsAddress(activeShop.address_line);
+    setSettingsLandmark(activeShop.landmark ?? '');
+    setSettingsMinOrderInr(String(Math.round(activeShop.min_order_paise / 100)));
+    setSettingsDeliveryFeeInr(
+      activeShop.delivery_fee_paise !== null
+        ? String(Math.round(activeShop.delivery_fee_paise / 100))
+        : '',
+    );
+    setSettingsRadiusKm(String(Math.round(activeShop.delivery_radius_meters / 1000)));
+  }, [activeShop]);
 
   if (!user) {
     return (
@@ -328,6 +368,99 @@ export function SellerDashboardPage() {
     }
   };
 
+  const startEditingListing = (item: Listing) => {
+    setEditingListingId(item.id);
+    setEditTitle(item.title);
+    setEditDesc(item.description ?? '');
+    setEditPriceInr(String(Math.round(item.price_paise / 100)));
+    setEditMrpInr(item.mrp_paise ? String(Math.round(item.mrp_paise / 100)) : '');
+    setEditUnit(item.unit_label);
+    setEditStock(String(item.stock_qty));
+  };
+
+  const handleSaveListingEdit = async (e: FormEvent<HTMLFormElement>, item: Listing) => {
+    e.preventDefault();
+    if (!activeShop) {
+      return;
+    }
+
+    setStatusMsg(null);
+    setSavingEdit(true);
+    const pricePaise = Math.round(Number(editPriceInr) * 100);
+    const mrpPaise = editMrpInr ? Math.round(Number(editMrpInr) * 100) : null;
+
+    const res = await listingRepository.updateListing(item.id, {
+      title: editTitle,
+      description: editDesc || null,
+      pricePaise,
+      mrpPaise,
+      unitLabel: editUnit,
+      stockQty: item.listing_type === 'PRODUCT' ? Number(editStock || 0) : item.stock_qty,
+    });
+    setSavingEdit(false);
+
+    if (!res.ok) {
+      setStatusMsg(res.error.message);
+      return;
+    }
+
+    setEditingListingId(null);
+    setStatusMsg(`Updated "${res.value.title}".`);
+    void queryClient.invalidateQueries({ queryKey: ['listings', 'seller', activeShop.id] });
+    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
+  };
+
+  const handleArchiveListing = async (listingId: string, title: string) => {
+    if (!activeShop) {
+      return;
+    }
+    setStatusMsg(null);
+    const res = await listingRepository.archiveListing(listingId);
+    if (!res.ok) {
+      setStatusMsg(res.error.message);
+      return;
+    }
+    setStatusMsg(`Archived "${title}" from your catalogue.`);
+    void queryClient.invalidateQueries({ queryKey: ['listings', 'seller', activeShop.id] });
+    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
+  };
+
+  const handleSaveShopSettings = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!activeShop) {
+      return;
+    }
+
+    setStatusMsg(null);
+    setSavingSettings(true);
+
+    const res = await shopRepository.updateShopDetails(activeShop.id, {
+      phoneWhatsapp: settingsPhone,
+      upiId: settingsUpi,
+      addressLine: settingsAddress,
+      landmark: settingsLandmark || null,
+      minOrderPaise: Math.max(0, Math.round(Number(settingsMinOrderInr || 0) * 100)),
+      deliveryFeePaise:
+        settingsDeliveryFeeInr.trim() === ''
+          ? null
+          : Math.max(0, Math.round(Number(settingsDeliveryFeeInr) * 100)),
+      deliveryRadiusMeters: Math.min(
+        25000,
+        Math.max(1000, Math.round(Number(settingsRadiusKm || 10) * 1000)),
+      ),
+    });
+    setSavingSettings(false);
+
+    if (!res.ok) {
+      setStatusMsg(res.error.message);
+      return;
+    }
+
+    setStatusMsg(`Saved storefront settings for "${res.value.name}".`);
+    void queryClient.invalidateQueries({ queryKey: ['shops', 'owned', user.id] });
+    void queryClient.invalidateQueries({ queryKey: ['shops', 'nearby'] });
+  };
+
   const orders = shopOrdersQuery.data ?? [];
   const listings = shopListingsQuery.data ?? [];
   const activeTownForShop =
@@ -437,6 +570,16 @@ export function SellerDashboardPage() {
             }`}
           >
             Catalogue ({listings.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('settings')}
+            className={`inline-flex items-center gap-1 rounded-lg px-4 py-2 text-xs font-semibold ${
+              activeTab === 'settings' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+            Shop Settings
           </button>
           <button
             type="button"
@@ -881,45 +1024,270 @@ export function SellerDashboardPage() {
           </form>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            {listings.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5"
-              >
-                <div className="min-w-0">
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
-                    {item.listing_type}
-                  </span>
-                  <p className="mt-1 truncate text-sm font-bold text-slate-900">{item.title}</p>
-                  <p className="text-xs text-slate-500">
-                    {formatPaiseToInr(item.price_paise)} •{' '}
-                    {item.listing_type === 'PRODUCT' ? `Stock: ${item.stock_qty}` : 'Service'}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    void listingRepository
-                      .updateListingAvailability(item.id, { isAvailable: !item.is_available })
-                      .then(() =>
-                        queryClient.invalidateQueries({
-                          queryKey: ['listings', 'seller', activeShop.id],
-                        }),
-                      )
-                  }
-                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
-                    item.is_available
-                      ? 'bg-emerald-50 text-emerald-800'
-                      : 'bg-slate-100 text-slate-600'
-                  }`}
+            {listings.map((item) => {
+              const isEditing = editingListingId === item.id;
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs"
                 >
-                  {item.is_available ? 'Visible' : 'Hidden'}
-                </button>
-              </div>
-            ))}
+                  {isEditing ? (
+                    <form
+                      onSubmit={(e) => void handleSaveListingEdit(e, item)}
+                      className="space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-emerald-700">Edit Item</span>
+                        <button
+                          type="button"
+                          onClick={() => setEditingListingId(null)}
+                          className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        placeholder="Item title"
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          required
+                          value={editPriceInr}
+                          onChange={(e) => setEditPriceInr(e.target.value)}
+                          placeholder="Price (₹)"
+                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={editMrpInr}
+                          onChange={(e) => setEditMrpInr(e.target.value)}
+                          placeholder="MRP (₹, opt)"
+                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          required
+                          value={editUnit}
+                          onChange={(e) => setEditUnit(e.target.value)}
+                          placeholder="Unit (e.g. 1 kg)"
+                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        />
+                        {item.listing_type === 'PRODUCT' ? (
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            required
+                            value={editStock}
+                            onChange={(e) => setEditStock(e.target.value)}
+                            placeholder="Stock"
+                            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                          />
+                        ) : null}
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={editDesc}
+                        onChange={(e) => setEditDesc(e.target.value)}
+                        placeholder="Description (optional)"
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                      />
+                      <button
+                        type="submit"
+                        disabled={isSavingEdit}
+                        className="w-full rounded-xl bg-emerald-600 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                      >
+                        {isSavingEdit ? 'Saving...' : 'Save Changes'}
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                          {item.listing_type}
+                        </span>
+                        <p className="mt-1 truncate text-sm font-bold text-slate-900">{item.title}</p>
+                        <p className="text-xs text-slate-500">
+                          {formatPaiseToInr(item.price_paise)} / {item.unit_label} •{' '}
+                          {item.listing_type === 'PRODUCT' ? `Stock: ${item.stock_qty}` : 'Service'}
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => startEditingListing(item)}
+                          aria-label={`Edit ${item.title}`}
+                          className="rounded-xl border border-slate-200 p-1.5 text-slate-600 hover:border-emerald-400 hover:text-emerald-700"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleArchiveListing(item.id, item.title)}
+                          aria-label={`Archive ${item.title}`}
+                          className="rounded-xl border border-slate-200 p-1.5 text-slate-500 hover:border-red-300 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void listingRepository
+                              .updateListingAvailability(item.id, { isAvailable: !item.is_available })
+                              .then(() =>
+                                queryClient.invalidateQueries({
+                                  queryKey: ['listings', 'seller', activeShop.id],
+                                }),
+                              )
+                          }
+                          className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
+                            item.is_available
+                              ? 'bg-emerald-50 text-emerald-800'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {item.is_available ? 'Visible' : 'Hidden'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
+      ) : null}
+
+      {/* TAB 4: Shop Settings */}
+      {activeShop && activeTab === 'settings' ? (
+        <form
+          onSubmit={(e) => void handleSaveShopSettings(e)}
+          className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+        >
+          <h3 className="text-sm font-bold text-slate-900">
+            Storefront Settings • {activeShop.name}
+          </h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                WhatsApp Number *
+              </label>
+              <input
+                type="tel"
+                required
+                value={settingsPhone}
+                onChange={(e) => setSettingsPhone(e.target.value)}
+                placeholder="9198XXXXXXXX"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                UPI ID (Optional)
+              </label>
+              <input
+                type="text"
+                value={settingsUpi}
+                onChange={(e) => setSettingsUpi(e.target.value)}
+                placeholder="shop@okicici"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Minimum Order (₹)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                required
+                value={settingsMinOrderInr}
+                onChange={(e) => setSettingsMinOrderInr(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Delivery Fee (₹, blank = town default)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={settingsDeliveryFeeInr}
+                onChange={(e) => setSettingsDeliveryFeeInr(e.target.value)}
+                placeholder="Town default"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Delivery Radius (km)
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="25"
+                step="1"
+                required
+                value={settingsRadiusKm}
+                onChange={(e) => setSettingsRadiusKm(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Street Address *
+              </label>
+              <input
+                type="text"
+                required
+                value={settingsAddress}
+                onChange={(e) => setSettingsAddress(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Landmark (Optional)
+              </label>
+              <input
+                type="text"
+                value={settingsLandmark}
+                onChange={(e) => setSettingsLandmark(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={isSavingSettings}
+            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+          >
+            {isSavingSettings ? 'Saving Settings...' : 'Save Shop Settings'}
+          </button>
+        </form>
       ) : null}
 
       {activeShop && activeTownForShop ? (

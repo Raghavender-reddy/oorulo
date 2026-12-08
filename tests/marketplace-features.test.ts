@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { canTransitionOrderStatus, type Order } from '@/entities/order';
+import { UpdateListingInputSchema, type Listing } from '@/entities/listing';
+import {
+  BuyerAddressSchema,
+  CreateBuyerAddressInputSchema,
+  CreateOrderInputSchema,
+  canTransitionOrderStatus,
+  type Order,
+} from '@/entities/order';
+import { UpdateShopDetailsInputSchema } from '@/entities/shop';
 import {
   computeCartTotals,
   useCartStore,
@@ -10,6 +18,7 @@ import {
   MultiPlatformUpiPaymentAdapter,
 } from '@/shared/adapters/payment/MultiPlatformUpiPaymentAdapter';
 import { extractGeoPoint } from '@/shared/lib/geo';
+import { OutOfDeliveryRangeError, mapPostgrestError } from '@/shared/lib/result';
 
 const SHOP_A: CartShopMeta = {
   id: 'c1000000-0000-4000-8000-000000000011',
@@ -220,6 +229,148 @@ describe('Marketplace Core Features — Cart, FSM, UPI/WhatsApp & Geo', () => {
         lat: 16.5011,
         lng: 77.5133,
       });
+    });
+  });
+
+  describe('P0 Reliability & Checkout Validation', () => {
+    it('maps PostgreSQL P0005 error to OutOfDeliveryRangeError', () => {
+      const mapped = mapPostgrestError(
+        {
+          code: 'P0005',
+          message: 'Your delivery location is 12.4 km away from shop',
+        },
+        'createOrderAtomic',
+      );
+      expect(mapped).toBeInstanceOf(OutOfDeliveryRangeError);
+      expect(mapped.code).toBe('OUT_OF_DELIVERY_RANGE');
+      expect(mapped.sqlState).toBe('P0005');
+    });
+
+    it('validates idempotencyKey and buyer saved address schemas', () => {
+      const orderParsed = CreateOrderInputSchema.safeParse({
+        townId: SHOP_A.townId,
+        shopId: SHOP_A.id,
+        items: [{ listing_id: 'd1000000-0000-4000-8000-000000000101', qty: 1 }],
+        paymentMethod: 'COD',
+        deliveryAddress: '12-4 Main Bazar, Makthal',
+        buyerPhone: '9848011101',
+        idempotencyKey: 'f1000000-0000-4000-8000-000000000099',
+      });
+      expect(orderParsed.success).toBe(true);
+
+      const addrInput = CreateBuyerAddressInputSchema.safeParse({
+        label: 'Home',
+        addressLine: 'Near Old Bus Stand, Makthal',
+        phone: '9848011101',
+        isDefault: true,
+      });
+      expect(addrInput.success).toBe(true);
+
+      const addrRow = BuyerAddressSchema.safeParse({
+        id: 'e1000000-0000-4000-8000-000000000001',
+        user_id: 'b1000000-0000-4000-8000-000000000001',
+        label: 'Home',
+        address_line: 'Near Old Bus Stand, Makthal',
+        landmark: null,
+        phone: '9848011101',
+        is_default: true,
+      });
+      expect(addrRow.success).toBe(true);
+    });
+
+    it('reconciles cart quantities, prices, and out-of-stock items against live listings', () => {
+      const store = useCartStore.getState();
+      store.addItem(
+        SHOP_A,
+        {
+          listingId: 'd1000000-0000-4000-8000-000000000101',
+          title: 'Sona Masoori Rice',
+          listingType: 'PRODUCT',
+          pricePaise: 15000,
+          unitLabel: '5 kg',
+          stockQty: 5,
+          imageUrl: null,
+        },
+        4,
+      );
+      store.addItem(
+        SHOP_A,
+        {
+          listingId: 'd1000000-0000-4000-8000-000000000102',
+          title: 'Fresh Cow Milk',
+          listingType: 'PRODUCT',
+          pricePaise: 3000,
+          unitLabel: '500 ml',
+          stockQty: 3,
+          imageUrl: null,
+        },
+        1,
+      );
+
+      const liveListings: Listing[] = [
+        {
+          id: 'd1000000-0000-4000-8000-000000000101',
+          shop_id: SHOP_A.id,
+          town_id: SHOP_A.townId,
+          listing_type: 'PRODUCT',
+          title: 'Sona Masoori Rice',
+          description: null,
+          category: 'Groceries',
+          price_paise: 16500,
+          mrp_paise: null,
+          unit_label: '5 kg',
+          stock_qty: 2,
+          is_available: true,
+          is_featured: false,
+        },
+        {
+          id: 'd1000000-0000-4000-8000-000000000102',
+          shop_id: SHOP_A.id,
+          town_id: SHOP_A.townId,
+          listing_type: 'PRODUCT',
+          title: 'Fresh Cow Milk',
+          description: null,
+          category: 'Dairy',
+          price_paise: 3000,
+          mrp_paise: null,
+          unit_label: '500 ml',
+          stock_qty: 0,
+          is_available: true,
+          is_featured: false,
+        },
+      ];
+
+      const warnings = useCartStore.getState().reconcileWithListings(liveListings);
+      expect(warnings.length).toBeGreaterThanOrEqual(2);
+
+      const updatedItems = useCartStore.getState().items;
+      expect(updatedItems[0]?.qty).toBe(2);
+      expect(updatedItems[0]?.pricePaise).toBe(16500);
+      expect(updatedItems[1]?.unavailable).toBe(true);
+    });
+
+    it('validates seller listing and shop settings update schemas', () => {
+      expect(
+        UpdateListingInputSchema.safeParse({
+          title: 'Fresh Paneer',
+          pricePaise: 9500,
+          stockQty: 12,
+        }).success,
+      ).toBe(true);
+
+      expect(
+        UpdateShopDetailsInputSchema.safeParse({
+          upiId: 'makthalkirana@okicici',
+          minOrderPaise: 10000,
+          deliveryRadiusMeters: 8000,
+        }).success,
+      ).toBe(true);
+
+      expect(
+        UpdateShopDetailsInputSchema.safeParse({
+          upiId: 'invalid-upi-id',
+        }).success,
+      ).toBe(false);
     });
   });
 });

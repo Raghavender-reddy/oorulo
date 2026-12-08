@@ -5,16 +5,18 @@ import {
   Copy,
   ExternalLink,
   Loader2,
+  MapPin,
   MessageCircle,
   QrCode,
   Smartphone,
+  Trash2,
   Wallet,
   X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import type { Order, PaymentMethod } from '@/entities/order';
+import type { BuyerAddress, Order, PaymentMethod } from '@/entities/order';
 import { useAuth } from '@/features/auth';
 import { computeCartTotals, useCartStore } from '@/features/cart';
 import { useTownContext } from '@/features/town-discovery';
@@ -41,7 +43,13 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
   const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [addressTouched, setAddressTouched] = useState(false);
   const [buyerPhone, setBuyerPhone] = useState(profile?.phone ?? '');
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const [savedAddresses, setSavedAddresses] = useState<BuyerAddress[]>([]);
+  const [saveAddressChecked, setSaveAddressChecked] = useState(false);
+  const [addressLabel, setAddressLabel] = useState('Home');
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
   const [serviceSlot, setServiceSlot] = useState(SERVICE_SLOTS[0] ?? 'Today, 9:00 AM – 12:00 PM');
   const [notes, setNotes] = useState('');
   const [isSubmitting, setSubmitting] = useState(false);
@@ -49,6 +57,41 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [flaggedPaid, setFlaggedPaid] = useState(false);
+
+  useEffect(() => {
+    if (!phoneTouched && profile?.phone) {
+      setBuyerPhone(profile.phone);
+    }
+  }, [profile?.phone, phoneTouched]);
+
+  useEffect(() => {
+    if (!isOpen || !user?.id) {
+      return;
+    }
+
+    let active = true;
+    void orderRepository.listSavedAddresses(user.id).then((res) => {
+      if (!active || !res.ok) {
+        return;
+      }
+      setSavedAddresses(res.value);
+      const primary = res.value[0];
+      if (primary && !addressTouched && !deliveryAddress) {
+        setDeliveryAddress(primary.address_line);
+        if (!phoneTouched && primary.phone) {
+          setBuyerPhone(primary.phone);
+        }
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, user?.id, addressTouched, deliveryAddress, phoneTouched]);
+
+  useEffect(() => {
+    setIdempotencyKey(crypto.randomUUID());
+  }, [shop?.id, items.length]);
 
   if (!isOpen) {
     return null;
@@ -59,7 +102,25 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     setPlacedOrder(null);
     setCopiedUpi(false);
     setFlaggedPaid(false);
+    setSaveAddressChecked(false);
+    setIdempotencyKey(crypto.randomUUID());
     onClose();
+  };
+
+  const handleSelectSavedAddress = (addr: BuyerAddress) => {
+    setAddressTouched(true);
+    setDeliveryAddress(addr.address_line);
+    if (addr.phone) {
+      setPhoneTouched(true);
+      setBuyerPhone(addr.phone);
+    }
+  };
+
+  const handleDeleteSavedAddress = async (addressId: string) => {
+    const res = await orderRepository.deleteAddress(addressId);
+    if (res.ok) {
+      setSavedAddresses((prev) => prev.filter((a) => a.id !== addressId));
+    }
   };
 
   if (!user) {
@@ -107,17 +168,20 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     setErrorMsg(null);
     setSubmitting(true);
 
+    const resolvedPhone = buyerPhone || profile?.phone || '';
+
     const res = await orderRepository.createOrderAtomic({
       townId: shop.townId,
       shopId: shop.id,
       items: items.map((item) => ({ listing_id: item.listingId, qty: item.qty })),
       paymentMethod,
       deliveryAddress,
-      buyerPhone: buyerPhone || profile?.phone || '',
+      buyerPhone: resolvedPhone,
       deliveryLat: userCoords?.lat,
       deliveryLng: userCoords?.lng,
       serviceSlot: totals.hasServiceItem ? serviceSlot : undefined,
       notes: notes || undefined,
+      idempotencyKey,
     });
 
     setSubmitting(false);
@@ -125,6 +189,15 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     if (!res.ok) {
       setErrorMsg(res.error.message);
       return;
+    }
+
+    if (saveAddressChecked && user?.id) {
+      void orderRepository.saveAddress(user.id, {
+        label: addressLabel,
+        addressLine: deliveryAddress,
+        phone: resolvedPhone,
+        isDefault: savedAddresses.length === 0,
+      });
     }
 
     setPlacedOrder(res.value);
@@ -191,6 +264,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
             <button
               type="button"
               onClick={resetAndClose}
+              aria-label="Close order confirmation"
               className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
             >
               <X className="h-5 w-5" aria-hidden="true" />
@@ -319,6 +393,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
           <button
             type="button"
             onClick={resetAndClose}
+            aria-label="Close checkout"
             className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
           >
             <X className="h-5 w-5" aria-hidden="true" />
@@ -326,6 +401,48 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
         </div>
 
         <form onSubmit={(e) => void handleCheckout(e)} className="mt-4 space-y-3.5">
+          {savedAddresses.length > 0 ? (
+            <div>
+              <span className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-slate-700">
+                <MapPin className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                Saved Addresses
+              </span>
+              <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                {savedAddresses.map((addr) => {
+                  const selected = deliveryAddress.trim() === addr.address_line.trim();
+                  return (
+                    <div
+                      key={addr.id}
+                      className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs ${
+                        selected
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
+                          : 'border-slate-200 bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSelectSavedAddress(addr)}
+                        className="text-left"
+                      >
+                        <span className="font-bold">{addr.label}</span>
+                        <span className="ml-1.5 max-w-[140px] truncate text-[11px] text-slate-500">
+                          {addr.address_line}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteSavedAddress(addr.id)}
+                        aria-label={`Delete ${addr.label} address`}
+                        className="rounded p-0.5 text-slate-400 hover:text-red-600"
+                      >
+                        <Trash2 className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
           {totals.hasServiceItem ? (
             <div>
               <label
@@ -359,10 +476,38 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               required
               rows={2}
               value={deliveryAddress}
-              onChange={(e) => setDeliveryAddress(e.target.value)}
+              onChange={(e) => {
+                setAddressTouched(true);
+                setDeliveryAddress(e.target.value);
+              }}
               placeholder="House no., street, colony, landmark"
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
             />
+            {user ? (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={saveAddressChecked}
+                    onChange={(e) => setSaveAddressChecked(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  Save address for faster checkout
+                </label>
+                {saveAddressChecked ? (
+                  <select
+                    aria-label="Address label"
+                    value={addressLabel}
+                    onChange={(e) => setAddressLabel(e.target.value)}
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700"
+                  >
+                    <option value="Home">Home</option>
+                    <option value="Work">Work</option>
+                    <option value="Other">Other</option>
+                  </select>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           <div>
@@ -374,7 +519,10 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               type="tel"
               required
               value={buyerPhone}
-              onChange={(e) => setBuyerPhone(e.target.value)}
+              onChange={(e) => {
+                setPhoneTouched(true);
+                setBuyerPhone(e.target.value);
+              }}
               placeholder="98XXXXXXXX"
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-emerald-600 focus:outline-none"
             />

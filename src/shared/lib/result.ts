@@ -7,6 +7,7 @@ export type DomainErrorCode =
   | 'SHOP_CLOSED'
   | 'MIN_ORDER_NOT_MET'
   | 'INVALID_STATUS_TRANSITION'
+  | 'OUT_OF_DELIVERY_RANGE'
   | 'VALIDATION_ERROR'
   | 'NOT_FOUND'
   | 'UNAUTHORIZED'
@@ -62,6 +63,13 @@ export class InvalidStatusTransitionError extends DomainError {
   constructor(message: string, cause?: unknown) {
     super({ code: 'INVALID_STATUS_TRANSITION', message, sqlState: 'P0004', cause });
     this.name = 'InvalidStatusTransitionError';
+  }
+}
+
+export class OutOfDeliveryRangeError extends DomainError {
+  constructor(message: string, cause?: unknown) {
+    super({ code: 'OUT_OF_DELIVERY_RANGE', message, sqlState: 'P0005', cause });
+    this.name = 'OutOfDeliveryRangeError';
   }
 }
 
@@ -155,6 +163,8 @@ export function mapPostgrestError(error: PostgrestLikeError | null | undefined, 
       return new MinOrderError(message, error);
     case 'P0004':
       return new InvalidStatusTransitionError(message, error);
+    case 'P0005':
+      return new OutOfDeliveryRangeError(message, error);
     case '22023':
     case '23514':
       return new ValidationError(message, details, error);

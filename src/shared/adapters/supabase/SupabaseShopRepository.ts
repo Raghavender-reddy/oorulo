@@ -2,8 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   CreateShopInputSchema,
   ShopSchema,
+  UpdateShopDetailsInputSchema,
   type CreateShopInput,
   type Shop,
+  type UpdateShopDetailsInput,
 } from '@/entities/shop';
 import { extractGeoPoint } from '@/shared/lib/geo';
 import {
@@ -252,6 +254,50 @@ export class SupabaseShopRepository implements IShopRepository {
       return normalizeShopRow(data as Record<string, unknown>);
     } catch (caught) {
       return err(new NetworkError('Failed to update shop status', caught));
+    }
+  }
+
+  public async updateShopDetails(
+    shopId: string,
+    patch: UpdateShopDetailsInput,
+  ): Promise<Result<Shop, DomainError>> {
+    const parsedInput = UpdateShopDetailsInputSchema.safeParse(patch);
+    if (!parsedInput.success) {
+      return err(
+        new ValidationError(
+          parsedInput.error.issues[0]?.message ?? 'Invalid shop settings',
+          parsedInput.error.message,
+        ),
+      );
+    }
+
+    const v = parsedInput.data;
+    const updateBody: Record<string, unknown> = {};
+    if (v.phoneWhatsapp !== undefined) updateBody['phone_whatsapp'] = v.phoneWhatsapp;
+    if (v.upiId !== undefined) updateBody['upi_id'] = v.upiId || null;
+    if (v.addressLine !== undefined) updateBody['address_line'] = v.addressLine;
+    if (v.landmark !== undefined) updateBody['landmark'] = v.landmark || null;
+    if (v.minOrderPaise !== undefined) updateBody['min_order_paise'] = v.minOrderPaise;
+    if (v.deliveryFeePaise !== undefined) updateBody['delivery_fee_paise'] = v.deliveryFeePaise;
+    if (v.deliveryRadiusMeters !== undefined) {
+      updateBody['delivery_radius_meters'] = v.deliveryRadiusMeters;
+    }
+
+    try {
+      const { data, error } = await this.client
+        .from('shops')
+        .update(updateBody)
+        .eq('id', shopId)
+        .select('*')
+        .single();
+
+      if (error) {
+        return err(mapPostgrestError(error, 'updateShopDetails'));
+      }
+
+      return normalizeShopRow(data as Record<string, unknown>);
+    } catch (caught) {
+      return err(new NetworkError('Failed to update shop settings', caught));
     }
   }
 

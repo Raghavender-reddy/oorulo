@@ -3,6 +3,7 @@ import type {
   Listing,
   ListingType,
   NearbyListingsResponse,
+  UpdateListingInput,
 } from '@/entities/listing';
 import type { DomainError, Result } from '@/shared/lib/result';
 
@@ -28,4 +29,6 @@ export interface IListingRepository {
     listingId: string,
     patch: { readonly isAvailable?: boolean; readonly stockQty?: number; readonly pricePaise?: number },
   ): Promise<Result<Listing, DomainError>>;
+  updateListing(listingId: string, patch: UpdateListingInput): Promise<Result<Listing, DomainError>>;
+  archiveListing(listingId: string): Promise<Result<void, DomainError>>;
 }

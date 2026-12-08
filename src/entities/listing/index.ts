@@ -71,3 +71,17 @@ export const CreateListingInputSchema = z.object({
 });
 
 export type CreateListingInput = z.infer<typeof CreateListingInputSchema>;
+
+export const UpdateListingInputSchema = z.object({
+  title: z.string().trim().min(2, 'Title must be at least 2 characters').max(140).optional(),
+  description: z.string().trim().max(600).nullable().optional(),
+  category: z.string().trim().min(2, 'Category is required').optional(),
+  pricePaise: z.number().int().positive('Price must be greater than zero').optional(),
+  mrpPaise: z.number().int().positive().nullable().optional(),
+  unitLabel: z.string().trim().min(1, 'Unit label is required').max(40).optional(),
+  stockQty: z.number().int().nonnegative().optional(),
+  serviceDurationMins: z.number().int().positive().nullable().optional(),
+  isAvailable: z.boolean().optional(),
+});
+
+export type UpdateListingInput = z.infer<typeof UpdateListingInputSchema>;

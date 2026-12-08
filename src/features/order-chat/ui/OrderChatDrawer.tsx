@@ -128,6 +128,7 @@ export function OrderChatDrawer({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close order chat"
             className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
           >
             <X className="h-5 w-5" aria-hidden="true" />

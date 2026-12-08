@@ -1,4 +1,6 @@
 import type {
+  BuyerAddress,
+  CreateBuyerAddressInput,
   CreateOrderInput,
   Order,
   OrderMessage,
@@ -39,4 +41,10 @@ export interface IOrderRepository {
     readonly rating: number;
     readonly comment?: string;
   }): Promise<Result<Review, DomainError>>;
+  listSavedAddresses(userId: string): Promise<Result<BuyerAddress[], DomainError>>;
+  saveAddress(
+    userId: string,
+    input: CreateBuyerAddressInput,
+  ): Promise<Result<BuyerAddress, DomainError>>;
+  deleteAddress(addressId: string): Promise<Result<void, DomainError>>;
 }

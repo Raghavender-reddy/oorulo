@@ -134,9 +134,34 @@ export const CreateOrderInputSchema = z.object({
   deliveryLng: z.number().min(-180).max(180).optional(),
   serviceSlot: z.string().trim().max(120).optional(),
   notes: z.string().trim().max(400).optional(),
+  idempotencyKey: z.string().uuid().optional(),
 });
 
 export type CreateOrderInput = z.infer<typeof CreateOrderInputSchema>;
+
+export const BuyerAddressSchema = z.object({
+  id: z.string().uuid(),
+  user_id: z.string().uuid(),
+  label: z.string().min(1).max(40),
+  address_line: z.string().min(5).max(300),
+  landmark: z.string().nullable().optional(),
+  phone: z.string().min(10).max(16),
+  is_default: z.boolean().default(false),
+  created_at: z.string().optional(),
+  updated_at: z.string().optional(),
+});
+
+export type BuyerAddress = z.infer<typeof BuyerAddressSchema>;
+
+export const CreateBuyerAddressInputSchema = z.object({
+  label: z.string().trim().min(1, 'Label is required').max(40).default('Home'),
+  addressLine: z.string().trim().min(5, 'Enter your full address').max(300),
+  landmark: z.string().trim().max(120).optional(),
+  phone: z.string().trim().min(10, 'Enter a valid 10-digit phone number').max(16),
+  isDefault: z.boolean().optional(),
+});
+
+export type CreateBuyerAddressInput = z.infer<typeof CreateBuyerAddressInputSchema>;
 
 export const ReorderBasketSchema = z.object({
   order_id: z.string().uuid(),

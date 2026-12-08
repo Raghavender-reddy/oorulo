@@ -10,7 +10,7 @@ import { ShopDetailPage } from '@/pages/ShopDetailPage';
 import { TownAdminPage } from '@/pages/TownAdminPage';
 import { TownHomePage } from '@/pages/TownHomePage';
 import { SafeAreaShell } from '@/shared/ui/SafeAreaShell';
-import { CartDrawer } from '@/widgets/CartDrawer';
+import { CartDrawer, StickyBasketBar } from '@/widgets/CartDrawer';
 import { Navbar } from '@/widgets/Navbar';
 
 function BottomNavBar() {
@@ -83,7 +83,12 @@ export function AppRouter() {
       <SafeAreaShell
         header={<Navbar />}
         topBanner={<PwaInstallBanner />}
-        bottomBar={<BottomNavBar />}
+        bottomBar={
+          <>
+            <StickyBasketBar />
+            <BottomNavBar />
+          </>
+        }
       >
         <Routes>
           <Route path="/" element={<HomePage />} />

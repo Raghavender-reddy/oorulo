@@ -4,7 +4,6 @@ import {
   Clock,
   Map as MapIcon,
   MapPin,
-  Plus,
   Search,
   ShoppingBag,
   Star,
@@ -14,11 +13,16 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ListingType, NearbyListing } from '@/entities/listing';
 import type { Town } from '@/entities/town';
-import { useCartStore, type CartShopMeta } from '@/features/cart';
+import {
+  CartItemAction,
+  ShopConflictModal,
+  useCartStore,
+  type CartShopMeta,
+  type ShopConflictPrompt,
+} from '@/features/cart';
 import { MapViewModal } from '@/features/geo-map';
 import { useTownContext } from '@/features/town-discovery';
 import {
-  analyticsTracker,
   listingRepository,
   shopRepository,
 } from '@/shared/config/container';
@@ -38,17 +42,13 @@ export function DiscoveryFeed({
   onSelectCategory,
 }: DiscoveryFeedProps) {
   const { userCoords } = useTownContext();
-  const { addItem, replaceCartWithItem, setDrawerOpen } = useCartStore();
+  const replaceCartWithItem = useCartStore((state) => state.replaceCartWithItem);
 
   const [searchInput, setSearchInput] = useState('');
   const [listingTypeFilter, setListingTypeFilter] = useState<'ALL' | ListingType>('ALL');
   const [radiusMeters, setRadiusMeters] = useState<number>(10000);
   const [mapOpen, setMapOpen] = useState(false);
-  const [conflictPrompt, setConflictPrompt] = useState<{
-    readonly existingShopName: string;
-    readonly nextShop: CartShopMeta;
-    readonly item: NearbyListing;
-  } | null>(null);
+  const [conflictPrompt, setConflictPrompt] = useState<ShopConflictPrompt | null>(null);
 
   const listingsQuery = useQuery({
     queryKey: [
@@ -98,51 +98,58 @@ export function DiscoveryFeed({
     },
   });
 
-  const handleAddToCart = (item: NearbyListing) => {
-    const shopMeta: CartShopMeta = {
-      id: item.shop_id,
-      townId: item.town_id,
-      name: item.shop_name,
-      slug: item.shop_slug,
-      minOrderPaise: item.shop_min_order_paise,
-      deliveryFeePaise: item.shop_delivery_fee_paise,
-      freeDeliveryAbovePaise: town.free_delivery_above_paise,
-      phoneWhatsapp: item.shop_phone_whatsapp,
-      upiId: item.shop_upi_id,
-    };
+  const toCartShopMeta = (item: NearbyListing): CartShopMeta => ({
+    id: item.shop_id,
+    townId: item.town_id,
+    name: item.shop_name,
+    slug: item.shop_slug,
+    minOrderPaise: item.shop_min_order_paise,
+    deliveryFeePaise: item.shop_delivery_fee_paise,
+    freeDeliveryAbovePaise: town.free_delivery_above_paise,
+    phoneWhatsapp: item.shop_phone_whatsapp,
+    upiId: item.shop_upi_id,
+  });
 
-    const outcome = addItem(shopMeta, {
-      listingId: item.id,
-      title: item.title,
-      listingType: item.listing_type,
-      pricePaise: item.price_paise,
-      unitLabel: item.unit_label,
-      stockQty: item.stock_qty,
-      imageUrl: item.image_url ?? null,
-    });
-
-    if (outcome.status === 'shop_conflict') {
-      setConflictPrompt({
-        existingShopName: outcome.existingShopName,
-        nextShop: shopMeta,
-        item,
-      });
-      return;
-    }
-
-    if (outcome.status === 'added') {
-      void analyticsTracker.track('add_to_cart', {
-        townId: town.id,
-        entityId: item.id,
-        metadata: { listing_type: item.listing_type },
-      });
-      setDrawerOpen(true);
-    }
-  };
+  const toCartItemPayload = (item: NearbyListing) => ({
+    listingId: item.id,
+    title: item.title,
+    listingType: item.listing_type,
+    pricePaise: item.price_paise,
+    unitLabel: item.unit_label,
+    stockQty: item.stock_qty,
+    imageUrl: item.image_url ?? null,
+  });
 
   const categories = ['All', ...town.enabled_categories];
   const listings = listingsQuery.data?.items ?? [];
-  const shops = shopsQuery.data ?? [];
+  const allNearbyShops = shopsQuery.data ?? [];
+  const normalizedSearch = searchInput.trim().toLowerCase();
+  const listingShopIds = new Set(listings.map((item) => item.shop_id));
+
+  const displayedShops = allNearbyShops.filter((shop) => {
+    if (listingTypeFilter === 'PRODUCT' && shop.shop_kind === 'SERVICE_PROVIDER') {
+      return false;
+    }
+    if (listingTypeFilter === 'SERVICE' && shop.shop_kind === 'RETAIL') {
+      return false;
+    }
+    if (selectedCategory !== 'All') {
+      const catMatch = shop.category.toLowerCase() === selectedCategory.toLowerCase();
+      if (!catMatch && !listingShopIds.has(shop.id)) {
+        return false;
+      }
+    }
+    if (normalizedSearch.length > 0) {
+      const textMatch =
+        shop.name.toLowerCase().includes(normalizedSearch) ||
+        shop.category.toLowerCase().includes(normalizedSearch) ||
+        (shop.description?.toLowerCase().includes(normalizedSearch) ?? false);
+      if (!textMatch && !listingShopIds.has(shop.id)) {
+        return false;
+      }
+    }
+    return true;
+  });
 
   return (
     <div className="space-y-5">
@@ -208,13 +215,13 @@ export function DiscoveryFeed({
           </div>
 
           <span className="text-xs font-medium text-slate-500">
-            {shops.length} shop{shops.length === 1 ? '' : 's'} • {listings.length} item
-            {listings.length === 1 ? '' : 's'}
+            {displayedShops.length} shop{displayedShops.length === 1 ? '' : 's'} • {listings.length}{' '}
+            item{listings.length === 1 ? '' : 's'}
           </span>
         </div>
 
         {/* Category Filter Pills */}
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+        <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
           {categories.map((category) => {
             const active = selectedCategory === category;
             return (
@@ -224,8 +231,8 @@ export function DiscoveryFeed({
                 onClick={() => onSelectCategory(category)}
                 className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   active
-                    ? 'bg-emerald-600 text-white'
-                    : 'border border-slate-200 bg-white text-slate-700 hover:border-emerald-300'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'border border-emerald-100 bg-emerald-50/60 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50'
                 }`}
               >
                 {category}
@@ -236,11 +243,11 @@ export function DiscoveryFeed({
       </div>
 
       {/* Nearby Shops Strip */}
-      {shops.length > 0 ? (
+      {displayedShops.length > 0 ? (
         <section className="space-y-2.5">
           <h2 className="text-sm font-bold text-slate-900">Nearby Stores &amp; Technicians</h2>
-          <div className="flex gap-3 overflow-x-auto pb-2">
-            {shops.map((shop) => (
+          <div className="no-scrollbar flex gap-3 overflow-x-auto pb-2">
+            {displayedShops.map((shop) => (
               <Link
                 key={shop.id}
                 to={`/t/${town.slug}/shop/${shop.slug}`}
@@ -410,21 +417,24 @@ export function DiscoveryFeed({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => handleAddToCart(item)}
-                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      {!item.shop_is_open
-                        ? 'Closed'
-                        : outOfStock
-                          ? 'Out of Stock'
-                          : item.listing_type === 'SERVICE'
-                            ? 'Book'
-                            : 'Add'}
-                    </button>
+                    {!item.shop_is_open || outOfStock ? (
+                      <span className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-500">
+                        {!item.shop_is_open ? 'Closed' : 'Out of Stock'}
+                      </span>
+                    ) : (
+                      <CartItemAction
+                        shop={toCartShopMeta(item)}
+                        item={toCartItemPayload(item)}
+                        disabled={disabled}
+                        onShopConflict={(existingShopName) =>
+                          setConflictPrompt({
+                            existingShopName,
+                            pendingShop: toCartShopMeta(item),
+                            pendingItem: toCartItemPayload(item),
+                          })
+                        }
+                      />
+                    )}
                   </div>
                 </article>
               );
@@ -433,52 +443,14 @@ export function DiscoveryFeed({
         )}
       </section>
 
-      {/* Single-Shop Basket Conflict Modal */}
-      {conflictPrompt ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4"
-        >
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
-            <h3 className="text-base font-bold text-slate-900">Replace current basket?</h3>
-            <p className="mt-1.5 text-xs text-slate-600">
-              Your basket currently has items from{' '}
-              <span className="font-semibold">{conflictPrompt.existingShopName}</span>. Replace it
-              with items from <span className="font-semibold">{conflictPrompt.nextShop.name}</span>?
-            </p>
-            <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                onClick={() => setConflictPrompt(null)}
-                className="flex-1 rounded-xl border border-slate-300 py-2.5 text-xs font-semibold text-slate-700"
-              >
-                Keep Current
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const { nextShop, item } = conflictPrompt;
-                  replaceCartWithItem(nextShop, {
-                    listingId: item.id,
-                    title: item.title,
-                    listingType: item.listing_type,
-                    pricePaise: item.price_paise,
-                    unitLabel: item.unit_label,
-                    stockQty: item.stock_qty,
-                    imageUrl: item.image_url ?? null,
-                  });
-                  setConflictPrompt(null);
-                  setDrawerOpen(true);
-                }}
-                className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-semibold text-white"
-              >
-                Replace Basket
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <ShopConflictModal
+        prompt={conflictPrompt}
+        onCancel={() => setConflictPrompt(null)}
+        onReplace={(prompt) => {
+          replaceCartWithItem(prompt.pendingShop, prompt.pendingItem);
+          setConflictPrompt(null);
+        }}
+      />
 
       <MapViewModal
         isOpen={mapOpen}
@@ -487,7 +459,7 @@ export function DiscoveryFeed({
         centerLat={userCoords?.lat ?? town.lat}
         centerLng={userCoords?.lng ?? town.lng}
         radiusMeters={radiusMeters}
-        shops={shops}
+        shops={displayedShops}
       />
     </div>
   );

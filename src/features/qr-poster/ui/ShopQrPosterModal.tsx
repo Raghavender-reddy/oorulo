@@ -41,9 +41,10 @@ export function ShopQrPosterModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close QR poster"
             className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 

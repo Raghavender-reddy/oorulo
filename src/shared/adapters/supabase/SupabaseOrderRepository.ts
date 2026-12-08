@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  BuyerAddressSchema,
+  CreateBuyerAddressInputSchema,
   CreateOrderInputSchema,
   OrderMessageSchema,
   OrderSchema,
@@ -7,6 +9,8 @@ import {
   PaymentStatusSchema,
   ReorderBasketSchema,
   ReviewSchema,
+  type BuyerAddress,
+  type CreateBuyerAddressInput,
   type CreateOrderInput,
   type Order,
   type OrderMessage,
@@ -70,6 +74,7 @@ export class SupabaseOrderRepository implements IOrderRepository {
         p_delivery_lng: v.deliveryLng ?? null,
         p_service_slot: v.serviceSlot ?? null,
         p_notes: v.notes ?? null,
+        p_idempotency_key: v.idempotencyKey ?? null,
       });
 
       if (error) {
@@ -357,6 +362,94 @@ export class SupabaseOrderRepository implements IOrderRepository {
       return ok(parsed.data);
     } catch (caught) {
       return err(new NetworkError('Failed to submit review', caught));
+    }
+  }
+
+  public async listSavedAddresses(userId: string): Promise<Result<BuyerAddress[], DomainError>> {
+    try {
+      const { data, error } = await this.client
+        .from('buyer_addresses')
+        .select('*')
+        .eq('user_id', userId)
+        .order('is_default', { ascending: false })
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        return err(mapPostgrestError(error, 'listSavedAddresses'));
+      }
+
+      const parsed = z.array(BuyerAddressSchema).safeParse(data ?? []);
+      if (!parsed.success) {
+        return err(new ValidationError('Invalid saved addresses payload', parsed.error.message));
+      }
+
+      return ok(parsed.data);
+    } catch (caught) {
+      return err(new NetworkError('Failed to load saved addresses', caught));
+    }
+  }
+
+  public async saveAddress(
+    userId: string,
+    input: CreateBuyerAddressInput,
+  ): Promise<Result<BuyerAddress, DomainError>> {
+    const parsedInput = CreateBuyerAddressInputSchema.safeParse(input);
+    if (!parsedInput.success) {
+      return err(
+        new ValidationError(
+          parsedInput.error.issues[0]?.message ?? 'Invalid address details',
+          parsedInput.error.message,
+        ),
+      );
+    }
+
+    const v = parsedInput.data;
+
+    try {
+      if (v.isDefault) {
+        await this.client
+          .from('buyer_addresses')
+          .update({ is_default: false })
+          .eq('user_id', userId);
+      }
+
+      const { data, error } = await this.client
+        .from('buyer_addresses')
+        .insert({
+          user_id: userId,
+          label: v.label,
+          address_line: v.addressLine,
+          landmark: v.landmark || null,
+          phone: v.phone,
+          is_default: v.isDefault ?? false,
+        })
+        .select('*')
+        .single();
+
+      if (error) {
+        return err(mapPostgrestError(error, 'saveAddress'));
+      }
+
+      const parsed = BuyerAddressSchema.safeParse(data);
+      if (!parsed.success) {
+        return err(new ValidationError('Invalid saved address response', parsed.error.message));
+      }
+
+      return ok(parsed.data);
+    } catch (caught) {
+      return err(new NetworkError('Failed to save address', caught));
+    }
+  }
+
+  public async deleteAddress(addressId: string): Promise<Result<void, DomainError>> {
+    try {
+      const { error } = await this.client.from('buyer_addresses').delete().eq('id', addressId);
+      if (error) {
+        return err(mapPostgrestError(error, 'deleteAddress'));
+      }
+      return ok(undefined);
+    } catch (caught) {
+      return err(new NetworkError('Failed to delete address', caught));
     }
   }
 }

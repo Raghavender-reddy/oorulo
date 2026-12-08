@@ -1,15 +1,51 @@
-import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { AlertTriangle, Minus, Plus, RefreshCw, ShoppingBag, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { computeCartTotals, useCartStore } from '@/features/cart';
 import { CheckoutModal } from '@/features/checkout';
+import { listingRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
 
 export function CartDrawer() {
-  const { shop, items, isDrawerOpen, setDrawerOpen, updateQty, removeItem, clearCart } =
-    useCartStore();
+  const {
+    shop,
+    items,
+    isDrawerOpen,
+    setDrawerOpen,
+    updateQty,
+    removeItem,
+    reconcileWithListings,
+    clearCart,
+  } = useCartStore();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [recheckNotices, setRecheckNotices] = useState<string[]>([]);
+  const [isRechecking, setRechecking] = useState(false);
+
+  useEffect(() => {
+    if (!isDrawerOpen || !shop?.id || items.length === 0) {
+      return;
+    }
+
+    let cancelled = false;
+    setRechecking(true);
+
+    void listingRepository.listShopListings(shop.id, true).then((res) => {
+      if (cancelled) {
+        return;
+      }
+      setRechecking(false);
+      if (res.ok) {
+        const warnings = reconcileWithListings(res.value);
+        setRecheckNotices(warnings);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isDrawerOpen, shop?.id, items.length, reconcileWithListings]);
 
   const totals = computeCartTotals(items, shop);
+  const hasUnavailableItem = items.some((item) => item.unavailable);
 
   return (
     <>
@@ -32,6 +68,7 @@ export function CartDrawer() {
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
+                aria-label="Close basket"
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -49,15 +86,47 @@ export function CartDrawer() {
                 </div>
               ) : (
                 <div className="space-y-3">
+                  {isRechecking ? (
+                    <div className="flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-[11px] font-medium text-slate-600">
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      Checking latest stock & prices…
+                    </div>
+                  ) : null}
+
+                  {recheckNotices.length > 0 ? (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                      <p className="flex items-center gap-1.5 font-semibold">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Basket updated from live store inventory
+                      </p>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px]">
+                        {recheckNotices.map((notice) => (
+                          <li key={notice}>{notice}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
                   {items.map((item) => (
                     <div
                       key={item.listingId}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"
+                      className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${
+                        item.unavailable
+                          ? 'border-red-200 bg-red-50/50'
+                          : 'border-slate-200'
+                      }`}
                     >
                       <div className="min-w-0 flex-1">
-                        <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                          {item.listingType}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                            {item.listingType}
+                          </span>
+                          {item.unavailable ? (
+                            <span className="inline-block rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                              Out of stock
+                            </span>
+                          ) : null}
+                        </div>
                         <p className="mt-1 truncate text-sm font-semibold text-slate-900">
                           {item.title}
                         </p>
@@ -138,9 +207,15 @@ export function CartDrawer() {
                   </p>
                 ) : null}
 
+                {hasUnavailableItem ? (
+                  <p className="mt-2 rounded-lg bg-red-50 px-3 py-1.5 text-[11px] font-medium text-red-700">
+                    Remove out-of-stock items before checking out.
+                  </p>
+                ) : null}
+
                 <button
                   type="button"
-                  disabled={!totals.minOrderMet}
+                  disabled={!totals.minOrderMet || hasUnavailableItem}
                   onClick={() => {
                     setDrawerOpen(false);
                     setCheckoutOpen(true);

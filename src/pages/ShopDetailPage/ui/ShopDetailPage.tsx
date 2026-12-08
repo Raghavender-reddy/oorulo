@@ -4,7 +4,6 @@ import {
   BadgeCheck,
   MapPin,
   MessageCircle,
-  Plus,
   QrCode,
   ShoppingBag,
   Star,
@@ -13,7 +12,13 @@ import {
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { Listing } from '@/entities/listing';
-import { useCartStore, type CartShopMeta } from '@/features/cart';
+import {
+  CartItemAction,
+  ShopConflictModal,
+  useCartStore,
+  type CartShopMeta,
+  type ShopConflictPrompt,
+} from '@/features/cart';
 import { ShopQrPosterModal } from '@/features/qr-poster';
 import {
   listingRepository,
@@ -25,8 +30,9 @@ import { formatMetersToKm, formatPaiseToInr } from '@/shared/lib/format';
 
 export function ShopDetailPage() {
   const { townSlug = '', shopSlug = '' } = useParams<{ townSlug: string; shopSlug: string }>();
-  const { addItem, replaceCartWithItem, setDrawerOpen } = useCartStore();
+  const replaceCartWithItem = useCartStore((state) => state.replaceCartWithItem);
   const [posterOpen, setPosterOpen] = useState(false);
+  const [conflictPrompt, setConflictPrompt] = useState<ShopConflictPrompt | null>(null);
 
   const townQuery = useQuery({
     queryKey: ['towns', 'by-slug', townSlug],
@@ -113,34 +119,27 @@ export function ShopDetailPage() {
     );
   }
 
-  const handleAdd = (listing: Listing) => {
-    const shopMeta: CartShopMeta = {
-      id: shop.id,
-      townId: town.id,
-      name: shop.name,
-      slug: shop.slug,
-      minOrderPaise: shop.min_order_paise,
-      deliveryFeePaise: shop.delivery_fee_paise ?? town.default_delivery_fee_paise,
-      freeDeliveryAbovePaise: town.free_delivery_above_paise,
-      phoneWhatsapp: shop.phone_whatsapp,
-      upiId: shop.upi_id,
-    };
-    const itemPayload = {
-      listingId: listing.id,
-      title: listing.title,
-      listingType: listing.listing_type,
-      pricePaise: listing.price_paise,
-      unitLabel: listing.unit_label,
-      stockQty: listing.stock_qty,
-      imageUrl: listing.image_url ?? null,
-    };
-
-    const outcome = addItem(shopMeta, itemPayload);
-    if (outcome.status === 'shop_conflict') {
-      replaceCartWithItem(shopMeta, itemPayload);
-    }
-    setDrawerOpen(true);
+  const shopMeta: CartShopMeta = {
+    id: shop.id,
+    townId: town.id,
+    name: shop.name,
+    slug: shop.slug,
+    minOrderPaise: shop.min_order_paise,
+    deliveryFeePaise: shop.delivery_fee_paise ?? town.default_delivery_fee_paise,
+    freeDeliveryAbovePaise: town.free_delivery_above_paise,
+    phoneWhatsapp: shop.phone_whatsapp,
+    upiId: shop.upi_id,
   };
+
+  const toCartItemPayload = (listing: Listing) => ({
+    listingId: listing.id,
+    title: listing.title,
+    listingType: listing.listing_type,
+    pricePaise: listing.price_paise,
+    unitLabel: listing.unit_label,
+    stockQty: listing.stock_qty,
+    imageUrl: listing.image_url ?? null,
+  });
 
   const listings = listingsQuery.data ?? [];
   const reviews = reviewsQuery.data ?? [];
@@ -235,10 +234,19 @@ export function ShopDetailPage() {
       {/* Catalogue */}
       <section className="space-y-3">
         <h2 className="text-base font-bold text-slate-900">
-          Catalogue ({listings.length})
+          Catalogue {listingsQuery.isLoading ? '' : `(${listings.length})`}
         </h2>
 
-        {listings.length === 0 ? (
+        {listingsQuery.isLoading ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[1, 2, 3, 4].map((n) => (
+              <div
+                key={n}
+                className="h-32 animate-pulse rounded-2xl border border-slate-200 bg-white"
+              />
+            ))}
+          </div>
+        ) : listings.length === 0 ? (
           <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
             No active items listed in this shop yet.
           </p>
@@ -287,15 +295,24 @@ export function ShopDetailPage() {
                       </span>{' '}
                       <span className="text-xs text-slate-500">/ {item.unit_label}</span>
                     </div>
-                    <button
-                      type="button"
-                      disabled={!shop.is_open || outOfStock}
-                      onClick={() => handleAdd(item)}
-                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      {item.listing_type === 'SERVICE' ? 'Book' : 'Add'}
-                    </button>
+                    {!shop.is_open || outOfStock ? (
+                      <span className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-500">
+                        {!shop.is_open ? 'Closed' : 'Out of Stock'}
+                      </span>
+                    ) : (
+                      <CartItemAction
+                        shop={shopMeta}
+                        item={toCartItemPayload(item)}
+                        disabled={!shop.is_open || outOfStock}
+                        onShopConflict={(existingShopName) =>
+                          setConflictPrompt({
+                            existingShopName,
+                            pendingShop: shopMeta,
+                            pendingItem: toCartItemPayload(item),
+                          })
+                        }
+                      />
+                    )}
                   </div>
                 </div>
               );
@@ -303,6 +320,15 @@ export function ShopDetailPage() {
           </div>
         )}
       </section>
+
+      <ShopConflictModal
+        prompt={conflictPrompt}
+        onCancel={() => setConflictPrompt(null)}
+        onReplace={(prompt) => {
+          replaceCartWithItem(prompt.pendingShop, prompt.pendingItem);
+          setConflictPrompt(null);
+        }}
+      />
 
       {/* Customer Reviews */}
       <section className="space-y-3">
