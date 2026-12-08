@@ -1,4 +1,4 @@
-import { AlertTriangle, Minus, Plus, RefreshCw, ShoppingBag, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Minus, Plus, RefreshCw, ShoppingBag, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { computeCartTotals, useCartStore } from '@/features/cart';
 import { CheckoutModal } from '@/features/checkout';
