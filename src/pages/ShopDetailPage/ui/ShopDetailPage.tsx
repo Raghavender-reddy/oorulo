@@ -27,6 +27,7 @@ import {
   townRepository,
 } from '@/shared/config/container';
 import { formatMetersToKm, formatPaiseToInr } from '@/shared/lib/format';
+import { resolveProductImageUrl } from '@/shared/lib/productImages';
 
 export function ShopDetailPage() {
   const { townSlug = '', shopSlug = '' } = useParams<{ townSlug: string; shopSlug: string }>();
@@ -260,21 +261,12 @@ export function ShopDetailPage() {
                   className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
                 >
                   <div className="flex gap-3">
-                    {item.image_url ? (
-                      <img
-                        src={item.image_url}
-                        alt={item.title}
-                        className="h-16 w-16 shrink-0 rounded-xl object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
-                        {item.listing_type === 'SERVICE' ? (
-                          <Wrench className="h-5 w-5" />
-                        ) : (
-                          <ShoppingBag className="h-5 w-5" />
-                        )}
-                      </div>
-                    )}
+                    <img
+                      src={resolveProductImageUrl(item.title, item.category, item.image_url)}
+                      alt={item.title}
+                      loading="lazy"
+                      className="h-16 w-16 shrink-0 rounded-xl border border-slate-100 object-cover"
+                    />
                     <div className="min-w-0 flex-1">
                       <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
                         {item.listing_type}

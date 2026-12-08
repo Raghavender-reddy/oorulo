@@ -18,6 +18,7 @@ import {
   MultiPlatformUpiPaymentAdapter,
 } from '@/shared/adapters/payment/MultiPlatformUpiPaymentAdapter';
 import { extractGeoPoint } from '@/shared/lib/geo';
+import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { OutOfDeliveryRangeError, mapPostgrestError } from '@/shared/lib/result';
 
 const SHOP_A: CartShopMeta = {
@@ -371,6 +372,18 @@ describe('Marketplace Core Features — Cart, FSM, UPI/WhatsApp & Geo', () => {
           upiId: 'invalid-upi-id',
         }).success,
       ).toBe(false);
+    });
+
+    it('resolves explicit image URLs or curated grocery images by title/category', () => {
+      expect(resolveProductImageUrl('Rice', 'Groceries', 'https://cdn.test/custom.webp')).toBe(
+        'https://cdn.test/custom.webp',
+      );
+      expect(resolveProductImageUrl('Fresh Malai Paneer', 'Dairy & Bakery', null)).toBe(
+        '/images/grocery/dairy-paneer.webp',
+      );
+      expect(resolveProductImageUrl('Cold-Pressed Groundnut Oil', 'Groceries', '')).toBe(
+        '/images/grocery/cooking-oil.webp',
+      );
     });
   });
 });

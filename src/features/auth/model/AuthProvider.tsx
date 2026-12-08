@@ -30,6 +30,7 @@ export interface AuthContextValue {
   }) => Promise<{ readonly error: string | null; readonly needsConfirmation: boolean }>;
   readonly signOut: () => Promise<void>;
   readonly refreshProfile: () => Promise<void>;
+  readonly updatePreferredTown: (townId: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -166,6 +167,22 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     }
   }, [fetchProfile, session]);
 
+  const updatePreferredTown = useCallback(
+    async (townId: string) => {
+      if (!configured || !session?.user) {
+        return;
+      }
+      const { error } = await client
+        .from('profiles')
+        .update({ preferred_town_id: townId })
+        .eq('id', session.user.id);
+      if (!error) {
+        setProfile((prev) => (prev ? { ...prev, preferred_town_id: townId } : prev));
+      }
+    },
+    [client, configured, session],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user: session?.user ?? null,
@@ -180,6 +197,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       signUpWithPassword,
       signOut,
       refreshProfile,
+      updatePreferredTown,
     }),
     [
       session,
@@ -193,6 +211,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       signUpWithPassword,
       signOut,
       refreshProfile,
+      updatePreferredTown,
     ],
   );
 

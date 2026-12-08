@@ -1,11 +1,13 @@
 import { Check, ChevronDown, LocateFixed, MapPin, PlusCircle, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { Town } from '@/entities/town';
+import { useAuth } from '@/features/auth';
 import { formatMetersToKm, formatPaiseToInr } from '@/shared/lib/format';
 import { useTownContext } from '../model/TownProvider';
 
 export function TownSwitcher() {
   const navigate = useNavigate();
+  const { user, updatePreferredTown } = useAuth();
   const {
     launchedTowns,
     activeTown,
@@ -19,6 +21,9 @@ export function TownSwitcher() {
 
   const handleSelectTown = (town: Town) => {
     selectTown(town);
+    if (user) {
+      void updatePreferredTown(town.id);
+    }
     setSwitcherOpen(false);
     navigate(`/t/${town.slug}`);
   };
@@ -26,6 +31,9 @@ export function TownSwitcher() {
   const handleDetectGps = async () => {
     const resolved = await resolveFromGps();
     if (resolved?.matched && resolved.town) {
+      if (user) {
+        void updatePreferredTown(resolved.town.id);
+      }
       setSwitcherOpen(false);
       navigate(`/t/${resolved.town.slug}`);
     } else if (resolved && !resolved.matched) {

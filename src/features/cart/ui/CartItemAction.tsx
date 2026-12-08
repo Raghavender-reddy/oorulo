@@ -1,4 +1,4 @@
-import { Minus, Plus } from 'lucide-react';
+import { Minus, Plus, ShoppingBag } from 'lucide-react';
 import {
   useCartStore,
   type CartItem,
@@ -11,6 +11,7 @@ export interface CartItemActionProps {
   readonly disabled?: boolean;
   readonly onShopConflict?: (existingShopName: string) => void;
   readonly compact?: boolean;
+  readonly variant?: 'emerald' | 'dark-icon';
 }
 
 /**
@@ -23,6 +24,7 @@ export function CartItemAction({
   disabled = false,
   onShopConflict,
   compact = false,
+  variant = 'emerald',
 }: CartItemActionProps) {
   const items = useCartStore((state) => state.items);
   const cartShop = useCartStore((state) => state.shop);
@@ -75,6 +77,25 @@ export function CartItemAction({
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
+    );
+  }
+
+  if (variant === 'dark-icon') {
+    return (
+      <button
+        type="button"
+        disabled={disabled || outOfStock}
+        aria-label={`${isService ? 'Book' : 'Add'} ${item.title}`}
+        onClick={() => {
+          const res = addItem(shop, item, 1);
+          if (res.status === 'shop_conflict' && onShopConflict) {
+            onShopConflict(res.existingShopName);
+          }
+        }}
+        className="flex h-8 w-10 items-center justify-center rounded-full bg-slate-900 text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+      >
+        <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
     );
   }
 
