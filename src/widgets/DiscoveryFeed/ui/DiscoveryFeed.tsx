@@ -4,6 +4,7 @@ import {
   BadgeCheck,
   ChevronDown,
   Clock,
+  Flame,
   Layers,
   Map as MapIcon,
   MapPin,
@@ -41,6 +42,10 @@ import {
   TOP_CATEGORY_CARDS,
   resolveProductImageUrl,
 } from '@/shared/lib/productImages';
+import {
+  TEMPLATE_GROCERY_SPECS,
+  buildTemplateListings,
+} from '@/shared/lib/templateGroceries';
 import { EXPLORE_CATEGORY_STYLES } from '@/shared/ui/uiKit';
 
 export interface DiscoveryFeedProps {
@@ -184,10 +189,46 @@ export function DiscoveryFeed({
   });
 
   const categories = ['All', ...town.enabled_categories];
-  const listings = listingsQuery.data?.items ?? [];
+  const liveListings = listingsQuery.data?.items ?? [];
   const allNearbyShops = shopsQuery.data ?? [];
   const normalizedSearch = searchInput.trim().toLowerCase();
-  const listingShopIds = new Set(listings.map((item) => item.shop_id));
+  const anchorShop = allNearbyShops.find((shop) => shop.is_open) ?? allNearbyShops[0] ?? null;
+  const templateListings = buildTemplateListings(town, anchorShop);
+  const templateSpecMap = new Map(TEMPLATE_GROCERY_SPECS.map((s) => [s.id, s]));
+
+  const liveByNormalizedTitle = new Map(
+    liveListings.map((item) => [item.title.trim().toLowerCase(), item]),
+  );
+
+  const matchingTemplateListings = templateListings.filter((item) => {
+    if (liveByNormalizedTitle.has(item.title.trim().toLowerCase())) {
+      return false;
+    }
+    if (listingTypeFilter === 'SERVICE') {
+      return false;
+    }
+    if (selectedCategory !== 'All') {
+      const catMatch = item.category.toLowerCase() === selectedCategory.toLowerCase();
+      if (!catMatch) {
+        return false;
+      }
+    }
+    if (normalizedSearch.length > 0) {
+      const haystack = `${item.title} ${item.category} ${item.description ?? ''}`.toLowerCase();
+      if (!haystack.includes(normalizedSearch)) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  const listings = [...liveListings, ...matchingTemplateListings];
+  const listingShopIds = new Set(liveListings.map((item) => item.shop_id));
+  const showCollectionsSection =
+    isCollectionsMode ||
+    normalizedSearch.length > 0 ||
+    selectedCategory !== 'All' ||
+    activeTileId !== null;
 
   const displayedShops = allNearbyShops.filter((shop) => {
     if (listingTypeFilter === 'PRODUCT' && shop.shop_kind === 'SERVICE_PROVIDER') {
@@ -242,15 +283,37 @@ export function DiscoveryFeed({
     });
   };
 
-  const flashDeals = [...listings]
-    .sort((a, b) => {
-      const aOff = a.mrp_paise && a.mrp_paise > a.price_paise ? a.mrp_paise - a.price_paise : 0;
-      const bOff = b.mrp_paise && b.mrp_paise > b.price_paise ? b.mrp_paise - b.price_paise : 0;
-      return bOff - aOff;
-    })
-    .slice(0, 8);
+  const resolveFeaturedItem = (templateId: string): NearbyListing | null => {
+    const templateItem = templateListings.find((item) => item.id === templateId);
+    if (!templateItem) {
+      return null;
+    }
+    return liveByNormalizedTitle.get(templateItem.title.trim().toLowerCase()) ?? templateItem;
+  };
 
-  const bestsellers = (listings.length > 4 ? listings.slice(4, 10) : listings.slice(0, 6));
+  const featuredFlashItems = TEMPLATE_GROCERY_SPECS.filter((s) => s.section === 'flash')
+    .map((s) => resolveFeaturedItem(s.id))
+    .filter((item): item is NearbyListing => item !== null);
+
+  const featuredFlashIds = new Set(featuredFlashItems.map((i) => i.id));
+  const extraLiveFlash = liveListings.filter((i) => !featuredFlashIds.has(i.id));
+  const flashDeals =
+    normalizedSearch.length > 0 || selectedCategory !== 'All' || activeTileId !== null
+      ? listings.slice(0, 8)
+      : [...featuredFlashItems, ...extraLiveFlash].slice(0, 8);
+
+  const featuredBestsellerItems = TEMPLATE_GROCERY_SPECS.filter((s) => s.section === 'bestseller')
+    .map((s) => resolveFeaturedItem(s.id))
+    .filter((item): item is NearbyListing => item !== null);
+
+  const featuredBestIds = new Set(featuredBestsellerItems.map((i) => i.id));
+  const extraLiveBest = liveListings.filter(
+    (i) => !featuredFlashIds.has(i.id) && !featuredBestIds.has(i.id),
+  );
+  const bestsellers =
+    normalizedSearch.length > 0 || selectedCategory !== 'All' || activeTileId !== null
+      ? listings.slice(0, 6)
+      : [...featuredBestsellerItems, ...extraLiveBest].slice(0, 6);
 
   return (
     <div className="pb-6">
@@ -337,7 +400,7 @@ export function DiscoveryFeed({
                 placeholder="Search fresh milk, tomatoes, bread..."
                 className="w-full bg-transparent text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-sm"
               />
-              <span className="hidden shrink-0 rounded-full bg-[#e6f6ec] px-2.5 py-1 text-[10px] font-extrabold text-[#167e3c] sm:inline-block">
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-[#e6f6ec] px-2 py-0.5 text-[10px] font-extrabold text-[#167e3c]">
                 10% OFF coupon
               </span>
               <button
@@ -402,7 +465,7 @@ export function DiscoveryFeed({
                 <img
                   src={GROCERY_HERO_IMAGES.promoVeg}
                   alt="Fresh farm harvest bowl"
-                  className="h-24 w-28 shrink-0 rounded-2xl object-cover shadow-md sm:h-28 sm:w-36"
+                  className="-mr-2 h-24 w-32 shrink-0 object-contain drop-shadow-md sm:mr-0 sm:h-28 sm:w-40"
                 />
               </div>
 
@@ -494,11 +557,21 @@ export function DiscoveryFeed({
                   return (
                     <article
                       key={item.id}
-                      className="flex w-[156px] shrink-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-2.5 sm:w-auto"
+                      className="flex w-[158px] shrink-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-2.5 sm:w-auto"
                     >
                       <div>
                         <div className="mb-1.5 flex items-center justify-between">
-                          {discountPct > 0 ? (
+                          {templateSpecMap.get(item.id)?.badgeText ? (
+                            <span
+                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold text-white ${
+                                templateSpecMap.get(item.id)?.badgeTone === 'orange'
+                                  ? 'bg-[#f97316]'
+                                  : 'bg-[#16a34a]'
+                              }`}
+                            >
+                              {templateSpecMap.get(item.id)?.badgeText}
+                            </span>
+                          ) : discountPct > 0 ? (
                             <span className="rounded-md bg-[#16a34a] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
                               {discountPct}% OFF
                             </span>
@@ -527,18 +600,21 @@ export function DiscoveryFeed({
                         </button>
 
                         <p className="mt-1 truncate text-[10px] text-slate-400">
-                          {item.title} • {item.unit_label}
+                          {templateSpecMap.get(item.id)?.tagLine ??
+                            `${item.title} • ${item.unit_label}`}
                         </p>
                         <button
                           type="button"
                           onClick={() => setDetailItem(item)}
                           className="mt-0.5 block w-full text-left"
                         >
-                          <h3 className="line-clamp-1 text-xs font-extrabold text-slate-900">
+                          <h3 className="truncate text-xs font-extrabold text-slate-900">
                             {item.title}
                           </h3>
                         </button>
-                        <p className="text-[11px] font-medium text-slate-500">{item.unit_label}</p>
+                        <p className="truncate text-[10px] font-medium text-slate-500">
+                          {item.unit_label}
+                        </p>
                       </div>
 
                       <div className="mt-2.5 flex items-end justify-between gap-1.5">
@@ -574,11 +650,12 @@ export function DiscoveryFeed({
             </section>
           ) : null}
 
-          {/* BESTSELLERS NEAR YOU 🔥 matching Template 3 */}
+          {/* BESTSELLERS NEAR YOU matching Template 3 */}
           {bestsellers.length > 0 ? (
             <section aria-label="Bestsellers near you" className="mt-6 space-y-2.5">
-              <p className="text-[10px] font-extrabold tracking-wider text-[#144d29]">
-                BESTSELLERS NEAR YOU 🔥
+              <p className="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider text-[#144d29]">
+                BESTSELLERS NEAR YOU
+                <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" aria-hidden="true" />
               </p>
               <div>
                 <h2 className="text-base font-extrabold text-slate-900">
@@ -740,6 +817,7 @@ export function DiscoveryFeed({
       ) : null}
 
       {/* Collections View / Section */}
+      {showCollectionsSection ? (
       <section className={`space-y-4 ${isCollectionsMode ? '' : 'mt-6'}`}>
         {isCollectionsMode ? (
           <div className="space-y-4">
@@ -960,6 +1038,7 @@ export function DiscoveryFeed({
           </div>
         )}
       </section>
+      ) : null}
 
       <ListingDetailModal
         item={detailItem}

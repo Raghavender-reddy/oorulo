@@ -1,10 +1,10 @@
 export const GROCERY_HERO_IMAGES = {
   welcomeBasket: '/images/grocery/welcome-basket.webp',
   heroVeggies: '/images/grocery/hero-veggies.webp',
-  promoVeg: '/images/grocery/promo-veg-basket.webp',
+  promoVeg: '/images/grocery/hero-bowl.webp',
   promoBakery: '/images/grocery/promo-bakery.webp',
-  catFruitsVeggies: '/images/grocery/fresh-vegetables.webp',
-  catDairyBreakfast: '/images/grocery/dairy-paneer.webp',
+  catFruitsVeggies: '/images/grocery/cat-fruits-veggies.webp',
+  catDairyBreakfast: '/images/grocery/cat-dairy.webp',
   catSnacksMunchies: '/images/grocery/cat-snacks.webp',
   catAttaRiceDal: '/images/grocery/cat-staples.webp',
 } as const;
@@ -26,16 +26,16 @@ export const TOP_CATEGORY_CARDS: readonly QuickCategoryTile[] = [
     label: 'Fruits & Veggies',
     subtitle: '15 MINS',
     categoryFilter: 'Vegetables',
-    imageUrl: '/images/grocery/item-tomato.webp',
-    bgClass: 'bg-slate-50',
+    imageUrl: '/images/grocery/cat-fruits-veggies.webp',
+    bgClass: 'bg-white',
   },
   {
     id: 'dairy-breakfast',
     label: 'Dairy & Breakfast',
     subtitle: '15 MINS',
     categoryFilter: 'Dairy & Bakery',
-    imageUrl: '/images/grocery/dairy-paneer.webp',
-    bgClass: 'bg-slate-50',
+    imageUrl: '/images/grocery/cat-dairy.webp',
+    bgClass: 'bg-white',
   },
   {
     id: 'snacks-munchies',
@@ -44,7 +44,7 @@ export const TOP_CATEGORY_CARDS: readonly QuickCategoryTile[] = [
     categoryFilter: 'Dairy & Bakery',
     searchHint: 'snack',
     imageUrl: '/images/grocery/cat-snacks.webp',
-    bgClass: 'bg-slate-50',
+    bgClass: 'bg-white',
   },
   {
     id: 'atta-rice-dal',
@@ -53,7 +53,7 @@ export const TOP_CATEGORY_CARDS: readonly QuickCategoryTile[] = [
     categoryFilter: 'Groceries',
     searchHint: 'rice',
     imageUrl: '/images/grocery/cat-staples.webp',
-    bgClass: 'bg-slate-50',
+    bgClass: 'bg-white',
   },
 ];
 
@@ -141,8 +141,8 @@ const KEYWORD_IMAGE_RULES: ReadonlyArray<{
   { keywords: ['rice', 'sona', 'basmati', 'poha', 'atta', 'flour'], url: '/images/grocery/cat-staples.webp' },
   { keywords: ['oil', 'ghee', 'groundnut', 'sunflower', 'mustard'], url: '/images/grocery/cooking-oil.webp' },
   { keywords: ['dal', 'lentil', 'pulse', 'toor', 'moong', 'chana'], url: '/images/grocery/pulses-dal.webp' },
-  { keywords: ['paneer', 'cheese', 'butter', 'curd', 'dahi'], url: '/images/grocery/dairy-paneer.webp' },
-  { keywords: ['milk', 'a2', 'dairy', 'lassi'], url: '/images/grocery/milk-fresh.webp' },
+  { keywords: ['milk', 'nandini', 'goodlife', 'a2', 'dairy', 'lassi'], url: '/images/grocery/item-milk.webp' },
+  { keywords: ['paneer', 'cheese', 'butter', 'curd', 'dahi'], url: '/images/grocery/cat-dairy.webp' },
   { keywords: ['bread', 'bakery', 'croissant', 'khakhra', 'loaf', 'biscuit', 'snack'], url: '/images/grocery/cat-snacks.webp' },
   { keywords: ['vegetable', 'potato', 'pepper', 'broccoli', 'spinach', 'basket'], url: '/images/grocery/fresh-vegetables.webp' },
   { keywords: ['spice', 'turmeric', 'masala', 'chili', 'jeera'], url: '/images/grocery/spices-masala.webp' },

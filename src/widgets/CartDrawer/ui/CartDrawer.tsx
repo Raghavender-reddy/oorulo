@@ -22,7 +22,7 @@ export function CartDrawer() {
   const [isRechecking, setRechecking] = useState(false);
 
   useEffect(() => {
-    if (!isDrawerOpen || !shop?.id || items.length === 0) {
+    if (!isDrawerOpen || !shop?.id || shop.id.startsWith('template-') || items.length === 0) {
       return;
     }
 

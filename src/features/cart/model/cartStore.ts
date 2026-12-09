@@ -158,6 +158,9 @@ export const useCartStore = create<CartStoreState>()(
         let changed = false;
 
         const nextItems = state.items.map((item) => {
+          if (item.listingId.startsWith('template-')) {
+            return item;
+          }
           const live = byId.get(item.listingId);
           if (!live) {
             if (!item.unavailable) {
