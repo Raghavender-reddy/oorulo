@@ -16,6 +16,7 @@ import {
   Star,
   Tag,
   User,
+  UtensilsCrossed,
   X,
   Zap,
 } from 'lucide-react';
@@ -40,9 +41,13 @@ import { listingRepository, shopRepository } from '@/shared/config/container';
 import { formatMetersToKm, formatPaiseToInr } from '@/shared/lib/format';
 import {
   GROCERY_HERO_IMAGES,
-  TOP_CATEGORY_CARDS,
   resolveProductImageUrl,
 } from '@/shared/lib/productImages';
+import {
+  MART_CATEGORIES,
+  TEMPLATE_RESTAURANTS,
+  isFoodRestaurantCategory,
+} from '@/shared/lib/martCategories';
 import {
   TEMPLATE_GROCERY_SPECS,
   buildTemplateListings,
@@ -72,6 +77,7 @@ export function DiscoveryFeed({
   const { capabilities, openWorkspaceModal } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const viewParam = searchParams.get('view');
+  const catParam = searchParams.get('cat');
   const isCollectionsMode = viewParam === 'collections';
   const isSearchMode = viewParam === 'search';
 
@@ -80,7 +86,8 @@ export function DiscoveryFeed({
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [searchInput, setSearchInput] = useState('');
-  const [sidebarFilter, setSidebarFilter] = useState<string>('all');
+  const [homeChannel, setHomeChannel] = useState<'mart' | 'food'>('mart');
+  const [sidebarFilter, setSidebarFilter] = useState<string>(catParam || 'all');
   const [sortBy, setSortBy] = useState<'popular' | 'price-asc' | 'discount'>('popular');
   const [listingTypeFilter, setListingTypeFilter] = useState<'ALL' | ListingType>('ALL');
   const [radiusMeters, setRadiusMeters] = useState<number>(10000);
@@ -97,6 +104,12 @@ export function DiscoveryFeed({
     }, 1000);
     return () => window.clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    if (catParam) {
+      setSidebarFilter(catParam);
+    }
+  }, [catParam]);
 
   useEffect(() => {
     if (viewParam === 'map') {
@@ -240,15 +253,20 @@ export function DiscoveryFeed({
     });
   };
 
+  const openCategoryItems = (categoryId: string) => {
+    setSidebarFilter(categoryId);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('view', 'collections');
+      next.set('cat', categoryId);
+      return next;
+    });
+  };
+
   const SIDEBAR_SUBCATEGORIES = [
-    { id: 'all', label: 'All', imageUrl: '/images/grocery/cat-fruits-veggies.webp', keywords: [] as string[] },
-    { id: 'veggies', label: 'Fresh Veggies', imageUrl: '/images/grocery/item-tomato.webp', keywords: ['tomato', 'onion', 'coriander', 'ginger', 'vegetable'] },
-    { id: 'fruits', label: 'Fresh Fruits', imageUrl: '/images/grocery/item-apple.webp', keywords: ['apple', 'banana', 'fruit'] },
-    { id: 'leafy', label: 'Leafy & Herbs', imageUrl: '/images/grocery/item-coriander.webp', keywords: ['coriander', 'ginger', 'leaf'] },
-    { id: 'dairy', label: 'Dairy & Milk', imageUrl: '/images/grocery/cat-dairy.webp', keywords: ['milk', 'paneer', 'dairy', 'butter'] },
-    { id: 'snacks', label: 'Snacks & Chips', imageUrl: '/images/grocery/cat-snacks.webp', keywords: ['chips', 'snack', 'cookie'] },
-    { id: 'staples', label: 'Atta & Rice', imageUrl: '/images/grocery/cat-staples.webp', keywords: ['rice', 'dal', 'atta', 'oil'] },
-  ] as const;
+    { id: 'all', label: 'All Mart', imageUrl: '/images/grocery/welcome-basket.webp' },
+    ...MART_CATEGORIES,
+  ];
 
   const activeSidebarObj = SIDEBAR_SUBCATEGORIES.find((s) => s.id === sidebarFilter);
   const splitPaneListings = [...listings]
@@ -256,8 +274,15 @@ export function DiscoveryFeed({
       if (!activeSidebarObj || activeSidebarObj.id === 'all') {
         return true;
       }
+      const spec = templateSpecMap.get(item.id);
+      if (spec) {
+        return spec.martCategoryId === activeSidebarObj.id;
+      }
       const hay = `${item.title} ${item.category} ${item.description ?? ''}`.toLowerCase();
-      return activeSidebarObj.keywords.some((kw) => hay.includes(kw));
+      return activeSidebarObj.label
+        .toLowerCase()
+        .split(/[\s&,-]+/)
+        .some((kw) => kw.length > 2 && hay.includes(kw));
     })
     .sort((a, b) => {
       if (sortBy === 'price-asc') {
@@ -270,6 +295,29 @@ export function DiscoveryFeed({
       }
       return 0;
     });
+
+  const liveRestaurants = allNearbyShops.filter((s) => isFoodRestaurantCategory(s.category));
+  const restaurantCards = [
+    ...liveRestaurants.map((s) => ({
+      id: s.id,
+      slug: s.slug,
+      name: s.name,
+      cuisine: s.description || s.category,
+      etaMins: 20,
+      rating: s.avg_rating || 4.7,
+      reviewCount: s.review_count || 120,
+      pureVeg: false,
+      offerText: s.is_open ? '20% OFF • Free Delivery' : 'Currently Closed',
+      imageUrl: resolveProductImageUrl(s.name, s.category, s.cover_image_url),
+      isLiveShop: true,
+    })),
+    ...TEMPLATE_RESTAURANTS.filter(
+      (tr) => !liveRestaurants.some((ls) => ls.slug === tr.slug),
+    ).map((tr) => ({
+      ...tr,
+      isLiveShop: false,
+    })),
+  ];
 
   const TRENDING_CHIPS = [
     { label: 'Fresh Milk', query: 'milk' },
@@ -304,26 +352,6 @@ export function DiscoveryFeed({
     }
     return true;
   });
-
-  const handleQuickTileClick = (tileId: string, categoryFilter: string, searchHint?: string) => {
-    if (activeTileId === tileId) {
-      setActiveTileId(null);
-      onSelectCategory('All');
-      setSearchInput('');
-      return;
-    }
-    setActiveTileId(tileId);
-    const matchedCategory = categories.find(
-      (cat) => cat.toLowerCase() === categoryFilter.toLowerCase(),
-    );
-    if (matchedCategory) {
-      onSelectCategory(matchedCategory);
-      setSearchInput(searchHint ?? '');
-    } else {
-      onSelectCategory('All');
-      setSearchInput(searchHint ?? categoryFilter);
-    }
-  };
 
   const openCollectionsView = () => {
     setSearchParams((prev) => {
@@ -486,6 +514,36 @@ export function DiscoveryFeed({
             </div>
           ) : null}
 
+          {/* Mart vs Restaurants & Food Channel Switcher */}
+          <div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => setHomeChannel('mart')}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition ${
+                homeChannel === 'mart'
+                  ? 'bg-[#144d29] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+              OoruLo Mart (15m)
+            </button>
+            <button
+              type="button"
+              onClick={() => setHomeChannel('food')}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition ${
+                homeChannel === 'food'
+                  ? 'bg-[#144d29] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <UtensilsCrossed className="h-3.5 w-3.5" aria-hidden="true" />
+              Restaurants &amp; Food
+            </button>
+          </div>
+
+          {homeChannel === 'mart' ? (
+            <>
           {/* HERO BANNER matching Template 3 */}
           <section className="mt-4 space-y-2">
             <p className="text-[11px] font-extrabold tracking-wider text-[#144d29]">
@@ -528,45 +586,41 @@ export function DiscoveryFeed({
             </div>
           </section>
 
-          {/* TOP CATEGORIES (4 Cards) matching Template 3 */}
-          <section aria-label="Top categories" className="mt-5 space-y-2.5">
-            <p className="text-[11px] font-extrabold tracking-wider text-[#144d29]">
-              TOP CATEGORIES
-            </p>
-            <div className="grid grid-cols-4 gap-2 sm:gap-3">
-              {TOP_CATEGORY_CARDS.map((tile) => {
-                const isSelected = activeTileId === tile.id;
-                return (
-                  <button
-                    key={tile.id}
-                    type="button"
-                    onClick={() =>
-                      handleQuickTileClick(tile.id, tile.categoryFilter, tile.searchHint)
-                    }
-                    className={`flex flex-col overflow-hidden rounded-2xl border bg-white text-left transition ${
-                      isSelected
-                        ? 'border-[#144d29] ring-2 ring-[#144d29]/25'
-                        : 'border-slate-200 hover:border-emerald-300'
-                    }`}
-                  >
-                    <div className="flex h-16 w-full items-center justify-center overflow-hidden bg-white p-1.5 sm:h-20">
-                      <img
-                        src={tile.imageUrl}
-                        alt={tile.label}
-                        className="h-full w-full object-contain"
-                      />
-                    </div>
-                    <div className="p-2">
-                      <p className="line-clamp-2 text-[10px] font-extrabold leading-tight text-slate-900 sm:text-xs">
-                        {tile.label}
-                      </p>
-                      <p className="mt-0.5 text-[9px] font-bold text-slate-400">
-                        {tile.subtitle}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
+          {/* ALL CATEGORIES (4-Column Grid matching uploaded template) */}
+          <section aria-label="All grocery categories" className="mt-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-extrabold tracking-wider text-[#144d29]">
+                ALL MART CATEGORIES ({MART_CATEGORIES.length})
+              </p>
+              <button
+                type="button"
+                onClick={() => openCategoryItems('all')}
+                className="text-xs font-bold text-[#144d29] hover:underline"
+              >
+                Browse All →
+              </button>
+            </div>
+            <div className="grid grid-cols-4 gap-x-2.5 gap-y-4">
+              {MART_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => openCategoryItems(cat.id)}
+                  className="group flex flex-col items-center text-center"
+                >
+                  <div className="aspect-square w-full overflow-hidden rounded-2xl border border-slate-100 bg-slate-50 shadow-2xs transition group-hover:border-[#144d29] group-hover:shadow-sm">
+                    <img
+                      src={cat.imageUrl}
+                      alt={cat.label}
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <span className="mt-1.5 line-clamp-2 text-[11px] font-semibold leading-tight text-slate-900">
+                    {cat.label}
+                  </span>
+                </button>
+              ))}
             </div>
           </section>
 
@@ -772,6 +826,77 @@ export function DiscoveryFeed({
               </div>
             </section>
           ) : null}
+
+            </>
+          ) : null}
+
+          {/* RESTAURANTS & HOT FOOD SECTION (shown on both Main Mart Home & Restaurants tab) */}
+          <section aria-label="Local restaurants" className="mt-6 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-extrabold tracking-wider text-[#144d29] uppercase">
+                  FRESH FOOD • PARTNER RESTAURANTS
+                </p>
+                <h2 className="text-base font-extrabold text-slate-900">
+                  Order Hot Food in {town.name}
+                </h2>
+              </div>
+              <Link
+                to="/seller"
+                className="rounded-full border border-emerald-200 bg-[#e6f6ec] px-3 py-1 text-[11px] font-extrabold text-[#144d29] hover:bg-emerald-100"
+              >
+                + Restaurant Partner
+              </Link>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {restaurantCards.map((rest) => (
+                <Link
+                  key={rest.id}
+                  to={
+                    rest.isLiveShop
+                      ? `/t/${town.slug}/shop/${rest.slug}`
+                      : `/restaurant/${rest.slug}`
+                  }
+                  className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs transition hover:border-[#144d29] hover:shadow-sm"
+                >
+                  <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+                    <img
+                      src={rest.imageUrl}
+                      alt={rest.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
+                    <span className="absolute right-1 bottom-1 left-1 rounded bg-black/70 px-1 py-0.5 text-center text-[9px] font-extrabold text-white">
+                      {rest.etaMins} MINS
+                    </span>
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <h3 className="truncate text-sm font-extrabold text-slate-900">
+                        {rest.name}
+                      </h3>
+                      <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-[#16a34a] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                        {rest.rating.toFixed(1)} <Star className="h-2.5 w-2.5 fill-white" />
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-slate-500">{rest.cuisine}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-[#e6f6ec] px-2 py-0.5 text-[10px] font-bold text-[#144d29]">
+                        {rest.offerText}
+                      </span>
+                      {rest.pureVeg ? (
+                        <span className="rounded-full border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                          Pure Veg
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
 
           {/* "Stores to help you save" */}
           {displayedShops.length > 0 ? (
@@ -1155,15 +1280,15 @@ export function DiscoveryFeed({
 
           {/* Split-Pane Body */}
           <div className="grid flex-1 grid-cols-[78px_1fr] bg-[#f8fbf9]">
-            {/* Left Vertical Subcategory Rail */}
-            <aside className="border-r border-slate-100 bg-white py-2">
+            {/* Left Vertical All-Categories Navigation Rail */}
+            <aside className="max-h-[calc(100dvh-11rem)] overflow-y-auto border-r border-slate-100 bg-white py-2 no-scrollbar">
               {SIDEBAR_SUBCATEGORIES.map((sub) => {
                 const active = sidebarFilter === sub.id;
                 return (
                   <button
                     key={sub.id}
                     type="button"
-                    onClick={() => setSidebarFilter(sub.id)}
+                    onClick={() => openCategoryItems(sub.id)}
                     className={`relative flex w-full flex-col items-center gap-1 px-1.5 py-2.5 text-center transition ${
                       active ? 'bg-[#e6f6ec]/60' : 'hover:bg-slate-50'
                     }`}

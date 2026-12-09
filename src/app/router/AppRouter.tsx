@@ -16,6 +16,7 @@ import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { OrdersPage } from '@/pages/OrdersPage';
 import { ProfilePage } from '@/pages/ProfilePage';
+import { RestaurantMenuPage } from '@/pages/RestaurantMenuPage';
 import { SavedPage } from '@/pages/SavedPage';
 import { SellerDashboardPage } from '@/pages/SellerDashboardPage';
 import { ShopDetailPage } from '@/pages/ShopDetailPage';
@@ -188,6 +189,7 @@ export function AppRouter() {
     (location.pathname === '/' ||
       location.pathname === '/home' ||
       location.pathname.startsWith('/orders') ||
+      location.pathname.startsWith('/restaurant/') ||
       (location.pathname.startsWith('/t/') && !location.pathname.includes('/shop/')));
 
   return (
@@ -215,6 +217,7 @@ export function AppRouter() {
             <Route path="/home" element={<HomePage forceStoreHome />} />
             <Route path="/t/:townSlug" element={<TownHomePage />} />
             <Route path="/t/:townSlug/shop/:shopSlug" element={<ShopDetailPage />} />
+            <Route path="/restaurant/:restaurantSlug" element={<RestaurantMenuPage />} />
             <Route path="/saved" element={<SavedPage />} />
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/seller" element={<SellerDashboardPage />} />
