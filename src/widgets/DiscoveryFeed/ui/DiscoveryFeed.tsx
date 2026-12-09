@@ -499,7 +499,7 @@ export function DiscoveryFeed({
                         : 'border-slate-200 hover:border-emerald-300'
                     }`}
                   >
-                    <div className="flex aspect-[4/3] w-full items-center justify-center bg-slate-50 p-1.5">
+                    <div className="flex h-16 w-full items-center justify-center overflow-hidden bg-white p-1.5 sm:h-20">
                       <img
                         src={tile.imageUrl}
                         alt={tile.label}
@@ -673,7 +673,7 @@ export function DiscoveryFeed({
                   return (
                     <article
                       key={`best-${item.id}`}
-                      className="flex w-[240px] shrink-0 items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white p-2.5 sm:w-auto"
+                      className="flex w-[262px] shrink-0 items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 sm:w-auto"
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-2.5">
                         <button
