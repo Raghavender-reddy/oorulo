@@ -189,10 +189,12 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
         notes: instruction,
         created_at: new Date().toISOString(),
         shop: {
+          id: shop.id,
           name: shop.name,
           slug: shop.slug,
           phone_whatsapp: shop.phoneWhatsapp,
           upi_id: shop.upiId,
+          address_line: activeTown?.name ?? 'Main Bazaar Road',
         },
       };
       setPlacedOrder(demoOrder);
@@ -345,7 +347,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 </div>
                 <div className="mt-3 flex flex-wrap justify-center gap-2">
                   <a
-                    href={upiLinks.genericIntent}
+                    href={upiLinks.genericUpiLink}
                     className="inline-flex items-center gap-1 rounded-xl bg-[#144d29] px-3 py-2 text-xs font-semibold text-white"
                   >
                     Open UPI App

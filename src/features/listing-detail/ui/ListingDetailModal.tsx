@@ -135,6 +135,8 @@ export function ListingDetailModal({
       shopSlug: item.shop_slug,
       shopName: item.shop_name,
       title: item.title,
+      category: item.category,
+      listingType: item.listing_type,
       pricePaise: item.price_paise,
       unitLabel: item.unit_label,
       imageUrl: mainImg,
