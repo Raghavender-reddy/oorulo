@@ -38,23 +38,14 @@ export function RestaurantMenuPage() {
 
   const restaurant =
     TEMPLATE_RESTAURANTS.find((r) => r.slug === restaurantSlug) ?? TEMPLATE_RESTAURANTS[0];
-  const resolvedTown = activeTown ?? launchedTowns[0] ?? {
-    id: 'default-town',
-    name: 'Green Park Colony',
-    slug: 'green-park',
-    state: 'Telangana',
-    lat: 17.385,
-    lng: 78.4867,
-    service_radius_meters: 10000,
-    default_search_radius_meters: 10000,
-    default_delivery_fee_paise: 2000,
-    free_delivery_above_paise: 19900,
-    is_active: true,
-    enabled_categories: ['Groceries', 'Food & Restaurants'],
-  };
+  const resolvedTown = activeTown ?? launchedTowns[0] ?? null;
 
-  if (!restaurant) {
-    return null;
+  if (!restaurant || !resolvedTown) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+        Loading restaurant menu...
+      </div>
+    );
   }
 
   const menuListings = restaurantMenuToNearbyListings(restaurant, resolvedTown);
