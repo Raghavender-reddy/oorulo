@@ -83,7 +83,7 @@ export function RestaurantMenuPage() {
   };
 
   return (
-    <div className="-mx-4 -mt-5 min-h-[calc(100dvh-5rem)] bg-[#f8fbf9] pb-24 sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-slate-100">
+    <div className="-mx-4 -mt-5 min-h-[calc(100dvh-5rem)] bg-[var(--oorulo-bg)] pb-32 sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-slate-200/80">
       {/* Restaurant Hero Header */}
       <header className="border-b border-slate-100 bg-white px-4 pt-3 pb-4">
         <div className="flex items-center justify-between">
@@ -247,11 +247,11 @@ export function RestaurantMenuPage() {
       </div>
 
       {totals.itemCount > 0 ? (
-        <div className="fixed right-0 bottom-18 left-0 z-30 flex justify-center px-4">
+        <div className="pointer-events-none fixed right-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-0 z-30 flex justify-center px-4">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-[#144d29] px-5 py-2.5 text-xs font-extrabold text-white shadow-lg hover:bg-[#0f3d20]"
+            className="pointer-events-auto inline-flex h-10 items-center gap-2 rounded-full bg-[var(--oorulo-primary)] px-5 text-xs font-bold text-white shadow-[var(--oorulo-shadow-md)] transition-colors hover:bg-[var(--oorulo-primary-hover)]"
           >
             <span>
               {totals.itemCount} {totals.itemCount === 1 ? 'item' : 'items'} •{' '}

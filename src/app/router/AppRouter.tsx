@@ -135,7 +135,7 @@ function BottomNavBar() {
   return (
     <nav
       aria-label="Primary navigation"
-      className="mx-auto grid h-16 max-w-4xl grid-flow-col auto-cols-fr items-center bg-white px-1"
+      className="mx-auto grid h-16 max-w-4xl grid-flow-col auto-cols-fr items-center bg-white px-2"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
@@ -144,23 +144,31 @@ function BottomNavBar() {
             key={tab.key}
             type="button"
             onClick={tab.onClick}
-            className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
-              tab.active ? 'text-[#144d29]' : 'text-slate-500 hover:text-slate-900'
+            className={`relative flex h-full flex-col items-center justify-center gap-1 text-[11px] leading-none font-semibold transition-colors ${
+              tab.active
+                ? 'text-[var(--oorulo-primary)]'
+                : 'text-slate-500 hover:text-slate-900'
             }`}
           >
             {tab.pillText ? (
-              <span className="absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#ef4444] px-2 py-0.5 text-[9px] font-extrabold text-white shadow-sm">
+              <span className="absolute -top-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#ef4444] px-2 py-0.5 text-[9px] font-bold text-white shadow-xs">
                 {tab.pillText}
               </span>
             ) : null}
-            {tab.active ? (
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#144d29] text-white">
-                <Icon className="h-4 w-4" aria-hidden="true" />
-              </span>
-            ) : (
-              <Icon className="h-5 w-5" aria-hidden="true" />
-            )}
-            <span className="truncate">{tab.label}</span>
+            <span
+              className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors ${
+                tab.active
+                  ? 'bg-[var(--oorulo-mint)] text-[var(--oorulo-primary)]'
+                  : 'bg-transparent'
+              }`}
+            >
+              <Icon
+                className="h-5 w-5"
+                strokeWidth={tab.active ? 2 : 1.75}
+                aria-hidden="true"
+              />
+            </span>
+            <span className="truncate text-center">{tab.label}</span>
           </button>
         );
       })}

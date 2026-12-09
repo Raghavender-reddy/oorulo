@@ -1,22 +1,55 @@
 @import "tailwindcss";
 
 :root {
-  --kit-primary: #53b175;
-  --kit-primary-hover: #429a63;
+  /* Brand Palette (Retained OoruLo Forest & Emerald Greens) */
+  --oorulo-primary: #144d29;
+  --oorulo-primary-hover: #0f3d20;
+  --oorulo-accent: #16a34a;
+  --oorulo-mint: #e6f6ec;
+  --oorulo-mint-border: #cdebd7;
+
+  /* Surfaces & Neutrals */
+  --oorulo-bg: #f8faf9;
+  --oorulo-surface: #ffffff;
+  --oorulo-surface-muted: #f3f6f4;
+  --oorulo-border: #e2e8f0;
+  --oorulo-border-subtle: #edf2ef;
+
+  /* Typography */
+  --oorulo-ink: #0f172a;
+  --oorulo-ink-secondary: #475569;
+  --oorulo-ink-muted: #64748b;
+
+  /* Radii & Elevation */
+  --oorulo-radius-sm: 0.625rem;
+  --oorulo-radius-md: 0.75rem;
+  --oorulo-radius-lg: 1rem;
+  --oorulo-radius-xl: 1.25rem;
+  --oorulo-shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --oorulo-shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.08);
+
+  /* Legacy kit aliases */
+  --kit-primary: #16a34a;
+  --kit-primary-hover: #144d29;
   --kit-surface: #ffffff;
-  --kit-muted-bg: #f2f3f2;
-  --kit-ink: #181725;
-  --kit-ink-muted: #7c7c7c;
+  --kit-muted-bg: #f3f6f4;
+  --kit-ink: #0f172a;
+  --kit-ink-muted: #64748b;
 }
 
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
   }
 
   body {
-    background-color: #f8fafc;
-    color: #181725;
+    background-color: var(--oorulo-bg);
+    color: var(--oorulo-ink);
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     font-family:
       Inter,
       ui-sans-serif,

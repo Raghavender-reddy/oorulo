@@ -42,13 +42,13 @@ export function CartItemAction({
 
   if (currentItem) {
     return (
-      <div className="inline-flex items-center overflow-hidden rounded-xl bg-[#144d29] text-white shadow-xs">
+      <div className="inline-flex items-center overflow-hidden rounded-xl bg-[var(--oorulo-primary)] text-white shadow-[var(--oorulo-shadow-sm)]">
         <button
           type="button"
           onClick={() => updateQty(item.listingId, currentItem.qty - 1)}
           aria-label={`Decrease ${item.title}`}
-          className={`flex items-center justify-center font-bold transition-colors hover:bg-[#0f3b1f] ${
-            compact ? 'h-7 w-7' : 'h-8 w-8'
+          className={`flex items-center justify-center font-bold transition-colors hover:bg-[var(--oorulo-primary-hover)] ${
+            compact ? 'h-8 w-7' : 'h-9 w-8'
           }`}
         >
           <Minus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -70,8 +70,8 @@ export function CartItemAction({
           }}
           aria-label={`Increase ${item.title}`}
           title={atStockLimit ? `Max stock ${item.stockQty}` : undefined}
-          className={`flex items-center justify-center font-bold transition-colors hover:bg-[#0f3b1f] disabled:cursor-not-allowed disabled:opacity-50 ${
-            compact ? 'h-7 w-7' : 'h-8 w-8'
+          className={`flex items-center justify-center font-bold transition-colors hover:bg-[var(--oorulo-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50 ${
+            compact ? 'h-8 w-7' : 'h-9 w-8'
           }`}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -109,8 +109,8 @@ export function CartItemAction({
           onShopConflict(res.existingShopName);
         }
       }}
-      className={`inline-flex items-center gap-1 rounded-xl border border-[#144d29]/40 bg-white font-extrabold text-[#144d29] transition-colors hover:border-[#144d29] hover:bg-emerald-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 ${
-        compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+      className={`inline-flex items-center justify-center gap-1 rounded-xl border border-[var(--oorulo-primary)]/35 bg-white font-bold text-[var(--oorulo-primary)] transition-colors hover:border-[var(--oorulo-primary)] hover:bg-[var(--oorulo-mint)]/60 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 ${
+        compact ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3 text-xs'
       }`}
     >
       {isService ? 'BOOK' : 'ADD'}

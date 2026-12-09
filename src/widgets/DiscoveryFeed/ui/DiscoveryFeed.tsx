@@ -396,27 +396,37 @@ export function DiscoveryFeed({
   return (
     <div className="pb-6">
       {!isCollectionsMode && !isSearchMode ? (
-        <div className="-mx-4 -mt-5 bg-white px-4 pt-3 pb-4 sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-slate-100">
-          {/* Template 3 Clean White Header */}
-          <header className="space-y-3 border-b border-slate-100 pb-3.5">
-            <div className="flex items-start justify-between gap-2">
+        <div className="-mx-4 -mt-5 bg-white px-4 pt-2.5 pb-6 sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-slate-200/80 sm:px-5 sm:pt-4">
+          {/* Refined Compact Header */}
+          <header className="space-y-2.5 pb-2.5">
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setSwitcherOpen(true)}
                 aria-label="Switch town"
-                className="min-w-0 text-left"
+                className="min-w-0 flex-1 text-left"
               >
-                <span className="inline-flex items-center gap-1 text-sm font-extrabold text-[#144d29]">
-                  <MapPin className="h-4 w-4 shrink-0 text-[#16a34a]" aria-hidden="true" />
-                  <span className="truncate">{town.name}</span>
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                </span>
-                <span className="block truncate pl-5 text-[11px] font-medium text-slate-500">
+                <div className="flex items-center gap-1.5">
+                  <MapPin
+                    className="h-4 w-4 shrink-0 text-[var(--oorulo-accent)]"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate text-[15px] font-bold tracking-tight text-[var(--oorulo-primary)]">
+                    {town.name}
+                  </span>
+                  <ChevronDown
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--oorulo-primary)]"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--oorulo-mint)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--oorulo-primary)]">
+                    <Clock className="h-2.5 w-2.5" strokeWidth={2.2} aria-hidden="true" />
+                    15m
+                  </span>
+                </div>
+                <span className="mt-0.5 block truncate pl-5.5 text-xs font-normal text-slate-500">
                   {town.state ? `${town.name}, ${town.state}` : `Local stores in ${town.name}`}
-                </span>
-                <span className="mt-0.5 flex items-center gap-1 pl-5 text-[10px] font-extrabold tracking-wide text-[#13803c]">
-                  <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  15 MINS DELIVERY
                 </span>
               </button>
 
@@ -426,28 +436,19 @@ export function DiscoveryFeed({
                     type="button"
                     onClick={openWorkspaceModal}
                     title="Switch role view"
-                    className="inline-flex h-8 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-bold text-[#144d29] hover:bg-emerald-100"
+                    className="inline-flex h-9 items-center gap-1 rounded-full border border-[var(--oorulo-mint-border)] bg-[var(--oorulo-mint)] px-2.5 text-[11px] font-semibold text-[var(--oorulo-primary)] transition-colors hover:bg-emerald-100"
                   >
-                    <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Layers className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     <span className="hidden sm:inline">View</span>
                   </button>
                 ) : null}
 
                 <button
                   type="button"
-                  onClick={() => searchInputRef.current?.focus()}
-                  aria-label="Focus search"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                >
-                  <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-
-                <button
-                  type="button"
                   onClick={openCollectionsView}
-                  className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                  className="inline-flex h-9 items-center gap-1 rounded-full border border-slate-200/90 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                 >
-                  <Tag className="h-3 w-3 text-[#144d29]" aria-hidden="true" />
+                  <Tag className="h-3.5 w-3.5 text-[var(--oorulo-primary)]" strokeWidth={1.75} aria-hidden="true" />
                   Offers
                 </button>
 
@@ -457,16 +458,16 @@ export function DiscoveryFeed({
                   type="button"
                   onClick={() => navigate('/profile')}
                   aria-label="Account profile"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/90 bg-slate-50/80 text-slate-700 transition-colors hover:bg-slate-100"
                 >
-                  <User className="h-4 w-4" aria-hidden="true" />
+                  <User className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
               </div>
             </div>
 
-            {/* Full-Width Search Pill with 10% OFF Coupon Badge */}
-            <div className="flex h-11 items-center gap-2 rounded-full border border-slate-200 bg-slate-50/70 px-3.5 shadow-2xs focus-within:border-[#144d29] focus-within:bg-white">
-              <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+            {/* Refined Search Bar */}
+            <div className="flex h-11 items-center gap-2 rounded-2xl border border-slate-200/90 bg-[var(--oorulo-surface-muted)] px-3 shadow-[var(--oorulo-shadow-sm)] transition-colors focus-within:border-[var(--oorulo-primary)] focus-within:bg-white">
+              <Search className="h-4 w-4 shrink-0 text-slate-500" strokeWidth={1.75} aria-hidden="true" />
               <input
                 ref={searchInputRef}
                 type="search"
@@ -475,29 +476,29 @@ export function DiscoveryFeed({
                   setActiveTileId(null);
                   setSearchInput(e.target.value);
                 }}
-                placeholder="Search fresh milk, tomatoes, bread..."
-                className="w-full bg-transparent text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-sm"
+                placeholder="Search milk, tomatoes, rice..."
+                className="w-full bg-transparent text-[13px] font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none sm:text-sm"
               />
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-[#e6f6ec] px-2 py-0.5 text-[10px] font-extrabold text-[#167e3c]">
-                10% OFF coupon
+              <span className="shrink-0 whitespace-nowrap rounded-md border border-[var(--oorulo-mint-border)] bg-white px-2 py-0.5 text-[10px] font-semibold text-[var(--oorulo-primary)]">
+                10% OFF
               </span>
               <button
                 type="button"
                 onClick={() => setShowFilters((v) => !v)}
                 aria-label="Toggle filters"
-                className={`rounded-full p-1.5 transition ${
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition-colors ${
                   showFilters
-                    ? 'bg-[#e6f6ec] text-[#144d29]'
-                    : 'text-slate-500 hover:bg-slate-200/70'
+                    ? 'border-[var(--oorulo-primary)] bg-[var(--oorulo-mint)] text-[var(--oorulo-primary)]'
+                    : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
           </header>
 
           {showFilters ? (
-            <div className="mt-4">
+            <div className="mt-3">
               <FilterDrawer
                 listingTypeFilter={listingTypeFilter}
                 setListingTypeFilter={setListingTypeFilter}
@@ -514,101 +515,100 @@ export function DiscoveryFeed({
             </div>
           ) : null}
 
-          {/* Mart vs Restaurants & Food Channel Switcher */}
-          <div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1">
+          {/* Refined Mart vs Restaurants Segmented Control */}
+          <div className="mt-1 grid h-11 grid-cols-2 gap-1 rounded-xl border border-slate-200/70 bg-slate-100/90 p-1">
             <button
               type="button"
               onClick={() => setHomeChannel('mart')}
-              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition ${
+              className={`flex h-full items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-all ${
                 homeChannel === 'mart'
-                  ? 'bg-[#144d29] text-white shadow-xs'
+                  ? 'bg-white text-[var(--oorulo-primary)] shadow-[var(--oorulo-shadow-sm)]'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-              OoruLo Mart (15m)
+              <ShoppingBag className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span className="truncate">OoruLo Mart</span>
             </button>
             <button
               type="button"
               onClick={() => setHomeChannel('food')}
-              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition ${
+              className={`flex h-full items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-all ${
                 homeChannel === 'food'
-                  ? 'bg-[#144d29] text-white shadow-xs'
+                  ? 'bg-white text-[var(--oorulo-primary)] shadow-[var(--oorulo-shadow-sm)]'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <UtensilsCrossed className="h-3.5 w-3.5" aria-hidden="true" />
-              Restaurants &amp; Food
+              <UtensilsCrossed className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span className="truncate">Restaurants &amp; Food</span>
             </button>
           </div>
 
           {homeChannel === 'mart' ? (
             <>
-          {/* HERO BANNER matching Template 3 */}
-          <section className="mt-4 space-y-2">
-            <p className="text-[11px] font-extrabold tracking-wider text-[#144d29]">
-              HERO BANNER
-            </p>
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0e5c2c] via-[#137c3d] to-[#199e4e] p-4 text-white shadow-sm sm:p-5">
+          {/* Refined Hero Banner */}
+          <section className="mt-4">
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#115e2f] via-[#14743b] to-[#198f49] p-4 text-white shadow-[var(--oorulo-shadow-md)] sm:p-5">
               <div className="flex items-center justify-between gap-3">
-                <div className="max-w-[62%] space-y-1.5">
-                  <h1 className="text-lg font-extrabold leading-tight tracking-tight sm:text-xl">
+                <div className="max-w-[60%] space-y-2">
+                  <h1 className="text-lg font-extrabold leading-[1.18] tracking-tight sm:text-xl">
                     FARM-FRESH IN 15 MINS
                   </h1>
-                  <p className="text-xs font-bold text-emerald-50 sm:text-sm">
-                    Up to 50% OFF • Fresh Fruits &amp; Veggies
-                  </p>
-                  <p className="text-[11px] text-emerald-100/90">
-                    Direct from local ooru farms • Pure freshness
-                  </p>
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-semibold text-emerald-50 sm:text-sm">
+                      Up to 50% OFF • Fruits &amp; Veggies
+                    </p>
+                    <p className="text-[11px] font-normal text-emerald-100/85">
+                      Direct from local ooru farms
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={openCollectionsView}
-                    className="mt-1 inline-flex items-center gap-1 rounded-full bg-black/25 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-xs transition hover:bg-black/35"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-bold text-[var(--oorulo-primary)] shadow-xs transition-colors hover:bg-emerald-50"
                   >
-                    Shop Now <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    Shop Now <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
                   </button>
                 </div>
 
                 <img
                   src={GROCERY_HERO_IMAGES.promoVeg}
                   alt="Fresh farm harvest bowl"
-                  className="-mr-2 h-24 w-32 shrink-0 object-contain drop-shadow-md sm:mr-0 sm:h-28 sm:w-40"
+                  className="-mr-1 h-24 w-32 shrink-0 object-contain drop-shadow-md sm:mr-0 sm:h-28 sm:w-40"
                 />
               </div>
 
-              <div className="mt-3 flex items-center justify-center gap-1.5" aria-hidden="true">
-                <span className="h-1.5 w-5 rounded-full bg-white" />
-                <span className="h-1.5 w-1.5 rounded-full bg-white/45" />
-                <span className="h-1.5 w-1.5 rounded-full bg-white/45" />
-                <span className="h-1.5 w-1.5 rounded-full bg-white/45" />
+              <div className="mt-3.5 flex items-center justify-center gap-1.5" aria-hidden="true">
+                <span className="h-1.5 w-4 rounded-full bg-white" />
+                <span className="h-1.5 w-1.5 rounded-full bg-white/40" />
+                <span className="h-1.5 w-1.5 rounded-full bg-white/40" />
+                <span className="h-1.5 w-1.5 rounded-full bg-white/40" />
               </div>
             </div>
           </section>
 
-          {/* ALL CATEGORIES (4-Column Grid matching uploaded template) */}
-          <section aria-label="All grocery categories" className="mt-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <p className="text-[11px] font-extrabold tracking-wider text-[#144d29]">
-                ALL MART CATEGORIES ({MART_CATEGORIES.length})
-              </p>
+          {/* Standardized Category Grid */}
+          <section aria-label="All grocery categories" className="mt-6 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[15px] font-bold tracking-tight text-slate-900">
+                Shop by Category
+              </h2>
               <button
                 type="button"
                 onClick={() => openCategoryItems('all')}
-                className="text-xs font-bold text-[#144d29] hover:underline"
+                className="inline-flex items-center gap-0.5 text-xs font-semibold text-[var(--oorulo-primary)] hover:underline"
               >
-                Browse All →
+                Browse All <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <div className="grid grid-cols-4 gap-x-2.5 gap-y-4">
+            <div className="grid grid-cols-4 gap-x-2.5 gap-y-4 sm:gap-x-3.5">
               {MART_CATEGORIES.map((cat) => (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => openCategoryItems(cat.id)}
-                  className="group flex flex-col items-center text-center"
+                  className="group flex flex-col items-center text-center focus:outline-none"
                 >
-                  <div className="aspect-square w-full overflow-hidden rounded-2xl border border-slate-100 bg-slate-50 shadow-2xs transition group-hover:border-[#144d29] group-hover:shadow-sm">
+                  <div className="aspect-square w-full overflow-hidden rounded-2xl border border-slate-200/70 bg-slate-50/70 transition-colors group-hover:border-[var(--oorulo-primary)]">
                     <img
                       src={cat.imageUrl}
                       alt={cat.label}
@@ -616,7 +616,7 @@ export function DiscoveryFeed({
                       className="h-full w-full object-cover"
                     />
                   </div>
-                  <span className="mt-1.5 line-clamp-2 text-[11px] font-semibold leading-tight text-slate-900">
+                  <span className="mt-1.5 line-clamp-2 min-h-[1.75rem] w-full text-[11px] font-semibold leading-[1.25] text-slate-800">
                     {cat.label}
                   </span>
                 </button>
@@ -1170,11 +1170,11 @@ export function DiscoveryFeed({
           </div>
 
           {cartTotals.itemCount > 0 ? (
-            <div className="fixed right-0 bottom-18 left-0 z-30 flex justify-center px-4">
+            <div className="fixed right-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0 z-30 flex justify-center px-4 pointer-events-none">
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
-                className="inline-flex items-center gap-2 rounded-full bg-[#16a34a] px-5 py-2.5 text-xs font-extrabold text-white shadow-lg hover:bg-[#144d29]"
+                className="pointer-events-auto inline-flex h-10 items-center gap-2 rounded-full bg-[var(--oorulo-primary)] px-5 text-xs font-bold text-white shadow-[var(--oorulo-shadow-md)] transition-colors hover:bg-[var(--oorulo-primary-hover)]"
               >
                 <span>
                   {cartTotals.itemCount} {cartTotals.itemCount === 1 ? 'item' : 'items'} •{' '}
