@@ -125,7 +125,7 @@ export function LiveOrderTrackingCard({
         </div>
 
         {/* Store & Home Map Labels */}
-        <span className="absolute top-20 left-5 rounded-lg bg-white px-2.5 py-1 text-[10px] font-extrabold text-slate-900 shadow-sm">
+        <span className="absolute top-24 left-4 rounded-lg bg-white px-2.5 py-1 text-[10px] font-extrabold text-slate-900 shadow-sm">
           {shopName}
         </span>
         <span className="absolute top-28 right-4 rounded-lg bg-white px-2.5 py-1 text-[10px] font-extrabold text-slate-900 shadow-sm">

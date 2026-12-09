@@ -187,6 +187,7 @@ export function AppRouter() {
     !isOnboardingRoute &&
     (location.pathname === '/' ||
       location.pathname === '/home' ||
+      location.pathname.startsWith('/orders') ||
       (location.pathname.startsWith('/t/') && !location.pathname.includes('/shop/')));
 
   return (

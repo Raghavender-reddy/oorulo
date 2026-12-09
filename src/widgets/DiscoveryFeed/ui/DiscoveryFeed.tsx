@@ -272,12 +272,12 @@ export function DiscoveryFeed({
     });
 
   const TRENDING_CHIPS = [
-    { label: 'Fresh Milk 🥛', query: 'milk' },
-    { label: 'Aashirvaad Atta 🌾', query: 'rice' },
-    { label: 'Farm Tomatoes 🍅', query: 'tomato' },
-    { label: 'Fresh Curd 🥣', query: 'paneer' },
-    { label: 'Onions 🧅', query: 'onion' },
-    { label: 'Snacks 🍪', query: 'snacks' },
+    { label: 'Fresh Milk', query: 'milk' },
+    { label: 'Aashirvaad Atta', query: 'rice' },
+    { label: 'Farm Tomatoes', query: 'tomato' },
+    { label: 'Fresh Curd', query: 'paneer' },
+    { label: 'Onions', query: 'onion' },
+    { label: 'Snacks & Chips', query: 'snacks' },
   ] as const;
 
   const displayedShops = allNearbyShops.filter((shop) => {
@@ -1194,7 +1194,7 @@ export function DiscoveryFeed({
             <div className="p-2.5 pb-20">
               <div className="mb-2.5 flex items-center justify-between px-0.5">
                 <h2 className="text-xs font-extrabold text-slate-900">
-                  {activeSidebarObj?.id === 'all' ? 'Fresh Vegetables' : activeSidebarObj?.label}{' '}
+                  {activeSidebarObj?.id === 'all' ? 'All Groceries' : activeSidebarObj?.label}{' '}
                   <span className="font-medium text-slate-500">
                     ({splitPaneListings.length} items)
                   </span>

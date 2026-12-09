@@ -155,7 +155,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   };
 
   const platformFeePaise = 200;
-  const couponDiscountPaise = totals.subtotalPaise >= 19900 ? 1500 : 0;
+  const couponDiscountPaise = totals.subtotalPaise >= 19900 ? 5000 : 0;
   const grandTotalPaise = Math.max(
     0,
     totals.totalPaise + platformFeePaise - couponDiscountPaise,

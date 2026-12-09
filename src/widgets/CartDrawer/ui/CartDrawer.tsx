@@ -64,7 +64,7 @@ export function CartDrawer() {
   const couponEligible = totals.subtotalPaise >= 19900;
   const couponDiscountPaise = couponApplied && couponEligible ? 5000 : 0;
   const handlingChargePaise = items.length > 0 ? 200 : 0;
-  const storeDiscountPaise = Math.round(totals.subtotalPaise * 0.14);
+  const storeDiscountPaise = Math.round((totals.subtotalPaise * 0.14) / 100) * 100;
   const finalPayablePaise = Math.max(
     0,
     totals.totalPaise + handlingChargePaise - couponDiscountPaise,
