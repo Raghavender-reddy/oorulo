@@ -18,6 +18,7 @@ import { useTownContext } from '@/features/town-discovery';
 import { orderRepository, paymentGateway } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
+import { LiveOrderTrackingCard } from './LiveOrderTrackingCard';
 
 const STATUS_BADGE: Record<OrderStatus, string> = {
   PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -101,19 +102,23 @@ export function OrdersPage() {
 
   if (!user) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-        <Package className="mx-auto h-10 w-10 text-emerald-600" />
-        <h1 className="mt-3 text-lg font-bold text-slate-900">Track Your Orders</h1>
-        <p className="mt-1 text-xs text-slate-600">
-          Sign in to view live order tracking, 1-tap reorder baskets, and chat with shops.
-        </p>
-        <button
-          type="button"
-          onClick={() => openAuthModal('signin')}
-          className="mt-4 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
-        >
-          Sign In
-        </button>
+      <div className="space-y-5 pb-8">
+        <LiveOrderTrackingCard townName={activeTown?.name ?? 'Green Park Colony'} />
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs">
+          <Package className="mx-auto h-8 w-8 text-[#144d29]" />
+          <h2 className="mt-2 text-base font-bold text-slate-900">Sign in for your full order history</h2>
+          <p className="mt-1 text-xs text-slate-600">
+            Access past receipts, 1-tap reorder baskets, and direct chat with OoruLo stores.
+          </p>
+          <button
+            type="button"
+            onClick={() => openAuthModal('signin')}
+            className="mt-4 rounded-xl bg-[#144d29] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0f3d20]"
+          >
+            Sign In
+          </button>
+        </div>
       </div>
     );
   }
@@ -207,11 +212,27 @@ export function OrdersPage() {
 
   const orders = ordersQuery.data ?? [];
   const reorderBaskets = reorderQuery.data ?? [];
+  const latestActiveOrder =
+    orders.find((o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED') ?? orders[0] ?? null;
 
   return (
     <div className="space-y-6 pb-8">
+      <LiveOrderTrackingCard
+        order={latestActiveOrder}
+        townName={activeTown?.name ?? 'Green Park Colony'}
+        onOpenChat={() => {
+          if (latestActiveOrder) {
+            setChatTarget({
+              orderId: latestActiveOrder.id,
+              orderNumber: latestActiveOrder.order_number,
+              shopName: latestActiveOrder.shop?.name ?? 'Store',
+            });
+          }
+        }}
+      />
+
       <div>
-        <h1 className="text-xl font-extrabold text-slate-900">My Orders &amp; Bookings</h1>
+        <h1 className="text-lg font-extrabold text-slate-900">My Orders &amp; Bookings</h1>
         <p className="text-xs text-slate-500">Live status updates, chat, and 1-tap reorder</p>
       </div>
 

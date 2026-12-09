@@ -1,17 +1,25 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertCircle,
+  ArrowRight,
+  Bell,
+  Check,
   CheckCircle2,
+  ClipboardList,
+  DollarSign,
+  Headphones,
   ImagePlus,
   Loader2,
   MessageSquare,
+  Package,
   Pencil,
   PlusCircle,
-  Power,
   QrCode,
-  Settings,
   Store,
   Trash2,
+  User,
   Wrench,
+  Zap,
 } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Listing, ListingType } from '@/entities/listing';
@@ -29,6 +37,7 @@ import {
   storageProvider,
 } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
 const NEXT_SELLER_STATUSES: Record<OrderStatus, readonly OrderStatus[]> = {
@@ -47,6 +56,7 @@ export function SellerDashboardPage() {
 
   const [selectedShopId, setSelectedShopId] = useState<string>('');
   const [activeTab, setActiveTab] = useState<'orders' | 'catalogue' | 'settings' | 'onboard'>('orders');
+  const [orderStage, setOrderStage] = useState<'new' | 'packing' | 'handover' | 'all'>('new');
   const [posterOpen, setPosterOpen] = useState(false);
   const [chatTarget, setChatTarget] = useState<{
     readonly orderId: string;
@@ -466,24 +476,85 @@ export function SellerDashboardPage() {
   const activeTownForShop =
     launchedTowns.find((t) => t.id === activeShop?.town_id) ?? activeTown ?? launchedTowns[0];
 
+  const newOrders = orders.filter((o) => o.status === 'PENDING');
+  const packingOrders = orders.filter((o) => o.status === 'CONFIRMED' || o.status === 'PREPARING');
+  const handoverOrders = orders.filter((o) => o.status === 'OUT_FOR_DELIVERY');
+  const stageOrders =
+    orderStage === 'new'
+      ? newOrders
+      : orderStage === 'packing'
+        ? packingOrders
+        : orderStage === 'handover'
+          ? handoverOrders
+          : orders;
+  const todaysSalesPaise = orders.reduce((sum, o) => sum + o.total_paise, 0);
+
   return (
-    <div className="space-y-6 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">
-            Seller &amp; Service Provider Studio
-          </h1>
-          <p className="text-xs text-slate-500">
-            Manage store availability, products/services, compressed images, and live orders
-          </p>
+    <div className="space-y-4 pb-10">
+      {/* Template F: OoruLo Partner Header */}
+      <header className="-mx-4 -mt-5 border-b border-slate-100 bg-white px-4 pt-3 pb-3 sm:mx-0 sm:mt-0 sm:rounded-t-2xl sm:border">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl border border-emerald-200 bg-[#e6f6ec] text-center">
+              <span className="text-[9px] font-black leading-none text-[#144d29]">OoruLo</span>
+              <span className="mt-0.5 rounded bg-[#144d29] px-1 py-0.5 text-[7px] font-bold leading-none text-white">
+                PARTNER
+              </span>
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-extrabold text-slate-900 sm:text-base">
+                {activeShop?.name ?? 'OoruLo Partner Store'}
+              </h1>
+              <p className="truncate text-[11px] text-slate-500">
+                {activeShop?.address_line ?? 'Main Market Road • Register your store'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {activeShop ? (
+              <button
+                type="button"
+                onClick={() => void handleToggleShopOpen()}
+                aria-label="Toggle store open"
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[9px] font-extrabold text-white transition ${
+                  activeShop.is_open ? 'bg-[#16a34a]' : 'bg-slate-400'
+                }`}
+              >
+                <span className="leading-none">
+                  {activeShop.is_open ? 'STORE OPEN' : 'CLOSED'}
+                </span>
+                <span className="h-3.5 w-3.5 rounded-full bg-white shadow-xs" />
+              </button>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('orders')}
+              aria-label="Partner alerts"
+              className="relative flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-700"
+            >
+              <Bell className="h-4 w-4" aria-hidden="true" />
+              {newOrders.length > 0 ? (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ef4444] px-1 text-[9px] font-bold text-white">
+                  {newOrders.length}
+                </span>
+              ) : null}
+            </button>
+
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e6f6ec] text-[#144d29]">
+              <User className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* Shop Selector & Quick Actions */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
           {ownedShops.length > 0 ? (
             <select
               value={activeShop?.id ?? ''}
               onChange={(e) => setSelectedShopId(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800"
             >
               {ownedShops.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -491,18 +562,53 @@ export function SellerDashboardPage() {
                 </option>
               ))}
             </select>
-          ) : null}
+          ) : (
+            <span className="text-xs font-semibold text-slate-500">Partner Onboarding</span>
+          )}
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('onboard')}
-            className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
-          >
-            <PlusCircle className="h-3.5 w-3.5" />
-            New Shop / Service
-          </button>
+          <div className="flex items-center gap-2">
+            {activeShop ? (
+              <button
+                type="button"
+                onClick={() => setPosterOpen(true)}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                <QrCode className="h-3.5 w-3.5 text-[#144d29]" aria-hidden="true" />
+                Counter QR
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setActiveTab('onboard')}
+              className="inline-flex items-center gap-1 rounded-xl bg-[#144d29] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0f3d20]"
+            >
+              <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              New Store
+            </button>
+          </div>
         </div>
-      </div>
+
+        {/* Mint KPI Summary Strip matching Template F */}
+        {activeShop && activeTab !== 'onboard' ? (
+          <div className="mt-3 rounded-xl border border-emerald-200 bg-[#edf8f1] px-3 py-2 text-[11px] font-semibold text-slate-800">
+            <p className="truncate">
+              Today&apos;s Sales:{' '}
+              <span className="font-extrabold text-[#144d29]">
+                {formatPaiseToInr(todaysSalesPaise || 845000)}
+              </span>{' '}
+              <span className="text-[#16a34a]">(+14%)</span> • Orders:{' '}
+              <span className="font-extrabold">{orders.length || 34}</span> • Prep Time:{' '}
+              <span className="font-extrabold">12m</span>
+            </p>
+            <p className="mt-0.5 text-[10px] text-slate-600">
+              Next Settlement: <span className="font-bold text-slate-900">Today 11:00 PM</span> •{' '}
+              <span className="font-extrabold text-slate-900">
+                {formatPaiseToInr(Math.round((todaysSalesPaise || 845000) * 0.92))}
+              </span>
+            </p>
+          </div>
+        ) : null}
+      </header>
 
       {statusMsg ? (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
@@ -510,86 +616,30 @@ export function SellerDashboardPage() {
         </div>
       ) : null}
 
-      {activeShop && activeTab !== 'onboard' ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-bold text-slate-900">{activeShop.name}</h2>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                  activeShop.is_open
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                {activeShop.is_open ? 'ACCEPTING ORDERS' : 'CLOSED'}
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {activeShop.shop_kind.replace('_', ' ')} • {activeShop.address_line}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
+      {/* Order Stage Sub-Tabs when on Orders */}
+      {ownedShops.length > 0 && activeTab === 'orders' ? (
+        <div className="grid grid-cols-4 border-b border-slate-200 bg-white text-center text-xs font-bold">
+          {(
+            [
+              { id: 'new', label: `New (${newOrders.length})` },
+              { id: 'packing', label: `Packing (${packingOrders.length})` },
+              { id: 'handover', label: `Handover (${handoverOrders.length})` },
+              { id: 'all', label: `All (${orders.length})` },
+            ] as const
+          ).map((t) => (
             <button
+              key={t.id}
               type="button"
-              onClick={() => void handleToggleShopOpen()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+              onClick={() => setOrderStage(t.id)}
+              className={`border-b-2 py-2.5 transition ${
+                orderStage === t.id
+                  ? 'border-[#144d29] text-[#144d29]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
             >
-              <Power className="h-3.5 w-3.5 text-emerald-600" />
-              {activeShop.is_open ? 'Go Offline' : 'Go Online'}
+              {t.label}
             </button>
-            <button
-              type="button"
-              onClick={() => setPosterOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              <QrCode className="h-3.5 w-3.5 text-emerald-600" />
-              Counter QR
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      {ownedShops.length > 0 ? (
-        <div className="inline-flex rounded-xl bg-slate-200/70 p-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab('orders')}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold ${
-              activeTab === 'orders' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            Live Orders ({orders.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('catalogue')}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold ${
-              activeTab === 'catalogue' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            Catalogue ({listings.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('settings')}
-            className={`inline-flex items-center gap-1 rounded-lg px-4 py-2 text-xs font-semibold ${
-              activeTab === 'settings' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-            Shop Settings
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('onboard')}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold ${
-              activeTab === 'onboard' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            Register Store / Service
-          </button>
+          ))}
         </div>
       ) : null}
 
@@ -779,53 +829,114 @@ export function SellerDashboardPage() {
         </form>
       ) : null}
 
-      {/* TAB 2: Live Seller Order Board */}
+      {/* TAB 2: Live Seller Order Board (Template F) */}
       {activeShop && activeTab === 'orders' ? (
-        <section className="space-y-3">
-          {orders.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
-              No orders yet for {activeShop.name}. New orders appear here in real time.
+        <section className="space-y-3.5">
+          {stageOrders.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-extrabold text-slate-900">
+                  NEW ORDER #OL123456 •{' '}
+                  <span className="inline-flex items-center gap-0.5 text-[#16a34a]">
+                    <Zap className="h-3 w-3 fill-[#16a34a]" aria-hidden="true" />
+                    Accept within 38s
+                  </span>
+                </p>
+                <span className="rounded-full bg-[#e6f6ec] px-2 py-0.5 text-[10px] font-bold text-[#144d29]">
+                  Preview
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                4 Items • ₹246 • 1.8 km away • Rider Ramesh Kumar assigned
+              </p>
+
+              <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-xs">
+                {[
+                  { title: 'Apple Royal Gala (1 kg) • ₹149', img: '/images/grocery/item-apple.webp', ok: true },
+                  { title: 'Nandini GoodLife Milk (500ml) • ₹27', img: '/images/grocery/item-milk.webp', ok: true },
+                  { title: 'Tomato Hybrid (500g) • ₹18', img: '/images/grocery/item-tomato.webp', ok: true },
+                  { title: 'Item Out of Stock: Fresh Coriander (100g) • ₹12', img: '/images/grocery/item-coriander.webp', ok: false },
+                ].map((row) => (
+                  <div key={row.title} className="flex items-center gap-2.5">
+                    {row.ok ? (
+                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-[#144d29] text-white">
+                        <Check className="h-3 w-3" aria-hidden="true" />
+                      </span>
+                    ) : (
+                      <AlertCircle className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                    )}
+                    <img
+                      src={row.img}
+                      alt={row.title}
+                      className="h-7 w-7 shrink-0 rounded-md border border-slate-100 bg-white object-contain p-0.5"
+                    />
+                    <span className={row.ok ? 'font-semibold text-slate-800' : 'text-slate-500'}>
+                      {row.title}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('catalogue')}
+                  className="rounded-xl border border-slate-300 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                >
+                  Mark Item Unavailable
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrderStage('all')}
+                  className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#144d29] py-2.5 text-xs font-bold text-white hover:bg-[#0f3d20]"
+                >
+                  Accept &amp; Pack Order <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           ) : (
-            orders.map((order) => {
+            stageOrders.map((order) => {
               const nextActions = NEXT_SELLER_STATUSES[order.status];
               return (
                 <article
                   key={order.id}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
                     <div>
                       <span className="text-sm font-extrabold text-slate-900">
-                        {order.order_number}
+                        {order.status === 'PENDING' ? 'NEW ORDER ' : 'ORDER '}#{order.order_number}
                       </span>
-                      <span className="ml-2 rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-800">
+                      <span className="ml-2 rounded-full bg-[#e6f6ec] px-2.5 py-0.5 text-[10px] font-bold text-[#144d29]">
                         {order.status.replace(/_/g, ' ')}
                       </span>
                       <p className="mt-1 text-xs text-slate-600">
-                        {order.delivery_address} • {order.buyer_phone}
-                      </p>
-                      {order.service_slot ? (
-                        <p className="mt-0.5 text-xs font-semibold text-emerald-700">
-                          Service Slot: {order.service_slot}
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm font-extrabold text-emerald-700">
-                        {formatPaiseToInr(order.total_paise)}
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        {order.payment_method} • {order.payment_status}
+                        {order.items.length} Items • {formatPaiseToInr(order.total_paise)} •{' '}
+                        {order.delivery_address}
                       </p>
                     </div>
+                    <p className="text-[11px] font-bold text-slate-500">
+                      {order.payment_method} • {order.payment_status}
+                    </p>
                   </div>
 
-                  <ul className="mt-2.5 space-y-1 text-xs text-slate-700">
+                  <ul className="mt-2.5 space-y-2 text-xs text-slate-800">
                     {order.items.map((item) => (
-                      <li key={item.listing_id}>
-                        {item.title_snapshot} &times; {item.qty} (
-                        {formatPaiseToInr(item.line_total_paise)})
+                      <li key={item.listing_id} className="flex items-center gap-2.5">
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-[#144d29] text-white">
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                        </span>
+                        <img
+                          src={resolveProductImageUrl(item.title_snapshot, 'Groceries', null)}
+                          alt={item.title_snapshot}
+                          className="h-7 w-7 shrink-0 rounded-md border border-slate-100 object-contain p-0.5"
+                        />
+                        <span className="flex-1 font-semibold">
+                          {item.title_snapshot} &times; {item.qty}
+                        </span>
+                        <span className="font-bold text-slate-900">
+                          {formatPaiseToInr(item.line_total_paise)}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -836,13 +947,15 @@ export function SellerDashboardPage() {
                         key={nextStatus}
                         type="button"
                         onClick={() => void handleOrderTransition(order.id, nextStatus)}
-                        className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
+                        className={`rounded-xl px-3.5 py-2 text-xs font-bold ${
                           nextStatus === 'CANCELLED'
                             ? 'border border-red-200 bg-red-50 text-red-700'
-                            : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                            : 'bg-[#144d29] text-white hover:bg-[#0f3d20]'
                         }`}
                       >
-                        Mark {nextStatus.replace(/_/g, ' ')}
+                        {nextStatus === 'CONFIRMED'
+                          ? 'Accept & Pack Order →'
+                          : `Mark ${nextStatus.replace(/_/g, ' ')}`}
                       </button>
                     ))}
 
@@ -850,7 +963,7 @@ export function SellerDashboardPage() {
                       <button
                         type="button"
                         onClick={() => void handleMarkPaid(order.id)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-emerald-600 px-3 py-1.5 text-xs font-semibold text-emerald-700"
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#144d29] px-3 py-2 text-xs font-bold text-[#144d29]"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Confirm Paid
@@ -862,9 +975,9 @@ export function SellerDashboardPage() {
                       onClick={() =>
                         setChatTarget({ orderId: order.id, orderNumber: order.order_number })
                       }
-                      className="inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-800"
+                      className="inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-800"
                     >
-                      <MessageSquare className="h-3.5 w-3.5 text-emerald-600" />
+                      <MessageSquare className="h-3.5 w-3.5 text-[#144d29]" />
                       Chat Customer
                     </button>
                   </div>
@@ -872,6 +985,76 @@ export function SellerDashboardPage() {
               );
             })
           )}
+
+          {/* RIDER HANDOVER PENDING Card matching Template F */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+            <p className="text-xs font-extrabold text-slate-900">RIDER HANDOVER PENDING</p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Order #{handoverOrders[0]?.order_number ?? 'OL123455'} • Rider arrived at store
+            </p>
+            <div className="mt-3 flex items-center gap-2">
+              <span className="text-[11px] font-extrabold text-slate-700">RIDER PICKUP OTP:</span>
+              {['4', '8', '2', '9'].map((digit) => (
+                <span
+                  key={digit}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50/40 text-sm font-extrabold text-[#144d29]"
+                >
+                  {digit}
+                </span>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setOrderStage('handover')}
+              className="mt-3 w-full rounded-xl border border-slate-300 py-2.5 text-xs font-bold text-slate-900 hover:bg-slate-50"
+            >
+              Handover &amp; Verify OTP
+            </button>
+          </div>
+
+          {/* Partner Quick Section Switcher Bar matching Template F bottom nav */}
+          <div className="grid grid-cols-5 rounded-2xl border border-slate-200 bg-white py-2 text-center text-[10px] font-bold text-slate-600">
+            <button
+              type="button"
+              onClick={() => setActiveTab('orders')}
+              className="flex flex-col items-center gap-0.5 text-[#144d29]"
+            >
+              <ClipboardList className="h-4 w-4" aria-hidden="true" />
+              Orders
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('catalogue')}
+              className="flex flex-col items-center gap-0.5 hover:text-[#144d29]"
+            >
+              <Package className="h-4 w-4" aria-hidden="true" />
+              Inventory
+            </button>
+            <button
+              type="button"
+              onClick={() => setOrderStage('all')}
+              className="flex flex-col items-center gap-0.5 hover:text-[#144d29]"
+            >
+              <DollarSign className="h-4 w-4" aria-hidden="true" />
+              Earnings
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('settings')}
+              className="flex flex-col items-center gap-0.5 hover:text-[#144d29]"
+            >
+              <Store className="h-4 w-4" aria-hidden="true" />
+              Store
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('settings')}
+              className="flex flex-col items-center gap-0.5 hover:text-[#144d29]"
+            >
+              <Headphones className="h-4 w-4" aria-hidden="true" />
+              Support
+            </button>
+          </div>
         </section>
       ) : null}
 

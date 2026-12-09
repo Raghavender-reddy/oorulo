@@ -183,10 +183,8 @@ export function AppRouter() {
     location.pathname.startsWith('/login') ||
     (location.pathname === '/' && !isAuthLoading && !user && !welcomeEntered);
 
-  const isCollections = new URLSearchParams(location.search).get('view') === 'collections';
   const isStoreDiscoveryRoute =
     !isOnboardingRoute &&
-    !isCollections &&
     (location.pathname === '/' ||
       location.pathname === '/home' ||
       (location.pathname.startsWith('/t/') && !location.pathname.includes('/shop/')));

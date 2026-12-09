@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowLeft,
   ArrowRight,
   BadgeCheck,
   ChevronDown,
@@ -8,13 +9,14 @@ import {
   Layers,
   Map as MapIcon,
   MapPin,
+  Mic,
   Search,
   ShoppingBag,
-  ShoppingCart,
   SlidersHorizontal,
   Star,
   Tag,
   User,
+  X,
   Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -37,7 +39,6 @@ import { useTownContext } from '@/features/town-discovery';
 import { listingRepository, shopRepository } from '@/shared/config/container';
 import { formatMetersToKm, formatPaiseToInr } from '@/shared/lib/format';
 import {
-  CARD_PASTEL_TINTS,
   GROCERY_HERO_IMAGES,
   TOP_CATEGORY_CARDS,
   resolveProductImageUrl,
@@ -46,7 +47,6 @@ import {
   TEMPLATE_GROCERY_SPECS,
   buildTemplateListings,
 } from '@/shared/lib/templateGroceries';
-import { EXPLORE_CATEGORY_STYLES } from '@/shared/ui/uiKit';
 
 export interface DiscoveryFeedProps {
   readonly town: Town;
@@ -73,12 +73,15 @@ export function DiscoveryFeed({
   const [searchParams, setSearchParams] = useSearchParams();
   const viewParam = searchParams.get('view');
   const isCollectionsMode = viewParam === 'collections';
+  const isSearchMode = viewParam === 'search';
 
   const { shop: cartShop, items: cartItems, replaceCartWithItem, setDrawerOpen } = useCartStore();
   const cartTotals = computeCartTotals(cartItems, cartShop);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [searchInput, setSearchInput] = useState('');
+  const [sidebarFilter, setSidebarFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<'popular' | 'price-asc' | 'discount'>('popular');
   const [listingTypeFilter, setListingTypeFilter] = useState<'ALL' | ListingType>('ALL');
   const [radiusMeters, setRadiusMeters] = useState<number>(10000);
   const [showFilters, setShowFilters] = useState(false);
@@ -225,10 +228,57 @@ export function DiscoveryFeed({
   const listings = [...liveListings, ...matchingTemplateListings];
   const listingShopIds = new Set(liveListings.map((item) => item.shop_id));
   const showCollectionsSection =
-    isCollectionsMode ||
-    normalizedSearch.length > 0 ||
-    selectedCategory !== 'All' ||
-    activeTileId !== null;
+    !isCollectionsMode &&
+    !isSearchMode &&
+    (normalizedSearch.length > 0 || selectedCategory !== 'All' || activeTileId !== null);
+
+  const clearViewMode = () => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('view');
+      return next;
+    });
+  };
+
+  const SIDEBAR_SUBCATEGORIES = [
+    { id: 'all', label: 'All', imageUrl: '/images/grocery/cat-fruits-veggies.webp', keywords: [] as string[] },
+    { id: 'veggies', label: 'Fresh Veggies', imageUrl: '/images/grocery/item-tomato.webp', keywords: ['tomato', 'onion', 'coriander', 'ginger', 'vegetable'] },
+    { id: 'fruits', label: 'Fresh Fruits', imageUrl: '/images/grocery/item-apple.webp', keywords: ['apple', 'banana', 'fruit'] },
+    { id: 'leafy', label: 'Leafy & Herbs', imageUrl: '/images/grocery/item-coriander.webp', keywords: ['coriander', 'ginger', 'leaf'] },
+    { id: 'dairy', label: 'Dairy & Milk', imageUrl: '/images/grocery/cat-dairy.webp', keywords: ['milk', 'paneer', 'dairy', 'butter'] },
+    { id: 'snacks', label: 'Snacks & Chips', imageUrl: '/images/grocery/cat-snacks.webp', keywords: ['chips', 'snack', 'cookie'] },
+    { id: 'staples', label: 'Atta & Rice', imageUrl: '/images/grocery/cat-staples.webp', keywords: ['rice', 'dal', 'atta', 'oil'] },
+  ] as const;
+
+  const activeSidebarObj = SIDEBAR_SUBCATEGORIES.find((s) => s.id === sidebarFilter);
+  const splitPaneListings = [...listings]
+    .filter((item) => {
+      if (!activeSidebarObj || activeSidebarObj.id === 'all') {
+        return true;
+      }
+      const hay = `${item.title} ${item.category} ${item.description ?? ''}`.toLowerCase();
+      return activeSidebarObj.keywords.some((kw) => hay.includes(kw));
+    })
+    .sort((a, b) => {
+      if (sortBy === 'price-asc') {
+        return a.price_paise - b.price_paise;
+      }
+      if (sortBy === 'discount') {
+        const aDisc = a.mrp_paise && a.mrp_paise > a.price_paise ? (a.mrp_paise - a.price_paise) / a.mrp_paise : 0;
+        const bDisc = b.mrp_paise && b.mrp_paise > b.price_paise ? (b.mrp_paise - b.price_paise) / b.mrp_paise : 0;
+        return bDisc - aDisc;
+      }
+      return 0;
+    });
+
+  const TRENDING_CHIPS = [
+    { label: 'Fresh Milk 🥛', query: 'milk' },
+    { label: 'Aashirvaad Atta 🌾', query: 'rice' },
+    { label: 'Farm Tomatoes 🍅', query: 'tomato' },
+    { label: 'Fresh Curd 🥣', query: 'paneer' },
+    { label: 'Onions 🧅', query: 'onion' },
+    { label: 'Snacks 🍪', query: 'snacks' },
+  ] as const;
 
   const displayedShops = allNearbyShops.filter((shop) => {
     if (listingTypeFilter === 'PRODUCT' && shop.shop_kind === 'SERVICE_PROVIDER') {
@@ -317,7 +367,7 @@ export function DiscoveryFeed({
 
   return (
     <div className="pb-6">
-      {!isCollectionsMode ? (
+      {!isCollectionsMode && !isSearchMode ? (
         <div className="-mx-4 -mt-5 bg-white px-4 pt-3 pb-4 sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-slate-100">
           {/* Template 3 Clean White Header */}
           <header className="space-y-3 border-b border-slate-100 pb-3.5">
@@ -816,209 +866,165 @@ export function DiscoveryFeed({
         </div>
       ) : null}
 
-      {/* Collections View / Section */}
-      {showCollectionsSection ? (
-      <section className={`space-y-4 ${isCollectionsMode ? '' : 'mt-6'}`}>
-        {isCollectionsMode ? (
-          <div className="space-y-4">
-            <div className="text-center">
-              <h1 className="text-lg font-extrabold text-[#181725]">Find Products</h1>
+      {/* Template G: Search Screen (?view=search) */}
+      {isSearchMode ? (
+        <div className="-mx-4 -mt-5 min-h-[calc(100dvh-5rem)] bg-white pb-20 sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-slate-100">
+          <header className="border-b border-slate-100 px-4 pt-3 pb-3">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={clearViewMode}
+                aria-label="Back to store home"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100"
+              >
+                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+
+              <div className="flex h-11 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-[#144d29] focus-within:bg-white">
+                <Search className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={searchInput}
+                  onChange={(e) => {
+                    setActiveTileId(null);
+                    setSearchInput(e.target.value);
+                  }}
+                  placeholder="Search tomatoes, milk, rice..."
+                  className="w-full bg-transparent text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                />
+                {searchInput ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchInput('')}
+                    aria-label="Clear search"
+                    className="rounded-full bg-slate-200 p-0.5 text-slate-600 hover:bg-slate-300"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
+                <Mic className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+              </div>
             </div>
 
-            <div className="relative flex items-center rounded-2xl bg-[#F2F3F2] px-3.5 py-2.5">
-              <Search className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-              <input
-                type="search"
-                value={searchInput}
-                onChange={(e) => {
-                  setActiveTileId(null);
-                  setSearchInput(e.target.value);
-                }}
-                placeholder={`Search Store in ${town.name}...`}
-                className="w-full bg-transparent px-2.5 text-xs font-medium text-[#181725] placeholder:text-[#7C7C7C] focus:outline-none sm:text-sm"
-              />
-            </div>
+            <p className="mt-2 pl-11 text-[11px] font-medium text-slate-600">
+              Delivery in <span className="font-extrabold text-[#144d29]">15 MINS</span> •{' '}
+              <MapPin className="inline h-3 w-3 text-[#16a34a]" aria-hidden="true" /> {town.name}
+            </p>
+          </header>
 
-            {/* UI Kit 2-Column Bordered Pastel Explore Categories */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {EXPLORE_CATEGORY_STYLES.map((card) => {
-                const isSelected =
-                  selectedCategory.toLowerCase() === card.category.toLowerCase();
+          {/* Trending Chips */}
+          <div className="border-b border-slate-100 px-4 py-3.5">
+            <p className="flex items-center gap-1 text-[11px] font-extrabold tracking-wider text-slate-900 uppercase">
+              TRENDING IN {town.name.toUpperCase()}
+              <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" aria-hidden="true" />
+            </p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {TRENDING_CHIPS.map((chip) => {
+                const active = normalizedSearch === chip.query;
                 return (
                   <button
-                    key={card.label}
+                    key={chip.label}
                     type="button"
-                    onClick={() => {
-                      const matched = categories.find(
-                        (c) => c.toLowerCase() === card.category.toLowerCase(),
-                      );
-                      onSelectCategory(isSelected ? 'All' : (matched ?? 'All'));
-                    }}
-                    className={`flex flex-col items-center justify-between rounded-2xl border p-3 text-center transition ${card.bgClass} ${
-                      isSelected ? 'ring-2 ring-[#53B175]' : card.borderClass
+                    onClick={() => setSearchInput(active ? '' : chip.query)}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                      active
+                        ? 'border-[#16a34a] bg-[#e6f6ec] text-[#144d29]'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'
                     }`}
                   >
-                    <img
-                      src={card.imageUrl}
-                      alt={card.label}
-                      className="h-20 w-24 rounded-xl object-cover"
-                    />
-                    <span className="mt-2.5 text-xs font-extrabold leading-tight text-[#181725]">
-                      {card.label}
-                    </span>
+                    {chip.label}
                   </button>
                 );
               })}
             </div>
-
-            <FilterDrawer
-              listingTypeFilter={listingTypeFilter}
-              setListingTypeFilter={setListingTypeFilter}
-              radiusMeters={radiusMeters}
-              setRadiusMeters={setRadiusMeters}
-              categories={categories}
-              selectedCategory={selectedCategory}
-              onSelectCategory={(c) => {
-                setActiveTileId(null);
-                onSelectCategory(c);
-              }}
-              onOpenMap={() => setMapOpen(true)}
-            />
           </div>
-        ) : null}
 
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-extrabold leading-tight text-slate-900">
-              Groceries
-              <span className="block font-normal text-slate-700">Collections</span>
-            </h2>
-            <p className="mt-0.5 text-xs font-medium text-slate-500">
-              {displayedShops.length} shop{displayedShops.length === 1 ? '' : 's'} • {listings.length}{' '}
-              item{listings.length === 1 ? '' : 's'}
+          {/* Search Suggestions Vertical List */}
+          <div className="space-y-2.5 px-4 pt-4">
+            <p className="text-[11px] font-extrabold tracking-wider text-slate-700 uppercase">
+              {normalizedSearch
+                ? `SUGGESTIONS FOR '${normalizedSearch.toUpperCase()}' • ${listings.length} items found`
+                : `POPULAR ITEMS IN ${town.name.toUpperCase()} • ${listings.length} items`}
             </p>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowFilters((v) => !v)}
-              aria-label="Toggle collection filters"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:border-emerald-400"
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Open shopping basket"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700"
-            >
-              <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{cartTotals.itemCount}</span>
-            </button>
-          </div>
-        </div>
+            {listings.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-8 text-center">
+                <ShoppingBag className="mx-auto h-9 w-9 text-slate-300" aria-hidden="true" />
+                <p className="mt-2 text-sm font-bold text-slate-800">No matching groceries found</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Try searching tomato, onion, banana, milk, or rice.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {listings.map((item) => {
+                  const outOfStock = item.listing_type === 'PRODUCT' && item.stock_qty <= 0;
+                  const disabled = !item.shop_is_open || outOfStock;
+                  const discountPct =
+                    item.mrp_paise && item.mrp_paise > item.price_paise
+                      ? Math.round(((item.mrp_paise - item.price_paise) / item.mrp_paise) * 100)
+                      : 0;
+                  const imgUrl = resolveProductImageUrl(item.title, item.category, item.image_url);
+                  const spec = templateSpecMap.get(item.id);
 
-        {listingsQuery.isLoading ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-56 animate-pulse rounded-3xl bg-white" />
-            ))}
-          </div>
-        ) : listingsQuery.error ? (
-          <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-700">
-            {listingsQuery.error instanceof Error
-              ? listingsQuery.error.message
-              : 'Could not load nearby listings.'}
-          </div>
-        ) : listings.length === 0 ? (
-          <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center">
-            <ShoppingBag className="mx-auto h-9 w-9 text-slate-300" aria-hidden="true" />
-            <p className="mt-2 text-sm font-semibold text-slate-800">
-              No matching listings within {formatMetersToKm(radiusMeters)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Try increasing the search radius, clearing filters, or switching categories.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {listings.map((item, idx) => {
-              const outOfStock = item.listing_type === 'PRODUCT' && item.stock_qty <= 0;
-              const disabled = !item.shop_is_open || outOfStock;
-              const discountPct =
-                item.mrp_paise && item.mrp_paise > item.price_paise
-                  ? Math.round(((item.mrp_paise - item.price_paise) / item.mrp_paise) * 100)
-                  : 0;
-              const imgUrl = resolveProductImageUrl(item.title, item.category, item.image_url);
-              const pastelBg = CARD_PASTEL_TINTS[idx % CARD_PASTEL_TINTS.length];
-              const staggerClass = idx % 2 === 1 ? 'mt-3 sm:mt-0' : '';
-
-              return (
-                <article
-                  key={item.id}
-                  className={`flex flex-col justify-between rounded-3xl border border-black/5 p-3 shadow-2xs transition hover:shadow-md ${pastelBg} ${staggerClass}`}
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setDetailItem(item)}
-                        className="text-left"
-                      >
-                        <h3 className="line-clamp-2 text-xs font-extrabold leading-snug text-slate-900 sm:text-sm">
-                          {item.title}
-                        </h3>
-                      </button>
-                      {discountPct > 0 ? (
-                        <span className="shrink-0 rounded-full bg-emerald-600 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                          -{discountPct}%
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <Link
-                      to={`/t/${town.slug}/shop/${item.shop_slug}`}
-                      className="mt-0.5 inline-flex max-w-full items-center gap-0.5 truncate text-[10px] font-semibold text-emerald-800 hover:underline"
+                  return (
+                    <article
+                      key={`search-${item.id}`}
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xs"
                     >
-                      <span className="truncate">{item.shop_name}</span>
-                      {item.shop_is_verified ? (
-                        <BadgeCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      ) : null}
-                    </Link>
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setDetailItem(item)}
+                          className="relative flex h-18 w-18 shrink-0 items-center justify-center rounded-xl bg-slate-50 p-1"
+                        >
+                          {spec?.badgeText || discountPct > 0 ? (
+                            <span
+                              className={`absolute top-1 left-1 rounded px-1 py-0.5 text-[8px] font-extrabold text-white ${
+                                spec?.badgeTone === 'orange' ? 'bg-[#f97316]' : 'bg-[#16a34a]'
+                              }`}
+                            >
+                              {spec?.badgeText ?? `${discountPct}% OFF`}
+                            </span>
+                          ) : null}
+                          <img
+                            src={imgUrl}
+                            alt={item.title}
+                            loading="lazy"
+                            className="h-full w-full object-contain"
+                          />
+                        </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setDetailItem(item)}
-                      className="mt-2 block w-full overflow-hidden rounded-2xl bg-white/90 p-1.5"
-                    >
-                      <img
-                        src={imgUrl}
-                        alt={item.title}
-                        loading="lazy"
-                        className="h-24 w-full rounded-xl object-cover sm:h-28"
-                      />
-                    </button>
-                  </div>
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => setDetailItem(item)}
+                            className="block w-full truncate text-left text-sm font-extrabold text-slate-900"
+                          >
+                            {item.title}
+                          </button>
+                          <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                            <span>{item.unit_label}</span>
+                            <span>•</span>
+                            <span className="font-bold text-slate-700">4.7</span>
+                            <Star className="h-3 w-3 fill-[#16a34a] text-[#16a34a]" />
+                            <span>• 15 MINS</span>
+                          </p>
+                          <div className="mt-1 flex items-baseline gap-1.5">
+                            <span className="text-sm font-extrabold text-slate-900">
+                              {formatPaiseToInr(item.price_paise)}
+                            </span>
+                            {item.mrp_paise && item.mrp_paise > item.price_paise ? (
+                              <span className="text-[11px] text-slate-400 line-through">
+                                {formatPaiseToInr(item.mrp_paise)}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
 
-                  <div className="mt-2.5 flex items-center justify-between gap-1.5 pt-1">
-                    <div className="min-w-0">
-                      <span className="block text-sm font-black text-slate-900">
-                        {formatPaiseToInr(item.price_paise)}
-                      </span>
-                      <span className="block truncate text-[10px] font-medium text-slate-500">
-                        {item.unit_label}
-                      </span>
-                    </div>
-
-                    {!item.shop_is_open || outOfStock ? (
-                      <span className="rounded-xl bg-white/80 px-2 py-1 text-[10px] font-bold text-slate-500">
-                        {!item.shop_is_open ? 'Closed' : 'Out'}
-                      </span>
-                    ) : (
                       <CartItemAction
-                        compact
                         shop={toCartShopMeta(item)}
                         item={toCartItemPayload(item)}
                         disabled={disabled}
@@ -1029,8 +1035,398 @@ export function DiscoveryFeed({
                             pendingItem: toCartItemPayload(item),
                           })
                         }
+                        compact
                       />
-                    )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {cartTotals.itemCount > 0 ? (
+            <div className="fixed right-0 bottom-18 left-0 z-30 flex justify-center px-4">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                className="inline-flex items-center gap-2 rounded-full bg-[#16a34a] px-5 py-2.5 text-xs font-extrabold text-white shadow-lg hover:bg-[#144d29]"
+              >
+                <span>
+                  {cartTotals.itemCount} {cartTotals.itemCount === 1 ? 'item' : 'items'} •{' '}
+                  {formatPaiseToInr(cartTotals.subtotalPaise)} • View Cart
+                </span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Template E: Categories Split-Pane (?view=collections) */}
+      {isCollectionsMode ? (
+        <div className="-mx-4 -mt-5 flex min-h-[calc(100dvh-5rem)] flex-col bg-white sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-slate-100">
+          {/* Header */}
+          <header className="space-y-2.5 border-b border-slate-100 px-4 pt-3 pb-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={clearViewMode}
+                  aria-label="Back to home"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100"
+                >
+                  <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                </button>
+                <div>
+                  <h1 className="text-base font-extrabold text-[#144d29]">
+                    {activeSidebarObj?.id === 'all' ? 'Fruits & Vegetables' : activeSidebarObj?.label}
+                  </h1>
+                  <p className="text-[11px] font-bold text-[#16a34a]">
+                    15 MINS • <span className="font-medium text-slate-500">{town.name}</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSearchParams((prev) => {
+                      const next = new URLSearchParams(prev);
+                      next.set('view', 'search');
+                      return next;
+                    })
+                  }
+                  aria-label="Search"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50"
+                >
+                  <Search className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowFilters((v) => !v)}
+                  aria-label="Toggle filters"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50"
+                >
+                  <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/profile')}
+                  aria-label="Account"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50"
+                >
+                  <User className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3">
+              <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(e) => {
+                  setActiveTileId(null);
+                  setSearchInput(e.target.value);
+                }}
+                placeholder={`Search within ${activeSidebarObj?.label ?? 'Categories'}`}
+                className="w-full bg-transparent text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
+              />
+              <Mic className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+            </div>
+
+            {showFilters ? (
+              <FilterDrawer
+                listingTypeFilter={listingTypeFilter}
+                setListingTypeFilter={setListingTypeFilter}
+                radiusMeters={radiusMeters}
+                setRadiusMeters={setRadiusMeters}
+                categories={categories}
+                selectedCategory={selectedCategory}
+                onSelectCategory={(c) => {
+                  setActiveTileId(null);
+                  onSelectCategory(c);
+                }}
+                onOpenMap={() => setMapOpen(true)}
+              />
+            ) : null}
+          </header>
+
+          {/* Split-Pane Body */}
+          <div className="grid flex-1 grid-cols-[78px_1fr] bg-[#f8fbf9]">
+            {/* Left Vertical Subcategory Rail */}
+            <aside className="border-r border-slate-100 bg-white py-2">
+              {SIDEBAR_SUBCATEGORIES.map((sub) => {
+                const active = sidebarFilter === sub.id;
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setSidebarFilter(sub.id)}
+                    className={`relative flex w-full flex-col items-center gap-1 px-1.5 py-2.5 text-center transition ${
+                      active ? 'bg-[#e6f6ec]/60' : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    {active ? (
+                      <span className="absolute top-2 bottom-2 left-0 w-1 rounded-r-full bg-[#144d29]" />
+                    ) : null}
+                    <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-slate-100 bg-slate-50 p-1">
+                      <img
+                        src={sub.imageUrl}
+                        alt={sub.label}
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+                    <span
+                      className={`text-[10px] leading-tight ${
+                        active ? 'font-extrabold text-[#144d29]' : 'font-semibold text-slate-600'
+                      }`}
+                    >
+                      {sub.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </aside>
+
+            {/* Right 2-Column Product Grid */}
+            <div className="p-2.5 pb-20">
+              <div className="mb-2.5 flex items-center justify-between px-0.5">
+                <h2 className="text-xs font-extrabold text-slate-900">
+                  {activeSidebarObj?.id === 'all' ? 'Fresh Vegetables' : activeSidebarObj?.label}{' '}
+                  <span className="font-medium text-slate-500">
+                    ({splitPaneListings.length} items)
+                  </span>
+                </h2>
+
+                <select
+                  aria-label="Sort products"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 focus:outline-none"
+                >
+                  <option value="popular">Sort: Popular</option>
+                  <option value="price-asc">Price: Low</option>
+                  <option value="discount">Top Discount</option>
+                </select>
+              </div>
+
+              {splitPaneListings.length === 0 ? (
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center">
+                  <ShoppingBag className="mx-auto h-8 w-8 text-slate-300" aria-hidden="true" />
+                  <p className="mt-2 text-xs font-bold text-slate-800">No items in this section</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {splitPaneListings.map((item) => {
+                    const outOfStock = item.listing_type === 'PRODUCT' && item.stock_qty <= 0;
+                    const disabled = !item.shop_is_open || outOfStock;
+                    const discountPct =
+                      item.mrp_paise && item.mrp_paise > item.price_paise
+                        ? Math.round(((item.mrp_paise - item.price_paise) / item.mrp_paise) * 100)
+                        : 0;
+                    const imgUrl = resolveProductImageUrl(item.title, item.category, item.image_url);
+                    const spec = templateSpecMap.get(item.id);
+
+                    return (
+                      <article
+                        key={`cat-${item.id}`}
+                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-2"
+                      >
+                        <div>
+                          <div className="mb-1 flex items-center justify-between">
+                            {spec?.badgeText ? (
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold ${
+                                  spec.badgeTone === 'orange'
+                                    ? 'bg-orange-100 text-orange-800'
+                                    : 'bg-[#e6f6ec] text-[#144d29]'
+                                }`}
+                              >
+                                {spec.badgeText}
+                              </span>
+                            ) : discountPct > 0 ? (
+                              <span className="rounded bg-[#e6f6ec] px-1.5 py-0.5 text-[9px] font-extrabold text-[#144d29]">
+                                {discountPct}% OFF
+                              </span>
+                            ) : (
+                              <span className="rounded bg-[#e6f6ec] px-1.5 py-0.5 text-[9px] font-extrabold text-[#144d29]">
+                                Farm Fresh
+                              </span>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setDetailItem(item)}
+                            className="flex h-20 w-full items-center justify-center rounded-xl bg-white p-1"
+                          >
+                            <img
+                              src={imgUrl}
+                              alt={item.title}
+                              loading="lazy"
+                              className="max-h-18 w-auto object-contain"
+                            />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setDetailItem(item)}
+                            className="mt-1 block w-full text-left"
+                          >
+                            <h3 className="line-clamp-1 text-xs font-extrabold text-slate-900">
+                              {item.title}
+                            </h3>
+                          </button>
+                          <p className="truncate text-[10px] text-slate-500">{item.unit_label}</p>
+                        </div>
+
+                        <div className="mt-2 flex items-end justify-between gap-1">
+                          <div>
+                            <span className="block text-xs font-extrabold text-slate-900">
+                              {formatPaiseToInr(item.price_paise)}
+                            </span>
+                            {item.mrp_paise && item.mrp_paise > item.price_paise ? (
+                              <span className="block text-[10px] text-slate-400 line-through">
+                                {formatPaiseToInr(item.mrp_paise)}
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <CartItemAction
+                            shop={toCartShopMeta(item)}
+                            item={toCartItemPayload(item)}
+                            disabled={disabled}
+                            onShopConflict={(existingShopName) =>
+                              setConflictPrompt({
+                                existingShopName,
+                                pendingShop: toCartShopMeta(item),
+                                pendingItem: toCartItemPayload(item),
+                              })
+                            }
+                            compact
+                          />
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {cartTotals.itemCount > 0 ? (
+            <div className="sticky bottom-16 z-20 flex items-center justify-between border-t border-slate-200 bg-white px-4 py-2.5">
+              <span className="text-xs font-extrabold text-slate-900">
+                {cartTotals.itemCount} {cartTotals.itemCount === 1 ? 'item' : 'items'} •{' '}
+                {formatPaiseToInr(cartTotals.subtotalPaise)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                className="inline-flex items-center gap-1 rounded-xl bg-[#144d29] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#0f3d20]"
+              >
+                View Cart <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Home Filter Results Section (only when searching/filtering directly on Home) */}
+      {showCollectionsSection ? (
+      <section className="mt-6 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900">
+              Filtered Results
+              <span className="ml-2 text-xs font-medium text-slate-500">
+                ({listings.length} items)
+              </span>
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTileId(null);
+              setSearchInput('');
+              onSelectCategory('All');
+            }}
+            className="text-xs font-bold text-[#144d29] hover:underline"
+          >
+            Clear filter
+          </button>
+        </div>
+
+        {listingsQuery.isLoading ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="h-44 animate-pulse rounded-2xl bg-slate-100" />
+            ))}
+          </div>
+        ) : listings.length === 0 ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
+            <ShoppingBag className="mx-auto h-9 w-9 text-slate-300" aria-hidden="true" />
+            <p className="mt-2 text-sm font-semibold text-slate-800">
+              No matching listings within {formatMetersToKm(radiusMeters)}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {listings.map((item) => {
+              const outOfStock = item.listing_type === 'PRODUCT' && item.stock_qty <= 0;
+              const disabled = !item.shop_is_open || outOfStock;
+              const imgUrl = resolveProductImageUrl(item.title, item.category, item.image_url);
+
+              return (
+                <article
+                  key={`filtered-${item.id}`}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-2.5"
+                >
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setDetailItem(item)}
+                      className="flex h-20 w-full items-center justify-center rounded-xl bg-white p-1"
+                    >
+                      <img
+                        src={imgUrl}
+                        alt={item.title}
+                        loading="lazy"
+                        className="max-h-18 w-auto object-contain"
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDetailItem(item)}
+                      className="mt-1 block w-full text-left"
+                    >
+                      <h3 className="line-clamp-1 text-xs font-extrabold text-slate-900">
+                        {item.title}
+                      </h3>
+                    </button>
+                    <p className="text-[10px] text-slate-500">{item.unit_label}</p>
+                  </div>
+
+                  <div className="mt-2 flex items-end justify-between gap-1">
+                    <span className="text-xs font-extrabold text-slate-900">
+                      {formatPaiseToInr(item.price_paise)}
+                    </span>
+                    <CartItemAction
+                      compact
+                      shop={toCartShopMeta(item)}
+                      item={toCartItemPayload(item)}
+                      disabled={disabled}
+                      onShopConflict={(existingShopName) =>
+                        setConflictPrompt({
+                          existingShopName,
+                          pendingShop: toCartShopMeta(item),
+                          pendingItem: toCartItemPayload(item),
+                        })
+                      }
+                    />
                   </div>
                 </article>
               );
