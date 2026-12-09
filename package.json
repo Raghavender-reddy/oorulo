@@ -1,9 +1,9 @@
 {
-  "name": "townmarket-hyperlocal",
+  "name": "oorulo-app",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Zero-recurring-cost multi-town hyperlocal marketplace PWA (Products & Local Services)",
+  "description": "OoruLo (mee oori app) — Your Ooru's Superfast Grocery & Local Essentials Store",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

@@ -214,7 +214,7 @@ export const useCartStore = create<CartStoreState>()(
       clearCart: () => set({ shop: null, items: [] }),
     }),
     {
-      name: 'townmarket-cart-storage',
+      name: 'oorulo-cart-storage',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         shop: state.shop,

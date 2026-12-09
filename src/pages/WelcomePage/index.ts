@@ -1,1 +1,1 @@
-export { WelcomePage } from './ui/WelcomePage';
+export { WelcomePage, WELCOME_SEEN_KEY } from './ui/WelcomePage';

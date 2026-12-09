@@ -38,7 +38,7 @@ export const useTownStore = create<TownStoreState>()(
         }),
     }),
     {
-      name: 'townmarket-town-storage',
+      name: 'oorulo-town-storage',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         selectedTown: state.selectedTown,

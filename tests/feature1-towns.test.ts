@@ -280,7 +280,7 @@ describe('Feature 1 — Town Geo-Discovery & PWA Shell', () => {
       });
 
       expect(result.current.showIosBanner).toBe(false);
-      expect(localStorage.getItem('townmarket_ios_install_banner_dismissed_v1')).toBe('1');
+      expect(localStorage.getItem('oorulo_ios_install_banner_dismissed_v1')).toBe('1');
     });
 
     it('captures Android Chrome beforeinstallprompt and triggers install', async () => {

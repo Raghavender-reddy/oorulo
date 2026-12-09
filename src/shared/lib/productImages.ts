@@ -1,12 +1,18 @@
 export const GROCERY_HERO_IMAGES = {
+  welcomeBasket: '/images/grocery/welcome-basket.webp',
   heroVeggies: '/images/grocery/hero-veggies.webp',
   promoVeg: '/images/grocery/promo-veg-basket.webp',
   promoBakery: '/images/grocery/promo-bakery.webp',
+  catFruitsVeggies: '/images/grocery/fresh-vegetables.webp',
+  catDairyBreakfast: '/images/grocery/dairy-paneer.webp',
+  catSnacksMunchies: '/images/grocery/cat-snacks.webp',
+  catAttaRiceDal: '/images/grocery/cat-staples.webp',
 } as const;
 
 export interface QuickCategoryTile {
   readonly id: string;
   readonly label: string;
+  readonly subtitle: string;
   readonly categoryFilter: string;
   readonly searchHint?: string;
   readonly imageUrl: string;
@@ -14,68 +20,111 @@ export interface QuickCategoryTile {
   readonly badge?: string;
 }
 
-export const QUICK_CATEGORY_TILES: readonly QuickCategoryTile[] = [
+export const TOP_CATEGORY_CARDS: readonly QuickCategoryTile[] = [
   {
-    id: 'rice',
-    label: 'Rice',
-    categoryFilter: 'Groceries',
-    searchHint: 'rice',
-    imageUrl: '/images/grocery/rice-sona.webp',
-    bgClass: 'bg-emerald-50',
+    id: 'fruits-veggies',
+    label: 'Fruits & Veggies',
+    subtitle: '15 MINS',
+    categoryFilter: 'Vegetables',
+    imageUrl: '/images/grocery/item-tomato.webp',
+    bgClass: 'bg-slate-50',
   },
   {
-    id: 'pulses',
-    label: 'Pulses',
+    id: 'dairy-breakfast',
+    label: 'Dairy & Breakfast',
+    subtitle: '15 MINS',
+    categoryFilter: 'Dairy & Bakery',
+    imageUrl: '/images/grocery/dairy-paneer.webp',
+    bgClass: 'bg-slate-50',
+  },
+  {
+    id: 'snacks-munchies',
+    label: 'Snacks & Munchies',
+    subtitle: '15 MINS',
+    categoryFilter: 'Dairy & Bakery',
+    searchHint: 'snack',
+    imageUrl: '/images/grocery/cat-snacks.webp',
+    bgClass: 'bg-slate-50',
+  },
+  {
+    id: 'atta-rice-dal',
+    label: 'Atta, Rice & Dal',
+    subtitle: '15 MINS',
     categoryFilter: 'Groceries',
-    searchHint: 'dal',
-    imageUrl: '/images/grocery/pulses-dal.webp',
-    bgClass: 'bg-amber-50',
+    searchHint: 'rice',
+    imageUrl: '/images/grocery/cat-staples.webp',
+    bgClass: 'bg-slate-50',
+  },
+];
+
+export const QUICK_CATEGORY_TILES: readonly QuickCategoryTile[] = [
+  {
+    id: 'tomatoes',
+    label: 'Tomatoes',
+    subtitle: '15 MINS',
+    categoryFilter: 'Vegetables',
+    imageUrl: '/images/grocery/item-tomato.webp',
+    bgClass: 'bg-rose-50',
     badge: 'New',
   },
   {
-    id: 'vegetables',
-    label: 'Veggies',
-    categoryFilter: 'Vegetables',
-    imageUrl: '/images/grocery/fresh-vegetables.webp',
-    bgClass: 'bg-rose-50',
-  },
-  {
-    id: 'fruits',
-    label: 'Fruits',
-    categoryFilter: 'Fruits',
-    imageUrl: '/images/grocery/fresh-fruits.webp',
-    bgClass: 'bg-sky-50',
-  },
-  {
-    id: 'dairy',
-    label: 'Milk',
+    id: 'milk',
+    label: 'Milk & Curd',
+    subtitle: '15 MINS',
     categoryFilter: 'Dairy & Bakery',
     imageUrl: '/images/grocery/milk-fresh.webp',
     bgClass: 'bg-amber-50',
   },
   {
-    id: 'bakery',
-    label: 'Bread',
-    categoryFilter: 'Dairy & Bakery',
-    searchHint: 'bread',
-    imageUrl: '/images/grocery/bakery-snacks.webp',
+    id: 'rice',
+    label: 'Atta & Rice',
+    subtitle: '15 MINS',
+    categoryFilter: 'Groceries',
+    searchHint: 'rice',
+    imageUrl: '/images/grocery/cat-staples.webp',
     bgClass: 'bg-emerald-50',
   },
   {
+    id: 'fruits',
+    label: 'Apples & Fruit',
+    subtitle: '15 MINS',
+    categoryFilter: 'Fruits',
+    imageUrl: '/images/grocery/item-apple.webp',
+    bgClass: 'bg-sky-50',
+  },
+  {
+    id: 'onions',
+    label: 'Onions',
+    subtitle: '15 MINS',
+    categoryFilter: 'Vegetables',
+    imageUrl: '/images/grocery/item-onion.webp',
+    bgClass: 'bg-rose-50',
+  },
+  {
+    id: 'snacks',
+    label: 'Snacks',
+    subtitle: '15 MINS',
+    categoryFilter: 'Dairy & Bakery',
+    imageUrl: '/images/grocery/cat-snacks.webp',
+    bgClass: 'bg-amber-50',
+  },
+  {
     id: 'oils',
-    label: 'Oils',
+    label: 'Oils & Dal',
+    subtitle: '15 MINS',
     categoryFilter: 'Groceries',
     searchHint: 'oil',
     imageUrl: '/images/grocery/cooking-oil.webp',
     bgClass: 'bg-orange-50',
   },
   {
-    id: 'pharmacy',
-    label: 'Spices',
+    id: 'spices',
+    label: 'Spices & Herbs',
+    subtitle: '15 MINS',
     categoryFilter: 'Groceries',
     searchHint: 'spice',
-    imageUrl: '/images/grocery/spices-masala.webp',
-    bgClass: 'bg-rose-50',
+    imageUrl: '/images/grocery/item-ginger.webp',
+    bgClass: 'bg-emerald-50',
   },
 ];
 
@@ -83,15 +132,20 @@ const KEYWORD_IMAGE_RULES: ReadonlyArray<{
   readonly keywords: readonly string[];
   readonly url: string;
 }> = [
-  { keywords: ['rice', 'sona', 'basmati', 'poha', 'atta', 'flour'], url: '/images/grocery/rice-sona.webp' },
+  { keywords: ['tomato'], url: '/images/grocery/item-tomato.webp' },
+  { keywords: ['onion', 'pyaz'], url: '/images/grocery/item-onion.webp' },
+  { keywords: ['banana', 'robusta'], url: '/images/grocery/item-banana.webp' },
+  { keywords: ['apple', 'gala', 'fruit'], url: '/images/grocery/item-apple.webp' },
+  { keywords: ['coriander', 'dhania', 'leaf'], url: '/images/grocery/item-coriander.webp' },
+  { keywords: ['ginger', 'adrak'], url: '/images/grocery/item-ginger.webp' },
+  { keywords: ['rice', 'sona', 'basmati', 'poha', 'atta', 'flour'], url: '/images/grocery/cat-staples.webp' },
   { keywords: ['oil', 'ghee', 'groundnut', 'sunflower', 'mustard'], url: '/images/grocery/cooking-oil.webp' },
   { keywords: ['dal', 'lentil', 'pulse', 'toor', 'moong', 'chana'], url: '/images/grocery/pulses-dal.webp' },
-  { keywords: ['paneer', 'cheese', 'butter', 'curd', 'dahi', 'ghee'], url: '/images/grocery/dairy-paneer.webp' },
+  { keywords: ['paneer', 'cheese', 'butter', 'curd', 'dahi'], url: '/images/grocery/dairy-paneer.webp' },
   { keywords: ['milk', 'a2', 'dairy', 'lassi'], url: '/images/grocery/milk-fresh.webp' },
-  { keywords: ['bread', 'bakery', 'croissant', 'khakhra', 'loaf', 'biscuit', 'snack'], url: '/images/grocery/bakery-snacks.webp' },
-  { keywords: ['apple', 'banana', 'mango', 'grape', 'fruit'], url: '/images/grocery/fresh-fruits.webp' },
-  { keywords: ['vegetable', 'tomato', 'onion', 'potato', 'pepper', 'broccoli', 'spinach'], url: '/images/grocery/fresh-vegetables.webp' },
-  { keywords: ['spice', 'turmeric', 'masala', 'chili', 'coriander', 'jeera'], url: '/images/grocery/spices-masala.webp' },
+  { keywords: ['bread', 'bakery', 'croissant', 'khakhra', 'loaf', 'biscuit', 'snack'], url: '/images/grocery/cat-snacks.webp' },
+  { keywords: ['vegetable', 'potato', 'pepper', 'broccoli', 'spinach', 'basket'], url: '/images/grocery/fresh-vegetables.webp' },
+  { keywords: ['spice', 'turmeric', 'masala', 'chili', 'jeera'], url: '/images/grocery/spices-masala.webp' },
   { keywords: ['thermometer', 'bp', 'monitor', 'oximeter'], url: '/images/grocery/pharmacy-thermometer.webp' },
   { keywords: ['ors', 'hydration', 'pharmacy', 'medicine', 'tablet', 'syrup'], url: '/images/grocery/pharmacy-ors.webp' },
   { keywords: ['ac ', 'split ac', 'air conditioner', 'fridge', 'cooling'], url: '/images/grocery/home-ac.webp' },
@@ -118,7 +172,7 @@ export function resolveProductImageUrl(
     }
   }
 
-  return '/images/grocery/promo-veg-basket.webp';
+  return '/images/grocery/welcome-basket.webp';
 }
 
 export const CARD_PASTEL_TINTS = [

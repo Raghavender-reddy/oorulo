@@ -1,18 +1,19 @@
 import {
-  Heart,
   Home,
   LayoutGrid,
-  MapPin,
-  Package,
+  Search,
   ShieldCheck,
+  ShoppingBag,
   Store,
   User,
 } from 'lucide-react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal, WorkspaceSwitcherModal, useAuth } from '@/features/auth';
+import { computeCartTotals, useCartStore } from '@/features/cart';
 import { PwaInstallBanner } from '@/features/pwa-install';
 import { WaitlistModal, useTownContext } from '@/features/town-discovery';
 import { HomePage } from '@/pages/HomePage';
+import { LoginPage } from '@/pages/LoginPage';
 import { OrdersPage } from '@/pages/OrdersPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { SavedPage } from '@/pages/SavedPage';
@@ -21,7 +22,8 @@ import { ShopDetailPage } from '@/pages/ShopDetailPage';
 import { TownAdminPage } from '@/pages/TownAdminPage';
 import { TownHomePage } from '@/pages/TownHomePage';
 import { UiKitPage } from '@/pages/UiKitPage';
-import { WelcomePage } from '@/pages/WelcomePage';
+import { WELCOME_SEEN_KEY, WelcomePage } from '@/pages/WelcomePage';
+import { formatPaiseToInr } from '@/shared/lib/format';
 import { SafeAreaShell } from '@/shared/ui/SafeAreaShell';
 import { CartDrawer, StickyBasketBar } from '@/widgets/CartDrawer';
 import { Navbar } from '@/widgets/Navbar';
@@ -32,6 +34,7 @@ interface NavTabItem {
   readonly active: boolean;
   readonly onClick: () => void;
   readonly icon: typeof Home;
+  readonly pillText?: string;
 }
 
 function BottomNavBar() {
@@ -39,23 +42,26 @@ function BottomNavBar() {
   const navigate = useNavigate();
   const { activeTown } = useTownContext();
   const { capabilities, visibleNavPages, activeWorkspace } = useAuth();
+  const cartItems = useCartStore((state) => state.items);
+  const cartShop = useCartStore((state) => state.shop);
+  const setDrawerOpen = useCartStore((state) => state.setDrawerOpen);
+  const totals = computeCartTotals(cartItems, cartShop);
 
-  const discoverPath = activeTown ? `/t/${activeTown.slug}` : '/';
+  const discoverPath = activeTown ? `/t/${activeTown.slug}` : '/home';
   const searchParams = new URLSearchParams(location.search);
   const viewParam = searchParams.get('view');
 
   const onTownRoute =
     location.pathname === '/' ||
+    location.pathname === '/home' ||
     (location.pathname.startsWith('/t/') && !location.pathname.includes('/shop/'));
 
   const isCollections = onTownRoute && viewParam === 'collections';
-  const isMap = onTownRoute && viewParam === 'map';
-  const isHome = onTownRoute && !isCollections && !isMap;
-  const isSaved = location.pathname.startsWith('/saved');
-  const isOrders = location.pathname.startsWith('/orders');
+  const isSearchView = onTownRoute && viewParam === 'search';
+  const isHome = onTownRoute && !isCollections && !isSearchView;
   const isSeller = location.pathname.startsWith('/seller');
   const isAdmin = location.pathname.startsWith('/town-admin');
-  const isProfile = location.pathname.startsWith('/profile');
+  const isProfile = location.pathname.startsWith('/profile') || location.pathname.startsWith('/orders');
 
   const tabs: NavTabItem[] = [
     {
@@ -66,11 +72,29 @@ function BottomNavBar() {
       icon: Home,
     },
     {
-      key: 'shop',
-      label: 'Shop',
+      key: 'categories',
+      label: 'Categories',
       active: isCollections,
       onClick: () => navigate(`${discoverPath}?view=collections`),
       icon: LayoutGrid,
+    },
+    {
+      key: 'search',
+      label: 'Search',
+      active: isSearchView,
+      onClick: () => navigate(`${discoverPath}?view=search`),
+      icon: Search,
+    },
+    {
+      key: 'cart',
+      label: 'Cart',
+      active: false,
+      onClick: () => setDrawerOpen(true),
+      icon: ShoppingBag,
+      pillText:
+        totals.itemCount > 0
+          ? `${totals.itemCount} ${totals.itemCount === 1 ? 'item' : 'items'} • ${formatPaiseToInr(totals.subtotalPaise)}`
+          : undefined,
     },
   ];
 
@@ -78,24 +102,6 @@ function BottomNavBar() {
     capabilities.isAdmin && (visibleNavPages.admin || activeWorkspace === 'admin');
   const showSellerTab =
     capabilities.isSeller && (visibleNavPages.seller || activeWorkspace === 'seller');
-
-  if (visibleNavPages.saved && !showAdminTab && !showSellerTab) {
-    tabs.push({
-      key: 'saved',
-      label: 'Saved',
-      active: isSaved || isOrders,
-      onClick: () => navigate('/saved'),
-      icon: Heart,
-    });
-  } else if (showAdminTab || showSellerTab) {
-    tabs.push({
-      key: 'orders',
-      label: 'Orders',
-      active: isOrders || isSaved,
-      onClick: () => navigate('/orders'),
-      icon: Package,
-    });
-  }
 
   if (showSellerTab) {
     tabs.push({
@@ -117,19 +123,9 @@ function BottomNavBar() {
     });
   }
 
-  if (visibleNavPages.map && !showAdminTab && !showSellerTab) {
-    tabs.push({
-      key: 'map',
-      label: 'Map',
-      active: isMap,
-      onClick: () => navigate(`${discoverPath}?view=map`),
-      icon: MapPin,
-    });
-  }
-
   tabs.push({
-    key: 'profile',
-    label: 'Profile',
+    key: 'account',
+    label: 'Account',
     active: isProfile,
     onClick: () => navigate('/profile'),
     icon: User,
@@ -138,7 +134,7 @@ function BottomNavBar() {
   return (
     <nav
       aria-label="Primary navigation"
-      className="mx-auto grid h-14 max-w-4xl grid-flow-col auto-cols-fr items-center px-1"
+      className="mx-auto grid h-16 max-w-4xl grid-flow-col auto-cols-fr items-center bg-white px-1"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
@@ -147,14 +143,22 @@ function BottomNavBar() {
             key={tab.key}
             type="button"
             onClick={tab.onClick}
-            className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
-              tab.active ? 'text-emerald-600' : 'text-slate-500 hover:text-slate-900'
+            className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+              tab.active ? 'text-[#144d29]' : 'text-slate-500 hover:text-slate-900'
             }`}
           >
-            {tab.active ? (
-              <span className="absolute top-0 h-0.5 w-8 rounded-full bg-emerald-600" />
+            {tab.pillText ? (
+              <span className="absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#ef4444] px-2 py-0.5 text-[9px] font-extrabold text-white shadow-sm">
+                {tab.pillText}
+              </span>
             ) : null}
-            <Icon className="h-5 w-5" aria-hidden="true" />
+            {tab.active ? (
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#144d29] text-white">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </span>
+            ) : (
+              <Icon className="h-5 w-5" aria-hidden="true" />
+            )}
             <span className="truncate">{tab.label}</span>
           </button>
         );
@@ -165,38 +169,65 @@ function BottomNavBar() {
 
 export function AppRouter() {
   const location = useLocation();
+  const { user, isLoading: isAuthLoading } = useAuth();
+
+  let welcomeEntered = false;
+  try {
+    welcomeEntered = sessionStorage.getItem(WELCOME_SEEN_KEY) === '1';
+  } catch {
+    welcomeEntered = false;
+  }
+
+  const isOnboardingRoute =
+    location.pathname.startsWith('/welcome') ||
+    location.pathname.startsWith('/login') ||
+    (location.pathname === '/' && !isAuthLoading && !user && !welcomeEntered);
+
   const isCollections = new URLSearchParams(location.search).get('view') === 'collections';
-  const isGroceryHeroRoute =
+  const isStoreDiscoveryRoute =
+    !isOnboardingRoute &&
     !isCollections &&
     (location.pathname === '/' ||
+      location.pathname === '/home' ||
       (location.pathname.startsWith('/t/') && !location.pathname.includes('/shop/')));
 
   return (
     <>
-      <SafeAreaShell
-        header={isGroceryHeroRoute ? undefined : <Navbar />}
-        topBanner={<PwaInstallBanner />}
-        bottomBar={
-          <>
-            <StickyBasketBar />
-            <BottomNavBar />
-          </>
-        }
-      >
+      {isOnboardingRoute ? (
         <Routes>
           <Route path="/" element={<HomePage />} />
-          <Route path="/t/:townSlug" element={<TownHomePage />} />
-          <Route path="/t/:townSlug/shop/:shopSlug" element={<ShopDetailPage />} />
-          <Route path="/saved" element={<SavedPage />} />
-          <Route path="/orders" element={<OrdersPage />} />
-          <Route path="/seller" element={<SellerDashboardPage />} />
-          <Route path="/town-admin" element={<TownAdminPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/welcome" element={<WelcomePage />} />
-          <Route path="/ui-kit" element={<UiKitPage />} />
+          <Route path="/login" element={<LoginPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </SafeAreaShell>
+      ) : (
+        <SafeAreaShell
+          header={isStoreDiscoveryRoute ? undefined : <Navbar />}
+          topBanner={<PwaInstallBanner />}
+          bottomBar={
+            <>
+              {isStoreDiscoveryRoute ? null : <StickyBasketBar />}
+              <BottomNavBar />
+            </>
+          }
+        >
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/home" element={<HomePage forceStoreHome />} />
+            <Route path="/t/:townSlug" element={<TownHomePage />} />
+            <Route path="/t/:townSlug/shop/:shopSlug" element={<ShopDetailPage />} />
+            <Route path="/saved" element={<SavedPage />} />
+            <Route path="/orders" element={<OrdersPage />} />
+            <Route path="/seller" element={<SellerDashboardPage />} />
+            <Route path="/town-admin" element={<TownAdminPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/welcome" element={<WelcomePage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/ui-kit" element={<UiKitPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </SafeAreaShell>
+      )}
       <AuthModal />
       <WorkspaceSwitcherModal />
       <WaitlistModal />

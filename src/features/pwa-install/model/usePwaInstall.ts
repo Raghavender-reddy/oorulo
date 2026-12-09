@@ -14,7 +14,7 @@ export interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
 }
 
-const IOS_BANNER_DISMISSED_KEY = 'townmarket_ios_install_banner_dismissed_v1';
+const IOS_BANNER_DISMISSED_KEY = 'oorulo_ios_install_banner_dismissed_v1';
 
 export function detectPwaPlatform(
   userAgent: string,

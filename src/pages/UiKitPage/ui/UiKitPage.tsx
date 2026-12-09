@@ -45,7 +45,7 @@ const GROUPS: ReadonlyArray<{ readonly id: KitGroup; readonly label: string }> =
 
 export function UiKitPage() {
   const navigate = useNavigate();
-  const { openAuthModal, openWorkspaceModal, capabilities } = useAuth();
+  const { openWorkspaceModal, capabilities } = useAuth();
   const [group, setGroup] = useState<KitGroup>('all');
 
   const show = (target: Exclude<KitGroup, 'all'>) => group === 'all' || group === target;
@@ -129,9 +129,9 @@ export function UiKitPage() {
               </div>
 
               <img
-                src="/images/grocery/promo-veg-basket.webp"
+                src="/images/grocery/welcome-basket.webp"
                 alt="OoruLo grocery basket"
-                className="h-24 w-36 rounded-2xl object-cover shadow-sm"
+                className="h-28 w-36 object-contain mix-blend-multiply"
               />
 
               <div className="w-full space-y-2.5">
@@ -158,48 +158,67 @@ export function UiKitPage() {
           </KitPhoneFrame>
         ) : null}
 
-        {/* 03 Sign In / Sign Up */}
+        {/* 03 Verify Mobile Number (Template 2) */}
         {show('onboarding') ? (
           <KitPhoneFrame
-            title="Sign In / Sign Up"
+            title="Verify Mobile Number"
             indexLabel="03"
-            onOpenLive={() => openAuthModal('signin')}
+            onOpenLive={() => navigate('/login')}
           >
-            <div className="flex flex-1 flex-col justify-between p-5">
-              <div>
-                <div className="mx-auto my-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#53B175]/15 text-[#53B175]">
-                  <ShoppingBag className="h-6 w-6" aria-hidden="true" />
+            <div className="flex flex-1 flex-col bg-white">
+              <div className="bg-[#144d29] px-4 py-4 text-center text-white">
+                <div className="mx-auto scale-75">
+                  <OoruLoLogo variant="light" compact />
                 </div>
-                <h4 className="text-lg font-extrabold text-[#181725]">Log In</h4>
-                <p className="text-[11px] text-[#7C7C7C]">Enter your email and password</p>
-
-                <div className="mt-4 space-y-3 text-xs">
-                  <div className="border-b border-slate-200 pb-2">
-                    <span className="block text-[10px] font-semibold text-[#7C7C7C]">Email</span>
-                    <span className="font-semibold text-[#181725]">raghav@oorulo.in</span>
-                  </div>
-                  <div className="border-b border-slate-200 pb-2">
-                    <span className="block text-[10px] font-semibold text-[#7C7C7C]">Password</span>
-                    <span className="font-semibold text-[#181725]">••••••••••</span>
-                  </div>
+                <div className="mt-1 inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-[9px] font-bold">
+                  Get ₹50 OFF on your first order
                 </div>
-                <p className="mt-2 text-right text-[10px] font-semibold text-slate-500">
-                  Forgot Password?
-                </p>
               </div>
 
-              <div className="space-y-3">
-                <button
-                  type="button"
-                  onClick={() => openAuthModal('signin')}
-                  className="w-full rounded-2xl bg-[#53B175] py-3 text-xs font-bold text-white"
-                >
-                  Log In
-                </button>
-                <p className="text-center text-[11px] text-slate-600">
-                  Don&apos;t have an account?{' '}
-                  <span className="font-bold text-[#53B175]">Signup</span>
-                </p>
+              <div className="-mt-2 flex flex-1 flex-col justify-between rounded-t-2xl bg-white p-4">
+                <div>
+                  <h4 className="text-center text-sm font-extrabold text-[#144d29]">
+                    Verify Mobile Number
+                  </h4>
+                  <p className="text-center text-[10px] text-slate-500">
+                    Enter your mobile number to sign in or register
+                  </p>
+
+                  <div className="mt-3 rounded-xl border border-slate-200 p-2 text-xs">
+                    <span className="block text-[9px] font-bold text-slate-500">Mobile Number</span>
+                    <div className="mt-1 flex items-center justify-between font-bold text-slate-900">
+                      <span>+91 98765 43210</span>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#16a34a]" aria-hidden="true" />
+                    </div>
+                  </div>
+
+                  <p className="mt-3 text-[10px] font-bold text-slate-700">
+                    Enter 6-Digit OTP sent via SMS
+                  </p>
+                  <div className="mt-1.5 grid grid-cols-6 gap-1">
+                    {['4', '8', '2', '9', '1', '5'].map((d) => (
+                      <span
+                        key={d}
+                        className="flex h-8 items-center justify-center rounded-lg border border-slate-200 text-xs font-extrabold text-slate-900"
+                      >
+                        {d}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/login')}
+                    className="w-full rounded-xl bg-[#144d29] py-2.5 text-[11px] font-bold text-white"
+                  >
+                    Verify &amp; Start Shopping &rarr;
+                  </button>
+                  <div className="rounded-xl border border-slate-200 py-2 text-center text-[10px] font-bold text-slate-700">
+                    Login with WhatsApp / Email
+                  </div>
+                </div>
               </div>
             </div>
           </KitPhoneFrame>
