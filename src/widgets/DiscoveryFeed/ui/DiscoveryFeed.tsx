@@ -271,7 +271,7 @@ export function DiscoveryFeed({
                   <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 </span>
                 <span className="block truncate pl-5 text-[11px] font-medium text-slate-500">
-                  {town.district ? `${town.name}, ${town.district}` : `Local stores in ${town.name}`}
+                  {town.state ? `${town.name}, ${town.state}` : `Local stores in ${town.name}`}
                 </span>
                 <span className="mt-0.5 flex items-center gap-1 pl-5 text-[10px] font-extrabold tracking-wide text-[#13803c]">
                   <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -557,8 +557,13 @@ export function DiscoveryFeed({
                           shop={toCartShopMeta(item)}
                           item={toCartItemPayload(item)}
                           disabled={disabled}
-                          outOfStock={outOfStock}
-                          onShopConflict={setConflictPrompt}
+                          onShopConflict={(existingShopName) =>
+                            setConflictPrompt({
+                              existingShopName,
+                              pendingShop: toCartShopMeta(item),
+                              pendingItem: toCartItemPayload(item),
+                            })
+                          }
                           compact
                         />
                       </div>
@@ -625,8 +630,13 @@ export function DiscoveryFeed({
                         shop={toCartShopMeta(item)}
                         item={toCartItemPayload(item)}
                         disabled={disabled}
-                        outOfStock={outOfStock}
-                        onShopConflict={setConflictPrompt}
+                        onShopConflict={(existingShopName) =>
+                          setConflictPrompt({
+                            existingShopName,
+                            pendingShop: toCartShopMeta(item),
+                            pendingItem: toCartItemPayload(item),
+                          })
+                        }
                         compact
                       />
                     </article>
