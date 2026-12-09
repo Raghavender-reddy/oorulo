@@ -1,5 +1,6 @@
 import { CheckCircle2, Loader2, LogIn, UserPlus, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { OoruLoLogo } from '@/shared/ui/OoruLoBrand';
 import { useAuth } from '../model/AuthProvider';
 
 export function AuthModal() {
@@ -78,9 +79,12 @@ export function AuthModal() {
     >
       <div className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <h2 className="text-base font-bold text-slate-900">
-            {mode === 'signin' ? 'Sign in to Oorulo' : 'Create Your Account'}
-          </h2>
+          <div>
+            <OoruLoLogo compact />
+            <h2 className="mt-1 text-sm font-bold text-slate-800">
+              {mode === 'signin' ? 'Sign in to OoruLo' : 'Create Your OoruLo Account'}
+            </h2>
+          </div>
           <button
             type="button"
             onClick={closeAuthModal}

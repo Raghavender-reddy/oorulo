@@ -1,9 +1,10 @@
-import { Layers, LogIn, LogOut, ShoppingBag, Store, User } from 'lucide-react';
+import { Layers, LogIn, LogOut, ShoppingBag, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
 import { computeCartTotals, useCartStore } from '@/features/cart';
 import { NotificationBell } from '@/features/notifications';
 import { TownSwitcher } from '@/features/town-discovery';
+import { OoruLoLogo } from '@/shared/ui/OoruLoBrand';
 
 export function Navbar() {
   const { user, profile, capabilities, openAuthModal, openWorkspaceModal, signOut } = useAuth();
@@ -15,14 +16,9 @@ export function Navbar() {
       <div className="flex items-center gap-2">
         <Link
           to="/"
-          className="flex items-center gap-2 text-slate-900 transition hover:opacity-85"
+          className="transition hover:opacity-85"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-xs">
-            <Store className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <span className="hidden text-base font-extrabold tracking-tight text-slate-900 sm:inline">
-            Oorulo
-          </span>
+          <OoruLoLogo compact showTagline={false} />
         </Link>
 
         <TownSwitcher />

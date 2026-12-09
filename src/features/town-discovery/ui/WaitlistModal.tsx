@@ -78,7 +78,7 @@ export function WaitlistModal() {
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
             <MapPinPlus className="h-5 w-5 text-emerald-600" aria-hidden="true" />
-            <h2 className="text-base font-bold text-slate-900">Bring TownMarket to Your Town</h2>
+            <h2 className="text-base font-bold text-slate-900">Bring OoruLo to Your Ooru</h2>
           </div>
           <button
             type="button"

@@ -15,10 +15,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
-        name: 'TownMarket — Local Shops & Services',
-        short_name: 'TownMarket',
+        name: "OoruLo — Your Ooru's Superfast Grocery Store",
+        short_name: 'OoruLo',
         description:
-          'Hyperlocal marketplace for neighbourhood retail products and trusted local services.',
+          'OoruLo (mee oori app) — Fresh vegetables, dairy, staples & daily essentials delivered from local ooru stores.',
         theme_color: '#059669',
         background_color: '#FFFFFF',
         display: 'standalone',

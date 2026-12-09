@@ -27,6 +27,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
+import { OoruLoLogo } from '@/shared/ui/OoruLoBrand';
 import {
   EXPLORE_CATEGORY_STYLES,
   KitPhoneFrame,
@@ -55,13 +56,13 @@ export function UiKitPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-2xs">
         <div>
           <span className="inline-block rounded-full bg-[#53B175]/15 px-3 py-1 text-[11px] font-extrabold text-[#3f915d]">
-            Oorulo Design System
+            OoruLo • mee oori app
           </span>
           <h1 className="mt-1.5 text-2xl font-extrabold text-[#181725]">
-            Grocery App Mobile UI Kit
+            OoruLo Mobile UI Kit
           </h1>
           <p className="mt-0.5 text-xs text-[#7C7C7C]">
-            18 responsive mobile screens spanning onboarding, discovery, checkout, order states &amp; role switching.
+            18 responsive mobile screens spanning onboarding, express delivery, checkout &amp; multi-role views.
           </p>
         </div>
 
@@ -98,47 +99,59 @@ export function UiKitPage() {
         {/* 01 Splash */}
         {show('onboarding') ? (
           <KitPhoneFrame title="Splash Screen" indexLabel="01">
-            <div className="flex flex-1 flex-col items-center justify-center bg-[#53B175] px-6 text-white">
-              <div className="flex items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20">
-                  <Store className="h-7 w-7 text-white" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-3xl font-extrabold tracking-tight">oorulo</p>
-                  <p className="text-[11px] tracking-[0.22em] text-emerald-50 uppercase">
-                    local groceries
-                  </p>
-                </div>
-              </div>
+            <div className="flex flex-1 flex-col items-center justify-center bg-[#144d29] px-6 text-white">
+              <OoruLoLogo variant="light" />
             </div>
           </KitPhoneFrame>
         ) : null}
 
-        {/* 02 Onboarding Welcome */}
+        {/* 02 OoruLo Welcome */}
         {show('onboarding') ? (
-          <KitPhoneFrame title="Onboarding Welcome" indexLabel="02" onOpenLive={() => navigate('/')}>
-            <div className="relative flex flex-1 flex-col justify-end overflow-hidden bg-slate-900 text-white">
+          <KitPhoneFrame
+            title="OoruLo Welcome"
+            indexLabel="02"
+            onOpenLive={() => navigate('/welcome')}
+          >
+            <div className="flex flex-1 flex-col items-center justify-between bg-gradient-to-b from-[#f3faf5] to-white p-4 text-center">
+              <div className="flex flex-col items-center">
+                <span className="rounded-full bg-[#dff3e4] px-2.5 py-0.5 text-[9px] font-extrabold text-[#175933]">
+                  ⏱ 15 MINS EXPRESS DELIVERY
+                </span>
+                <div className="mt-2 scale-90">
+                  <OoruLoLogo variant="dark" compact />
+                </div>
+                <h4 className="mt-2 text-base font-extrabold leading-tight text-[#144d29]">
+                  Your Ooru&apos;s Superfast Grocery Store
+                </h4>
+                <p className="mt-1 text-[10px] text-slate-500">
+                  Fresh vegetables, dairy &amp; daily essentials in 15 mins.
+                </p>
+              </div>
+
               <img
                 src="/images/grocery/promo-veg-basket.webp"
-                alt="Fresh harvest store"
-                className="absolute inset-0 h-full w-full object-cover opacity-55"
+                alt="OoruLo grocery basket"
+                className="h-24 w-36 rounded-2xl object-cover shadow-sm"
               />
-              <div className="relative z-10 bg-gradient-to-t from-slate-950 via-slate-950/75 to-transparent p-6 text-center">
-                <Store className="mx-auto h-8 w-8 text-[#53B175]" aria-hidden="true" />
-                <h4 className="mt-2 text-2xl font-extrabold leading-tight">
-                  Welcome
-                  <br />
-                  to our store
-                </h4>
-                <p className="mt-1.5 text-[11px] text-slate-200">
-                  Get your groceries in as fast as 25 mins from local shops
-                </p>
+
+              <div className="w-full space-y-2.5">
+                <div className="grid grid-cols-3 gap-1.5 text-[8px] font-bold text-[#181725]">
+                  <div className="rounded-xl border border-emerald-100 bg-white p-1.5">
+                    100% Farm Fresh
+                  </div>
+                  <div className="rounded-xl border border-emerald-100 bg-white p-1.5">
+                    Best Kirana Prices
+                  </div>
+                  <div className="rounded-xl border border-emerald-100 bg-white p-1.5">
+                    No Hidden Fees
+                  </div>
+                </div>
                 <button
                   type="button"
-                  onClick={() => navigate('/')}
-                  className="mt-4 w-full rounded-2xl bg-[#53B175] py-3 text-xs font-bold text-white"
+                  onClick={() => navigate('/welcome')}
+                  className="w-full rounded-xl bg-[#144d29] py-2.5 text-[11px] font-bold text-white"
                 >
-                  Get Started
+                  Get Started with Mobile &rarr;
                 </button>
               </div>
             </div>

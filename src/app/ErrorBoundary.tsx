@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   public override componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('[TownMarket ErrorBoundary]', error, info.componentStack);
+    console.error('[OoruLo ErrorBoundary]', error, info.componentStack);
   }
 
   private readonly handleReload = () => {
@@ -47,7 +47,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              Reload TownMarket
+              Reload OoruLo
             </button>
           </div>
         </div>

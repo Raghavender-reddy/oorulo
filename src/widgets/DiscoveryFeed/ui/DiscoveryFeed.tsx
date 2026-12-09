@@ -272,10 +272,13 @@ export function DiscoveryFeed({
             </div>
 
             {/* Hero Copy + Produce Basket Visual */}
-            <div className="relative z-10 mt-5 flex items-center justify-between gap-3">
+            <div className="relative z-10 mt-4 flex items-center justify-between gap-3">
               <div className="max-w-[58%]">
-                <h1 className="text-[22px] font-extrabold leading-[1.18] tracking-tight text-white sm:text-2xl">
-                  Find Your Daily Essentials
+                <span className="inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-emerald-50">
+                  OoruLo • 15 MINS EXPRESS
+                </span>
+                <h1 className="mt-1.5 text-[21px] font-extrabold leading-[1.18] tracking-tight text-white sm:text-2xl">
+                  Your Ooru&apos;s Superfast Grocery Store
                 </h1>
                 <p className="mt-1.5 text-xs font-medium leading-relaxed text-emerald-100">
                   Fresh harvest from local stores in {town.name}

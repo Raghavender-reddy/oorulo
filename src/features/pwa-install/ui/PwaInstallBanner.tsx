@@ -11,7 +11,7 @@ export function PwaInstallBanner() {
           <div className="flex items-center gap-2.5 text-sm">
             <Download className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
             <span className="font-medium text-slate-900">
-              Install TownMarket for faster offline-ready town browsing.
+              Install OoruLo for faster offline-ready ooru grocery delivery.
             </span>
           </div>
           <button
@@ -37,7 +37,7 @@ export function PwaInstallBanner() {
           <div className="flex items-start gap-2.5 text-xs sm:text-sm">
             <Share className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
             <p className="leading-relaxed text-slate-100">
-              Add <span className="font-semibold text-white">TownMarket</span> to your iPhone: tap{' '}
+              Add <span className="font-semibold text-white">OoruLo</span> to your iPhone: tap{' '}
               <span className="font-semibold text-emerald-400">Share</span> then choose{' '}
               <span className="font-semibold text-white">&ldquo;Add to Home Screen&rdquo;</span>.
             </p>

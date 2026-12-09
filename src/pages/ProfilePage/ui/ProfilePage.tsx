@@ -55,7 +55,7 @@ export function ProfilePage() {
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#53B175]/15 text-[#53B175]">
             <User className="h-7 w-7" aria-hidden="true" />
           </span>
-          <h1 className="mt-3 text-lg font-extrabold text-[#181725]">Sign in to Oorulo</h1>
+          <h1 className="mt-3 text-lg font-extrabold text-[#181725]">Sign in to OoruLo</h1>
           <p className="mt-1 text-xs text-[#7C7C7C]">
             Save delivery addresses, track orders live, or switch to Seller &amp; Admin views.
           </p>
@@ -76,7 +76,7 @@ export function ProfilePage() {
             </div>
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-base font-extrabold text-[#181725]">
-                {profile?.full_name ?? 'Oorulo Member'}
+                {profile?.full_name ?? 'OoruLo Member'}
               </h1>
               <p className="truncate text-xs text-[#7C7C7C]">{user.email}</p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -213,7 +213,7 @@ export function ProfilePage() {
         />
         <KitListRow
           icon={<LayoutGrid className="h-5 w-5 text-[#53B175]" aria-hidden="true" />}
-          label="Oorulo UI Kit Gallery"
+          label="OoruLo UI Kit Gallery"
           subtitle="Browse all 18 mobile screens"
           rightValue={
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
@@ -224,9 +224,9 @@ export function ProfilePage() {
         />
         <KitListRow
           icon={<HelpCircle className="h-5 w-5" aria-hidden="true" />}
-          label="About Oorulo"
-          subtitle="Hyperlocal multi-town marketplace PWA"
-          onClick={() => navigate('/')}
+          label="About OoruLo"
+          subtitle="mee oori app • Your Ooru's Superfast Grocery Store"
+          onClick={() => navigate('/welcome')}
         />
       </div>
 
