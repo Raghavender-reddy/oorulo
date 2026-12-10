@@ -288,4 +288,39 @@ describe('OoruLo Screens — Role-Based Access & Functionality', () => {
     renderWithProviders(<LiveOrderTrackingCard townName="Anand" />);
     expect(screen.getByText(/Waiting for live rider GPS signal/i)).toBeInTheDocument();
   });
+
+  it('searches web product catalog and loads details into Inventory Add Product form', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          hits: [
+            {
+              code: '8901063092617',
+              product_name: 'Parle-G Gold Biscuits',
+              brands: 'Parle',
+              quantity: '100 g',
+              image_front_url: 'https://images.openfoodfacts.org/parleg.jpg',
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    setRole(['INVENTORY_MANAGER']);
+    renderWithProviders(<InventoryWorkspacePage />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Add Product/i }));
+    const searchInput = screen.getByPlaceholderText(/Search by name, brand, or barcode/i);
+    fireEvent.change(searchInput, { target: { value: 'Parle G' } });
+    fireEvent.click(screen.getByRole('button', { name: /Search Web/i }));
+
+    expect(await screen.findByText('Parle-G Gold Biscuits')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Load$/i }));
+
+    expect(screen.getByPlaceholderText(/Product Name/i)).toHaveValue('Parle-G Gold Biscuits');
+    expect(screen.getByPlaceholderText(/Package Size/i)).toHaveValue('100 g');
+    expect(screen.getByPlaceholderText(/Barcode \(EAN-13/i)).toHaveValue('8901063092617');
+    vi.restoreAllMocks();
+  });
 });

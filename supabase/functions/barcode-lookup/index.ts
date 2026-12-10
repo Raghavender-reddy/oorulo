@@ -66,27 +66,68 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 2. Optional Open Food Facts fallback for draft pre-fill
+    // 2. Query Open Food Facts, Open Beauty Facts, Open Products Facts, and UPCItemDB
+    const openFactsCatalogs = [
+      { url: 'https://world.openfoodfacts.org', source: 'OPEN_FOOD_FACTS' },
+      { url: 'https://world.openbeautyfacts.org', source: 'OPEN_BEAUTY_FACTS' },
+      { url: 'https://world.openproductsfacts.org', source: 'OPEN_PRODUCTS_FACTS' },
+    ] as const;
+
+    for (const catalog of openFactsCatalogs) {
+      try {
+        const res = await fetch(
+          `${catalog.url}/api/v2/product/${encodeURIComponent(cleanBarcode)}.json`,
+          { headers: { 'User-Agent': 'OoruLo-PWA/1.0' } },
+        );
+        if (res.ok) {
+          const json = await res.json();
+          if (json.status === 1 && json.product) {
+            const p = json.product;
+            const name = String(p.product_name || p.generic_name || '').trim();
+            if (name) {
+              return jsonResponse({
+                source: catalog.source,
+                found: true,
+                requiresReview: true,
+                barcode: cleanBarcode,
+                draft: {
+                  barcode: cleanBarcode,
+                  name,
+                  brandName: p.brands || '',
+                  packageSize: p.quantity || '',
+                  description: p.ingredients_text || p.categories || '',
+                  imageUrl: p.image_front_url || p.image_url || null,
+                },
+              });
+            }
+          }
+        }
+      } catch {
+        // Try next catalog
+      }
+    }
+
     try {
-      const offRes = await fetch(
-        `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleanBarcode)}.json`,
+      const upcRes = await fetch(
+        `https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(cleanBarcode)}`,
         { headers: { 'User-Agent': 'OoruLo-PWA/1.0' } },
       );
-      if (offRes.ok) {
-        const offJson = await offRes.json();
-        if (offJson.status === 1 && offJson.product) {
-          const p = offJson.product;
+      if (upcRes.ok) {
+        const upcJson = await upcRes.json();
+        const item = Array.isArray(upcJson.items) ? upcJson.items[0] : null;
+        if (item?.title) {
           return jsonResponse({
-            source: 'OPEN_FOOD_FACTS',
+            source: 'UPC_ITEM_DB',
             found: true,
             requiresReview: true,
             barcode: cleanBarcode,
             draft: {
-              name: p.product_name || p.generic_name || '',
-              brandName: p.brands || '',
-              packageSize: p.quantity || '',
-              description: p.ingredients_text || '',
-              imageUrl: p.image_front_url || null,
+              barcode: cleanBarcode,
+              name: String(item.title),
+              brandName: String(item.brand ?? ''),
+              packageSize: String(item.size ?? item.weight ?? ''),
+              description: String(item.description ?? item.category ?? ''),
+              imageUrl: Array.isArray(item.images) && item.images[0] ? String(item.images[0]) : null,
             },
           });
         }

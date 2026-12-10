@@ -3,8 +3,10 @@ import {
   AlertTriangle,
   Boxes,
   Download,
+  Globe,
   History,
   ImagePlus,
+  Loader2,
   PackagePlus,
   ScanBarcode,
   Search,
@@ -14,6 +16,11 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { checkHasPermission, useAuth } from '@/features/auth';
 import { BarcodeScannerModal, type BarcodeScanResult } from '@/features/barcode-scanner/ui/BarcodeScannerModal';
 import { storageProvider } from '@/shared/config/container';
+import {
+  lookupBarcodeAcrossSources,
+  searchWebProducts,
+  type ExternalProductDraft,
+} from '@/shared/lib/barcodeLookup';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { parseBulkProductCsv } from '@/shared/lib/inventory';
 import { getSupabaseClient } from '@/shared/lib/supabase';
@@ -22,6 +29,19 @@ import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHea
 type InventoryTab = 'stock' | 'add' | 'movements' | 'bulk';
 
 const CENTRAL_WAREHOUSE_ID = 'e1000000-0000-4000-8000-000000000001';
+
+function suggestSkuFromName(name: string, code?: string): string {
+  const words = name
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s]+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2);
+  const prefix = words.length > 0 ? words.join('-') : 'ITEM';
+  const suffix = code ? code.slice(-4) : String(Date.now()).slice(-4);
+  return `${prefix}-${suffix}`;
+}
 
 interface InventoryRow {
   readonly id: string;
@@ -80,6 +100,10 @@ export function InventoryWorkspacePage() {
   const [expiryDate, setExpiryDate] = useState('');
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [webSearchQuery, setWebSearchQuery] = useState('');
+  const [webSearching, setWebSearching] = useState(false);
+  const [webResults, setWebResults] = useState<ExternalProductDraft[]>([]);
+  const [webSearchError, setWebSearchError] = useState<string | null>(null);
   const [csvText, setCsvText] = useState(
     'name,sku,variant_name,package_size,mrp_inr,selling_inr,barcode,initial_stock\nSona Masoori Rice,RICE-5KG,5 kg Bag,5 kg,320,289,8901234567890,25',
   );
@@ -118,31 +142,73 @@ export function InventoryWorkspacePage() {
     return <WorkspaceUnauthorized workspaceName="OoruLo Inventory Workspace" />;
   }
 
+  const applyExternalDraft = (draft: ExternalProductDraft, fallbackBarcode?: string) => {
+    const resolvedBarcode = (draft.barcode ?? fallbackBarcode ?? '').trim();
+    setProductName(draft.name);
+    if (draft.packageSize) {
+      setPackageSize(draft.packageSize);
+    }
+    if (resolvedBarcode) {
+      setBarcode(resolvedBarcode);
+    }
+    if (draft.imageUrl) {
+      setImageUrl(draft.imageUrl);
+    }
+    setSku((prev) => prev.trim() || suggestSkuFromName(draft.name, resolvedBarcode));
+    const sourceLabel = draft.source.replace(/_/g, ' ');
+    setFeedback(
+      `Loaded "${draft.name}" from ${sourceLabel}. Review SKU, MRP, Selling Price, and Stock before saving.`,
+    );
+  };
+
+  const handleWebSearch = async () => {
+    const trimmed = webSearchQuery.trim();
+    if (trimmed.length < 2) {
+      setWebSearchError('Enter a product name, brand, or barcode (at least 2 characters).');
+      return;
+    }
+    setWebSearching(true);
+    setWebSearchError(null);
+    setWebResults([]);
+    try {
+      const results = await searchWebProducts(trimmed);
+      setWebResults(results);
+      if (results.length === 0) {
+        setWebSearchError('No matching products found on web catalogs. Enter details manually below.');
+      }
+    } catch {
+      setWebSearchError('Web search failed due to network connectivity. Enter details manually below.');
+    } finally {
+      setWebSearching(false);
+    }
+  };
+
   const handleBarcodeDetected = async (scan: BarcodeScanResult) => {
     setBarcode(scan.code);
     setBarcodeFormat(scan.format);
     setTab('add');
-    setFeedback(`Scanned ${scan.format}: ${scan.code}. Checking OoruLo catalog...`);
+    setWebSearchError(null);
+    setWebResults([]);
+    setFeedback(`Scanned ${scan.format}: ${scan.code}. Searching OoruLo & web databases...`);
 
-    const { data } = await client.functions.invoke('barcode-lookup', {
-      body: { barcode: scan.code },
-    });
+    const outcome = await lookupBarcodeAcrossSources(client, scan.code);
 
-    if (data?.found && data?.source === 'OORULO_INTERNAL' && data.internal?.variant) {
-      const v = data.internal.variant;
+    if (outcome.found && outcome.source === 'OORULO_INTERNAL' && outcome.internalVariant) {
+      const v = outcome.internalVariant;
       setProductName(v.product?.name ?? '');
       setSku(v.sku ?? '');
       setVariantName(v.variant_name ?? 'Standard');
       setPackageSize(v.package_size ?? '');
       setMrpInr(String((v.mrp_paise ?? 0) / 100));
       setPriceInr(String((v.selling_price_paise ?? 0) / 100));
-      setFeedback(`Loaded existing OoruLo variant (${v.sku}). You can replenish stock below.`);
-    } else if (data?.found && data?.source === 'OPEN_FOOD_FACTS' && data.draft) {
-      setProductName(data.draft.name || '');
-      setPackageSize(data.draft.packageSize || '1 unit');
-      setFeedback('Pre-filled draft from Open Food Facts. Please review all fields before saving.');
+      setFeedback(`Loaded existing OoruLo variant (${v.sku}). You can replenish stock below or in Stock & Levels.`);
+    } else if (outcome.found && outcome.draft) {
+      applyExternalDraft(outcome.draft, scan.code);
     } else {
-      setFeedback(`Barcode ${scan.code} not found. Enter product details manually.`);
+      setWebSearchQuery(scan.code);
+      setFeedback(
+        `Barcode ${scan.code} not found in OoruLo or Open Food/Beauty Facts. Use "Search Web & Load" by product name below or enter manually.`,
+      );
     }
   };
 
@@ -584,6 +650,80 @@ export function InventoryWorkspacePage() {
               Scan Camera
             </button>
           </div>
+
+          {/* Search Web & Load panel */}
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+              <Globe className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Search Web &amp; Load Product Details</span>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={webSearchQuery}
+                onChange={(e) => setWebSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleWebSearch();
+                  }
+                }}
+                placeholder="Search by name, brand, or barcode (e.g. Parle G, Maggi)"
+                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={webSearching}
+                onClick={() => void handleWebSearch()}
+                className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+              >
+                {webSearching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+                Search Web
+              </button>
+            </div>
+            {webSearchError ? (
+              <p className="text-[11px] font-medium text-amber-700">{webSearchError}</p>
+            ) : null}
+            {webResults.length > 0 ? (
+              <div className="max-h-56 space-y-1.5 overflow-y-auto pt-1">
+                {webResults.map((item, idx) => (
+                  <div
+                    key={`${item.barcode ?? item.name}-${idx}`}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      {item.imageUrl ? (
+                        <img
+                          src={item.imageUrl}
+                          alt={item.name}
+                          className="h-9 w-9 shrink-0 rounded-lg border border-slate-100 object-contain bg-slate-50"
+                        />
+                      ) : (
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[10px] font-bold text-slate-400">
+                          IMG
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-slate-900">{item.name}</p>
+                        <p className="truncate text-[10px] text-slate-500">
+                          {[item.brandName, item.packageSize, item.barcode].filter(Boolean).join(' • ') ||
+                            item.source.replace(/_/g, ' ')}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => applyExternalDraft(item)}
+                      className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+                    >
+                      Load
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <input
               type="text"
@@ -657,8 +797,14 @@ export function InventoryWorkspacePage() {
               className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
             />
             <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">
-              <ImagePlus className="h-4 w-4 text-emerald-600" />
-              <span>{uploadingImg ? 'Compressing & Uploading...' : imageUrl ? 'Image Ready (WebP)' : 'Upload Product Photo (R2)'}</span>
+              {imageUrl ? (
+                <img src={imageUrl} alt="Product preview" className="h-6 w-6 rounded object-cover" />
+              ) : (
+                <ImagePlus className="h-4 w-4 text-emerald-600" />
+              )}
+              <span className="truncate">
+                {uploadingImg ? 'Compressing & Uploading...' : imageUrl ? 'Product Image Ready (Change)' : 'Upload Product Photo (R2)'}
+              </span>
               <input type="file" accept="image/*" onChange={(e) => void handleImageFile(e)} className="hidden" />
             </label>
           </div>

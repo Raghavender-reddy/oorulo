@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeCapabilitiesFromContext } from '@/features/auth';
 import { normalizeBarcodeFormat } from '@/features/barcode-scanner/ui/BarcodeScannerModal';
 import {
@@ -6,6 +7,10 @@ import {
   type CartItem,
   type CartShopMeta,
 } from '@/features/cart';
+import {
+  lookupBarcodeAcrossSources,
+  searchWebProducts,
+} from '@/shared/lib/barcodeLookup';
 import {
   computeAvailableStock,
   isBalancedJournal,
@@ -175,6 +180,79 @@ describe('OoruLo Platform — RBAC, Multi-Category Cart, Inventory, Barcode & Fi
       expect(
         isBalancedJournal([{ accountCode: '1010', debitPaise: 1000, creditPaise: 0 }]),
       ).toBe(false);
+    });
+  });
+
+  describe('Multi-source barcode lookup & web product search', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('falls back to Open Food Facts when internal DB & edge function return empty', async () => {
+      const mockClient = {
+        from: () => ({
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({ data: null, error: null }),
+            }),
+          }),
+        }),
+        functions: {
+          invoke: async () => ({ data: null, error: new Error('Not deployed') }),
+        },
+      } as unknown as SupabaseClient;
+
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('world.openfoodfacts.org')) {
+          return new Response(
+            JSON.stringify({
+              status: 1,
+              product: {
+                product_name: 'Maggi Noodles Masala',
+                brands: 'Nestle',
+                quantity: '70 g',
+                image_front_url: 'https://images.openfoodfacts.org/maggi.jpg',
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        return new Response(JSON.stringify({ status: 0 }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      });
+
+      const outcome = await lookupBarcodeAcrossSources(mockClient, '8901058851298');
+      expect(outcome.found).toBe(true);
+      expect(outcome.source).toBe('OPEN_FOOD_FACTS');
+      expect(outcome.draft?.name).toBe('Maggi Noodles Masala');
+      expect(outcome.draft?.packageSize).toBe('70 g');
+    });
+
+    it('searches public web product catalog by query string', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            hits: [
+              {
+                code: '8901063092617',
+                product_name: 'Parle-G Gold Biscuits',
+                brands: 'Parle',
+                quantity: '100 g',
+                image_front_url: 'https://images.openfoodfacts.org/parleg.jpg',
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+      const hits = await searchWebProducts('Parle G');
+      expect(hits).toHaveLength(1);
+      expect(hits[0]?.name).toBe('Parle-G Gold Biscuits');
+      expect(hits[0]?.barcode).toBe('8901063092617');
     });
   });
 });
