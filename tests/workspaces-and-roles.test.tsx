@@ -205,7 +205,7 @@ describe('OoruLo Screens — Role-Based Access & Functionality', () => {
   it('allows FINANCE_MANAGER into FinanceWorkspacePage and switches tabs', () => {
     setRole(['FINANCE_MANAGER']);
     renderWithProviders(<FinanceWorkspacePage />);
-    expect(screen.getByText('Settled / Collected')).toBeInTheDocument();
+    expect(screen.getByText('Total Settled')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Journals/i }));
     expect(screen.getByRole('button', { name: /Post Balanced Journal/i })).toBeInTheDocument();
