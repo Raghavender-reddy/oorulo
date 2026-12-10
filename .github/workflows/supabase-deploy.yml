@@ -20,11 +20,10 @@ jobs:
         with:
           version: latest
 
-      - name: Link Supabase project
-        run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
-
-      - name: Sync pre-existing migrations 001-006 & push 007
+      - name: Link & Push Migrations (when SUPABASE_DB_PASSWORD is set)
+        if: env.SUPABASE_DB_PASSWORD != ''
         run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
           for v in 001 002 003 004 005 006; do
             supabase migration repair --status applied "$v" || true
           done
@@ -32,7 +31,7 @@ jobs:
 
       - name: Deploy Edge Functions
         run: |
-          supabase functions deploy r2-presigned-upload --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt=false
-          supabase functions deploy barcode-lookup --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt=false
-          supabase functions deploy fcm-dispatch --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt=false
+          supabase functions deploy r2-presigned-upload --project-ref "$SUPABASE_PROJECT_REF"
+          supabase functions deploy barcode-lookup --project-ref "$SUPABASE_PROJECT_REF"
+          supabase functions deploy fcm-dispatch --project-ref "$SUPABASE_PROJECT_REF"
           supabase functions deploy payment-webhook --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
