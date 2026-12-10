@@ -38,7 +38,7 @@ interface RoleRow {
 interface ProfileRow {
   readonly id: string;
   readonly full_name: string | null;
-  readonly email: string | null;
+  readonly phone: string | null;
   readonly role: string;
 }
 
@@ -148,7 +148,7 @@ export function AdminWorkspacePage() {
     queryFn: async () => {
       const { data, error } = await client
         .from('profiles')
-        .select('id, full_name, email, role')
+        .select('id, full_name, phone, role')
         .order('created_at', { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -211,30 +211,37 @@ export function AdminWorkspacePage() {
     e.preventDefault();
     if (!selectedUserId || !selectedRoleId) return;
     setFeedback(null);
-    const { error } = await client.from('user_roles').upsert(
-      {
-        user_id: selectedUserId,
-        role_id: selectedRoleId,
-        town_id: null,
-        assigned_by: user.id,
-        is_active: true,
-      },
-      { onConflict: 'user_id,role_id' },
-    );
+
+    const { data: existing } = await client
+      .from('user_roles')
+      .select('id')
+      .eq('user_id', selectedUserId)
+      .eq('role_id', selectedRoleId)
+      .is('town_id', null)
+      .maybeSingle();
+
+    const { error } = existing?.id
+      ? await client
+          .from('user_roles')
+          .update({ is_active: true, assigned_by: user.id })
+          .eq('id', existing.id)
+      : await client.from('user_roles').insert({
+          user_id: selectedUserId,
+          role_id: selectedRoleId,
+          town_id: null,
+          assigned_by: user.id,
+          is_active: true,
+        });
+
     if (error) {
-      // Fallback insert if functional unique index is used
-      const { error: insertErr } = await client.from('user_roles').insert({
-        user_id: selectedUserId,
-        role_id: selectedRoleId,
-        town_id: null,
-        assigned_by: user.id,
-        is_active: true,
-      });
-      if (insertErr) {
-        setFeedback(insertErr.message);
-        return;
-      }
+      setFeedback(error.message);
+      return;
     }
+    await client.rpc('log_audit_event', {
+      p_action: 'ASSIGN_USER_ROLE',
+      p_entity_type: 'user_role',
+      p_entity_id: `${selectedUserId}:${selectedRoleId}`,
+    });
     setFeedback('Role assigned and logged.');
   };
 
@@ -512,7 +519,7 @@ export function AdminWorkspacePage() {
               <option value="">Select User</option>
               {(usersQuery.data ?? []).map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.full_name || u.email || u.id.slice(0, 8)}
+                  {u.full_name || u.phone || u.id.slice(0, 8)}
                 </option>
               ))}
             </select>

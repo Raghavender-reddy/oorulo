@@ -1395,6 +1395,25 @@ CREATE POLICY "Catalog staff manage catalog" ON public.products FOR ALL TO authe
   USING (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','CATALOG_MANAGER','INVENTORY_MANAGER']))
   WITH CHECK (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','CATALOG_MANAGER','INVENTORY_MANAGER']));
 
+DROP POLICY IF EXISTS "Catalog staff manage brands" ON public.brands;
+CREATE POLICY "Catalog staff manage brands" ON public.brands FOR ALL TO authenticated
+  USING (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','CATALOG_MANAGER','INVENTORY_MANAGER']))
+  WITH CHECK (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','CATALOG_MANAGER','INVENTORY_MANAGER']));
+
+DROP POLICY IF EXISTS "Catalog staff manage categories" ON public.categories;
+CREATE POLICY "Catalog staff manage categories" ON public.categories FOR ALL TO authenticated
+  USING (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','CATALOG_MANAGER','INVENTORY_MANAGER']))
+  WITH CHECK (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','CATALOG_MANAGER','INVENTORY_MANAGER']));
+
+DROP POLICY IF EXISTS "Staff manage coupons" ON public.coupons;
+CREATE POLICY "Staff manage coupons" ON public.coupons FOR ALL TO authenticated
+  USING (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','OPERATIONS_MANAGER']))
+  WITH CHECK (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','OPERATIONS_MANAGER']));
+
+DROP POLICY IF EXISTS "Staff read all orders" ON public.orders;
+CREATE POLICY "Staff read all orders" ON public.orders FOR SELECT TO authenticated
+  USING (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','OPERATIONS_MANAGER','CUSTOMER_SUPPORT','FINANCE_MANAGER','WAREHOUSE_MANAGER','DELIVERY_SUPERVISOR']));
+
 DROP POLICY IF EXISTS "Catalog staff manage variants" ON public.product_variants;
 CREATE POLICY "Catalog staff manage variants" ON public.product_variants FOR ALL TO authenticated
   USING (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','CATALOG_MANAGER','INVENTORY_MANAGER']))
@@ -1437,10 +1456,30 @@ CREATE POLICY "Warehouse staff manage pick items" ON public.order_pick_items FOR
   USING (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','WAREHOUSE_MANAGER','PICKER_PACKER','OPERATIONS_MANAGER']))
   WITH CHECK (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','WAREHOUSE_MANAGER','PICKER_PACKER','OPERATIONS_MANAGER']));
 
--- Delivery Policies (Partners see only their assigned runs)
+DROP POLICY IF EXISTS "Staff read and manage batches" ON public.inventory_batches;
+CREATE POLICY "Staff read and manage batches" ON public.inventory_batches FOR ALL TO authenticated
+  USING (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','INVENTORY_MANAGER','WAREHOUSE_MANAGER','PICKER_PACKER']))
+  WITH CHECK (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','INVENTORY_MANAGER','WAREHOUSE_MANAGER']));
+
+DROP POLICY IF EXISTS "Warehouse staff manage packing tasks" ON public.packing_tasks;
+CREATE POLICY "Warehouse staff manage packing tasks" ON public.packing_tasks FOR ALL TO authenticated
+  USING (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','WAREHOUSE_MANAGER','PICKER_PACKER','OPERATIONS_MANAGER']))
+  WITH CHECK (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','WAREHOUSE_MANAGER','PICKER_PACKER','OPERATIONS_MANAGER']));
+
+DROP POLICY IF EXISTS "Warehouse staff manage handover records" ON public.handover_records;
+CREATE POLICY "Warehouse staff manage handover records" ON public.handover_records FOR ALL TO authenticated
+  USING (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','WAREHOUSE_MANAGER','PICKER_PACKER','OPERATIONS_MANAGER','DELIVERY_PARTNER']))
+  WITH CHECK (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','WAREHOUSE_MANAGER','PICKER_PACKER','OPERATIONS_MANAGER']));
+
+-- Delivery Policies (Partners see & update only their assigned runs)
 DROP POLICY IF EXISTS "Delivery partners read own or supervisor" ON public.delivery_partners;
 CREATE POLICY "Delivery partners read own or supervisor" ON public.delivery_partners FOR SELECT TO authenticated
   USING (user_id = auth.uid() OR public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','DELIVERY_SUPERVISOR','OPERATIONS_MANAGER']));
+
+DROP POLICY IF EXISTS "Delivery partners update own status" ON public.delivery_partners;
+CREATE POLICY "Delivery partners update own status" ON public.delivery_partners FOR UPDATE TO authenticated
+  USING (user_id = auth.uid() OR public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','DELIVERY_SUPERVISOR']))
+  WITH CHECK (user_id = auth.uid() OR public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','DELIVERY_SUPERVISOR']));
 
 DROP POLICY IF EXISTS "Delivery runs scoped access" ON public.delivery_runs;
 CREATE POLICY "Delivery runs scoped access" ON public.delivery_runs FOR ALL TO authenticated
@@ -1448,7 +1487,10 @@ CREATE POLICY "Delivery runs scoped access" ON public.delivery_runs FOR ALL TO a
     EXISTS (SELECT 1 FROM public.delivery_partners dp WHERE dp.id = delivery_runs.delivery_partner_id AND dp.user_id = auth.uid())
     OR public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','DELIVERY_SUPERVISOR','OPERATIONS_MANAGER','WAREHOUSE_MANAGER'])
   )
-  WITH CHECK (public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','DELIVERY_SUPERVISOR','OPERATIONS_MANAGER']));
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM public.delivery_partners dp WHERE dp.id = delivery_runs.delivery_partner_id AND dp.user_id = auth.uid())
+    OR public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','DELIVERY_SUPERVISOR','OPERATIONS_MANAGER'])
+  );
 
 DROP POLICY IF EXISTS "Delivery stops scoped access" ON public.delivery_stops;
 CREATE POLICY "Delivery stops scoped access" ON public.delivery_stops FOR ALL TO authenticated
@@ -1582,5 +1624,5 @@ WHERE u.email LIKE '%@oorulo.local'
 
 -- Grants for authenticated role
 GRANT SELECT ON public.roles, public.permissions, public.services, public.service_configs, public.brands, public.categories, public.products, public.product_variants, public.product_barcodes, public.product_images, public.warehouses, public.inventory, public.coupons TO anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_roles, public.service_configs, public.platform_settings, public.products, public.product_variants, public.product_barcodes, public.product_images, public.inventory, public.inventory_batches, public.order_pick_tasks, public.order_pick_items, public.packing_tasks, public.handover_records, public.delivery_partners, public.delivery_runs, public.delivery_run_fulfillments, public.delivery_stops, public.delivery_location_updates, public.support_tickets, public.support_messages, public.notifications, public.payments, public.refunds, public.order_fulfillments, public.coupons, public.coupon_redemptions TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_roles, public.services, public.service_configs, public.platform_settings, public.brands, public.categories, public.products, public.product_variants, public.product_barcodes, public.product_images, public.inventory, public.inventory_batches, public.order_pick_tasks, public.order_pick_items, public.packing_tasks, public.handover_records, public.delivery_partners, public.delivery_runs, public.delivery_run_fulfillments, public.delivery_stops, public.delivery_location_updates, public.support_tickets, public.support_messages, public.notifications, public.payments, public.refunds, public.order_fulfillments, public.coupons, public.coupon_redemptions TO authenticated;
 GRANT SELECT ON public.stock_movements, public.audit_logs, public.financial_accounts, public.financial_journals, public.financial_entries TO authenticated;
