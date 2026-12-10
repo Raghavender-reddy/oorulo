@@ -335,7 +335,9 @@ describe('Each OoruLo Role — Logged-In Functional Execution', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Users & Roles/i }));
-    const selects = await screen.findAllByRole('combobox');
+    await screen.findByRole('option', { name: /Kiran Patel/i });
+    await screen.findByRole('option', { name: /INVENTORY_MANAGER/i });
+    const selects = screen.getAllByRole('combobox');
     fireEvent.change(selects[0]!, { target: { value: 'usr-2' } });
     fireEvent.change(selects[1]!, { target: { value: 'role-inv' } });
     fireEvent.click(screen.getByRole('button', { name: /Assign Role/i }));
@@ -354,7 +356,8 @@ describe('Each OoruLo Role — Logged-In Functional Execution', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Goods Receiving/i }));
-    const variantSelect = await screen.findByRole('combobox');
+    await screen.findByRole('option', { name: /Nandini Milk/i });
+    const variantSelect = screen.getByRole('combobox');
     fireEvent.change(variantSelect, { target: { value: 'var-1' } });
     fireEvent.click(screen.getByRole('button', { name: /Confirm Goods Receipt/i }));
     await waitFor(() => {
@@ -381,8 +384,10 @@ describe('Each OoruLo Role — Logged-In Functional Execution', () => {
     loginAs(['DELIVERY_SUPERVISOR']);
     renderWithQuery(<DeliveryWorkspacePage />);
     fireEvent.click(screen.getByRole('button', { name: /Dispatch & Consolidate/i }));
-    const partnerSelect = await screen.findByRole('combobox');
-    fireEvent.change(partnerSelect, { target: { value: 'dp-1' } });
+    await screen.findByRole('option', { name: /Partner #dp-1/i });
+    const deliverySelects = screen.getAllByRole('combobox');
+    fireEvent.change(deliverySelects[0]!, { target: { value: 'dp-1' } });
+    fireEvent.change(deliverySelects[1]!, { target: { value: 'CONSOLIDATED' } });
     const checkboxes = await screen.findAllByRole('checkbox');
     fireEvent.click(checkboxes[0]!);
     fireEvent.click(screen.getByRole('button', { name: /Assign Delivery Run/i }));
@@ -391,7 +396,11 @@ describe('Each OoruLo Role — Logged-In Functional Execution', () => {
       expect(rpcCalls).toContainEqual(
         expect.objectContaining({
           fn: 'assign_delivery_run_atomic',
-          args: expect.objectContaining({ p_partner_id: 'dp-1', p_fulfillment_ids: ['ful-1'] }),
+          args: expect.objectContaining({
+            p_partner_id: 'dp-1',
+            p_fulfillment_ids: ['ful-1'],
+            p_run_mode: 'CONSOLIDATED',
+          }),
         }),
       );
     });
