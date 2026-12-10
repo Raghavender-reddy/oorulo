@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import type { OrderStatus } from '@/entities/order';
 import { useAuth } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { formatPaiseToInr } from '@/shared/lib/format';
@@ -188,6 +189,22 @@ export function AdminWorkspacePage() {
     },
   });
 
+  const paymentConfigQuery = useQuery({
+    queryKey: ['admin-ws', 'payment-config'],
+    enabled: Boolean(user && capabilities.isAdmin && (tab === 'platform' || tab === 'overview')),
+    queryFn: async () => {
+      const { data } = await client
+        .from('platform_settings')
+        .select('key, value')
+        .in('key', ['cod_enabled', 'upi_enabled']);
+      const map: Record<string, boolean> = { cod_enabled: true, upi_enabled: true };
+      for (const row of (data ?? []) as Array<{ key: string; value: unknown }>) {
+        if (typeof row.value === 'boolean') map[row.key] = row.value;
+      }
+      return map;
+    },
+  });
+
   const auditQuery = useQuery({
     queryKey: ['admin-ws', 'audit'],
     enabled: Boolean(user && capabilities.isAdmin && tab === 'audit'),
@@ -345,6 +362,55 @@ export function AdminWorkspacePage() {
     setFeedback(error ? error.message : `Default PostGIS serviceability radius updated to ${radius}m.`);
   };
 
+  const togglePaymentMethodSetting = async (key: 'cod_enabled' | 'upi_enabled') => {
+    const current = paymentConfigQuery.data?.[key] ?? true;
+    const next = !current;
+    const { error } = await client.from('platform_settings').upsert({
+      key,
+      value: next,
+      updated_by: user.id,
+    });
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    await client.rpc('log_audit_event', {
+      p_action: `${key.toUpperCase()}_${next ? 'ENABLED' : 'DISABLED'}`,
+      p_entity_type: 'platform_setting',
+      p_entity_id: key,
+    });
+    setFeedback(`${key === 'cod_enabled' ? 'Cash on Delivery' : 'UPI Payments'} ${next ? 'enabled' : 'disabled'}.`);
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'payment-config'] });
+  };
+
+  const toggleCouponActive = async (coupon: CouponRow) => {
+    const next = !coupon.is_active;
+    const { error } = await client
+      .from('coupons')
+      .update({ is_active: next })
+      .eq('id', coupon.id);
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setFeedback(`Coupon ${coupon.code} ${next ? 'activated' : 'deactivated'}.`);
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'coupons'] });
+  };
+
+  const transitionAdminOrder = async (orderId: string, toStatus: OrderStatus) => {
+    const { error } = await client.rpc('transition_order_status', {
+      p_order_id: orderId,
+      p_to_status: toStatus,
+      p_reason: `Operations workspace moved order to ${toStatus}`,
+    });
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setFeedback(`Order moved to ${toStatus}.`);
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'orders'] });
+  };
+
   const tabs: ReadonlyArray<{ id: AdminTab; label: string; icon: typeof ShieldCheck }> = [
     { id: 'overview', label: 'Overview', icon: ShieldCheck },
     { id: 'services', label: 'Services', icon: Cog },
@@ -414,6 +480,18 @@ export function AdminWorkspacePage() {
               className="mt-2 inline-block text-xs font-bold text-emerald-700 hover:underline"
             >
               Open Town Moderation Console →
+            </Link>
+          </div>
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 sm:col-span-2">
+            <p className="text-xs font-bold text-emerald-800">Quality Assurance &amp; E2E Simulation</p>
+            <p className="mt-1 text-xs text-slate-700">
+              Execute automated multi-role workflows, DB/RLS integrity checks, geocoding tolerance checks &amp; export QA reports.
+            </p>
+            <Link
+              to="/qa"
+              className="mt-2 inline-block rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+            >
+              Open Quality Assurance → Workflow Simulation
             </Link>
           </div>
         </div>
@@ -515,42 +593,120 @@ export function AdminWorkspacePage() {
                   {o.payment_method} ({o.payment_status}) • {new Date(o.created_at).toLocaleString('en-IN')}
                 </p>
               </div>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                {o.status}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                  {o.status}
+                </span>
+                {o.status === 'PENDING' ? (
+                  <button
+                    type="button"
+                    onClick={() => void transitionAdminOrder(o.id, 'CONFIRMED')}
+                    className="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white"
+                  >
+                    Confirm
+                  </button>
+                ) : null}
+                {o.status === 'CONFIRMED' ? (
+                  <button
+                    type="button"
+                    onClick={() => void transitionAdminOrder(o.id, 'PREPARING')}
+                    className="rounded-lg bg-indigo-600 px-2 py-1 text-[10px] font-bold text-white"
+                  >
+                    Prepare
+                  </button>
+                ) : null}
+                {o.status === 'PREPARING' ? (
+                  <button
+                    type="button"
+                    onClick={() => void transitionAdminOrder(o.id, 'OUT_FOR_DELIVERY')}
+                    className="rounded-lg bg-sky-600 px-2 py-1 text-[10px] font-bold text-white"
+                  >
+                    Dispatch
+                  </button>
+                ) : null}
+                {o.status !== 'DELIVERED' && o.status !== 'CANCELLED' ? (
+                  <button
+                    type="button"
+                    onClick={() => void transitionAdminOrder(o.id, 'CANCELLED')}
+                    className="rounded-lg bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700"
+                  >
+                    Cancel
+                  </button>
+                ) : null}
+              </div>
             </div>
           ))}
         </div>
       ) : null}
 
       {tab === 'platform' ? (
-        <form onSubmit={saveRadiusConfig} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-          <h2 className="text-sm font-extrabold text-slate-900">PostGIS Serviceability &amp; Platform Config</h2>
-          <p className="text-[11px] text-slate-500">
-            Configure the default <code>ST_DWithin</code> delivery radius (10 km = 10000 m).{' '}
-            {capabilities.roles.includes('SUPER_ADMIN')
-              ? 'Super Admin config enabled.'
-              : 'System config edits require SUPER_ADMIN role.'}
-          </p>
-          <div className="flex gap-2">
-            <input
-              type="number"
-              min="1000"
-              step="500"
-              disabled={!capabilities.roles.includes('SUPER_ADMIN')}
-              value={serviceRadiusMeters}
-              onChange={(e) => setServiceRadiusMeters(e.target.value)}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs disabled:bg-slate-100"
-            />
-            <button
-              type="submit"
-              disabled={!capabilities.roles.includes('SUPER_ADMIN')}
-              className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
-            >
-              Save Radius (m)
-            </button>
+        <div className="space-y-3">
+          <form onSubmit={saveRadiusConfig} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+            <h2 className="text-sm font-extrabold text-slate-900">PostGIS Serviceability &amp; Platform Config</h2>
+            <p className="text-[11px] text-slate-500">
+              Configure the default <code>ST_DWithin</code> delivery radius (10 km = 10000 m).{' '}
+              {capabilities.roles.includes('SUPER_ADMIN')
+                ? 'Super Admin config enabled.'
+                : 'System config edits require SUPER_ADMIN or ADMIN role.'}
+            </p>
+            <div className="flex gap-2">
+              <input
+                type="number"
+                min="1000"
+                step="500"
+                disabled={!capabilities.isAdmin}
+                value={serviceRadiusMeters}
+                onChange={(e) => setServiceRadiusMeters(e.target.value)}
+                className="rounded-xl border border-slate-200 px-3 py-2 text-xs disabled:bg-slate-100"
+              />
+              <button
+                type="submit"
+                disabled={!capabilities.isAdmin}
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+              >
+                Save Radius (m)
+              </button>
+            </div>
+          </form>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
+            <h3 className="text-sm font-extrabold text-slate-900">Payment Methods Enable / Disable</h3>
+            <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3">
+              <div>
+                <p className="text-xs font-bold text-slate-900">Cash on Delivery (COD)</p>
+                <p className="text-[11px] text-slate-500">Prevent new COD checkout orders when disabled (existing orders untouched).</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void togglePaymentMethodSetting('cod_enabled')}
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
+                  paymentConfigQuery.data?.cod_enabled !== false
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-200 text-slate-700'
+                }`}
+              >
+                {paymentConfigQuery.data?.cod_enabled !== false ? 'COD Enabled' : 'COD Disabled'}
+              </button>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3">
+              <div>
+                <p className="text-xs font-bold text-slate-900">UPI Deep Link &amp; QR Payments</p>
+                <p className="text-[11px] text-slate-500">Controls customer UPI intent and QR initiation options.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void togglePaymentMethodSetting('upi_enabled')}
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
+                  paymentConfigQuery.data?.upi_enabled !== false
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-200 text-slate-700'
+                }`}
+              >
+                {paymentConfigQuery.data?.upi_enabled !== false ? 'UPI Enabled' : 'UPI Disabled'}
+              </button>
+            </div>
           </div>
-        </form>
+        </div>
       ) : null}
 
       {tab === 'roles' ? (
@@ -672,9 +828,15 @@ export function AdminWorkspacePage() {
                     Min order {formatPaiseToInr(c.min_order_paise)}
                   </p>
                 </div>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                <button
+                  type="button"
+                  onClick={() => void toggleCouponActive(c)}
+                  className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                    c.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
                   {c.is_active ? 'Active' : 'Inactive'}
-                </span>
+                </button>
               </div>
             ))}
           </div>

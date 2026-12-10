@@ -66,7 +66,8 @@ export function DeliveryWorkspacePage() {
       const { data, error } = await client
         .from('delivery_partners')
         .select('id, vehicle_type, is_available')
-        .eq('is_active', true);
+        .eq('is_active', true)
+        .eq('is_available', true);
       if (error) throw error;
       return (data ?? []) as Array<{ id: string; vehicle_type: string; is_available: boolean }>;
     },
@@ -104,12 +105,24 @@ export function DeliveryWorkspacePage() {
 
   const updateRunStatus = async (runId: string, nextStatus: string, failureReason?: string) => {
     setFeedback(null);
+    if (nextStatus === 'COMPLETED') {
+      const { error } = await client.rpc('complete_delivery_run_atomic', {
+        p_run_id: runId,
+        p_pod_note: 'Delivered with customer confirmation (POD)',
+      });
+      if (error) {
+        setFeedback(error.message);
+        return;
+      }
+      setFeedback('Delivery run & order completed with COD/POD confirmation.');
+      void queryClient.invalidateQueries({ queryKey: ['delivery-ws', 'runs', user.id] });
+      return;
+    }
     const { error } = await client
       .from('delivery_runs')
       .update({
         status: nextStatus,
         ...(failureReason ? { failure_reason: failureReason } : {}),
-        ...(nextStatus === 'COMPLETED' ? { completed_at: new Date().toISOString() } : {}),
       })
       .eq('id', runId);
     if (error) {

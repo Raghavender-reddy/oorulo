@@ -1,6 +1,7 @@
 import {
   Boxes,
   Check,
+  FlaskConical,
   Headphones,
   Landmark,
   PackageCheck,
@@ -21,6 +22,7 @@ import {
 export const WORKSPACE_ROUTES: Record<WorkspaceMode, string> = {
   buyer: '/',
   admin: '/admin',
+  qa: '/qa',
   inventory: '/inventory',
   warehouse: '/warehouse',
   delivery: '/delivery',
@@ -49,6 +51,13 @@ const WORKSPACE_CARDS: ReadonlyArray<{
     subtitle: 'Users, RBAC roles, services, catalog, coupons & audit logs',
     icon: ShieldCheck,
     colorClass: 'bg-slate-900 text-white',
+  },
+  {
+    mode: 'qa',
+    label: 'Quality Assurance & Workflow Simulation',
+    subtitle: '22-suite cross-role E2E QA runner, DB/RLS checks & coverage reports',
+    icon: FlaskConical,
+    colorClass: 'bg-emerald-800 text-white',
   },
   {
     mode: 'inventory',

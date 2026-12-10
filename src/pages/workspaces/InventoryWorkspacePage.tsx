@@ -15,6 +15,7 @@ import {
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { checkHasPermission, useAuth } from '@/features/auth';
 import { BarcodeScannerModal, type BarcodeScanResult } from '@/features/barcode-scanner/ui/BarcodeScannerModal';
+import { useTownContext } from '@/features/town-discovery';
 import { storageProvider } from '@/shared/config/container';
 import {
   lookupBarcodeAcrossSources,
@@ -75,6 +76,7 @@ interface MovementRow {
 
 export function InventoryWorkspacePage() {
   const { user, capabilities } = useAuth();
+  const { activeTown } = useTownContext();
   const client = getSupabaseClient();
   const queryClient = useQueryClient();
 
@@ -314,11 +316,24 @@ export function InventoryWorkspacePage() {
       });
     }
 
+    // Sync catalog product directly into the active town storefront listings so customers see it right away
+    await client.rpc('sync_variant_to_storefront_listing', {
+      p_product_id: prod.id,
+      p_variant_id: variant.id,
+      p_town_id: activeTown?.id ?? null,
+      p_category: 'Grocery Essentials',
+      p_price_paise: Math.max(0, Math.round(Number(priceInr) * 100)),
+      p_mrp_paise: Math.max(0, Math.round(Number(mrpInr) * 100)),
+      p_image_url: imageUrl,
+    });
+
     setProductName('');
     setSku('');
     setBarcode('');
     setImageUrl(null);
-    setFeedback('Product, variant, barcode, and initial stock saved.');
+    setWebResults([]);
+    setWebSearchQuery('');
+    setFeedback('Product, variant, barcode, initial stock & storefront listing saved.');
     setTab('stock');
     void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
   };

@@ -79,6 +79,7 @@ export function WarehouseWorkspacePage() {
 
   const transitionTask = async (taskId: string, nextStatus: PickTaskRow['status']) => {
     setFeedback(null);
+    const targetTask = (tasksQuery.data ?? []).find((t) => t.id === taskId);
     const { error } = await client
       .from('order_pick_tasks')
       .update({ status: nextStatus, assigned_to: user.id })
@@ -88,13 +89,29 @@ export function WarehouseWorkspacePage() {
       return;
     }
 
-    if (nextStatus === 'PACKED') {
+    if (nextStatus === 'PICKING' && targetTask?.order_id) {
+      await client
+        .from('order_fulfillments')
+        .update({ fulfillment_status: 'PICKING', updated_at: new Date().toISOString() })
+        .eq('order_id', targetTask.order_id);
+      await client.rpc('transition_order_status', {
+        p_order_id: targetTask.order_id,
+        p_to_status: 'PREPARING',
+        p_reason: 'Warehouse picking started',
+      });
+    } else if (nextStatus === 'PACKED') {
       await client.from('packing_tasks').upsert({
         pick_task_id: taskId,
         packed_by: user.id,
         package_count: 1,
         packed_at: new Date().toISOString(),
       });
+      if (targetTask?.order_id) {
+        await client
+          .from('order_fulfillments')
+          .update({ fulfillment_status: 'PACKED', updated_at: new Date().toISOString() })
+          .eq('order_id', targetTask.order_id);
+      }
     } else if (nextStatus === 'HANDED_OVER') {
       await client.from('handover_records').insert({
         pick_task_id: taskId,

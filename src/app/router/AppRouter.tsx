@@ -31,6 +31,7 @@ import { AdminWorkspacePage } from '@/pages/workspaces/AdminWorkspacePage';
 import { DeliveryWorkspacePage } from '@/pages/workspaces/DeliveryWorkspacePage';
 import { FinanceWorkspacePage } from '@/pages/workspaces/FinanceWorkspacePage';
 import { InventoryWorkspacePage } from '@/pages/workspaces/InventoryWorkspacePage';
+import { QaWorkspacePage } from '@/pages/workspaces/QaWorkspacePage';
 import { SupportDeskPage } from '@/pages/workspaces/SupportDeskPage';
 import { WarehouseWorkspacePage } from '@/pages/workspaces/WarehouseWorkspacePage';
 import { formatPaiseToInr } from '@/shared/lib/format';
@@ -240,6 +241,7 @@ export function AppRouter() {
             <Route path="/seller" element={<SellerDashboardPage />} />
             <Route path="/town-admin" element={<TownAdminPage />} />
             <Route path="/admin" element={<AdminWorkspacePage />} />
+            <Route path="/qa" element={<QaWorkspacePage />} />
             <Route path="/inventory" element={<InventoryWorkspacePage />} />
             <Route path="/warehouse" element={<WarehouseWorkspacePage />} />
             <Route path="/delivery" element={<DeliveryWorkspacePage />} />

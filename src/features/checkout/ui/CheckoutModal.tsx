@@ -38,6 +38,7 @@ import {
   paymentGateway,
 } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
 const SERVICE_SLOTS = [
   'Today, 9:00 AM – 12:00 PM',
@@ -93,6 +94,45 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [flaggedPaid, setFlaggedPaid] = useState(false);
   const [pushPromptMsg, setPushPromptMsg] = useState<string | null>(null);
+  const [codEnabled, setCodEnabled] = useState(true);
+  const [upiEnabled, setUpiEnabled] = useState(true);
+
+  useEffect(() => {
+    if (!isOpen || !isSupabaseConfigured()) {
+      return;
+    }
+    let active = true;
+    void (async () => {
+      try {
+        const { data } = await getSupabaseClient()
+          .from('platform_settings')
+          .select('key, value')
+          .in('key', ['cod_enabled', 'upi_enabled']);
+        if (!active || !data) return;
+        for (const row of data as Array<{ key: string; value: unknown }>) {
+          if (row.key === 'cod_enabled' && typeof row.value === 'boolean') {
+            setCodEnabled(row.value);
+          }
+          if (row.key === 'upi_enabled' && typeof row.value === 'boolean') {
+            setUpiEnabled(row.value);
+          }
+        }
+      } catch {
+        // Preserve defaults if offline
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (paymentMethod === 'COD' && !codEnabled && upiEnabled) {
+      setPaymentMethod('UPI_INTENT');
+    } else if (paymentMethod !== 'COD' && !upiEnabled && codEnabled) {
+      setPaymentMethod('COD');
+    }
+  }, [codEnabled, upiEnabled, paymentMethod]);
 
   useEffect(() => {
     if (!phoneTouched && profile?.phone) {
@@ -173,6 +213,15 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   const handleCheckout = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!shop || items.length === 0) {
+      return;
+    }
+
+    if (paymentMethod === 'COD' && !codEnabled) {
+      setErrorMsg('Cash on Delivery is currently disabled. Select UPI to complete this order.');
+      return;
+    }
+    if (paymentMethod !== 'COD' && !upiEnabled) {
+      setErrorMsg('UPI payments are currently disabled. Select Cash on Delivery.');
       return;
     }
 
@@ -673,15 +722,16 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                     <button
                       key={app.id}
                       type="button"
+                      disabled={!upiEnabled}
                       onClick={() => {
                         setPaymentMethod('UPI_INTENT');
                         setSelectedUpiApp(app.id);
                       }}
-                      className="flex w-full items-center justify-between px-3 py-2.5 text-left hover:bg-slate-50"
+                      className="flex w-full items-center justify-between px-3 py-2.5 text-left hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <span className="flex items-center gap-2.5 text-xs font-bold text-slate-900">
                         <span className={`h-3 w-3 rounded-full ${app.dot}`} />
-                        {app.label}
+                        {app.label} {!upiEnabled ? '(Disabled)' : ''}
                       </span>
                       <span
                         className={`flex h-4 w-4 items-center justify-center rounded-full border ${
@@ -698,12 +748,13 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
 
                 <button
                   type="button"
+                  disabled={!upiEnabled}
                   onClick={() => setPaymentMethod('UPI_QR')}
-                  className="flex w-full items-center justify-between px-3 py-2.5 text-left hover:bg-slate-50"
+                  className="flex w-full items-center justify-between px-3 py-2.5 text-left hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <span className="flex items-center gap-2.5 text-xs font-bold text-slate-900">
                     <QrCode className="h-4 w-4 text-slate-600" aria-hidden="true" />
-                    Pay with any UPI App
+                    Pay with any UPI App {!upiEnabled ? '(Disabled)' : ''}
                   </span>
                   <span
                     className={`flex h-4 w-4 items-center justify-center rounded-full border ${
@@ -724,8 +775,9 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
             <div className="mt-1.5 grid grid-cols-1 gap-2">
               <button
                 type="button"
+                disabled={!codEnabled}
                 onClick={() => setPaymentMethod('COD')}
-                className={`flex items-center gap-2 rounded-xl border p-2.5 text-left ${
+                className={`flex items-center gap-2 rounded-xl border p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
                   paymentMethod === 'COD'
                     ? 'border-[#16a34a] bg-[#e6f6ec]'
                     : 'border-slate-200 hover:bg-slate-50'
@@ -733,8 +785,14 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               >
                 <Wallet className="h-4 w-4 shrink-0 text-slate-700" aria-hidden="true" />
                 <div>
-                  <p className="text-xs font-bold text-slate-900">Cash on Delivery</p>
-                  <p className="text-[10px] text-slate-500">Pay via cash or UPI at your doorstep</p>
+                  <p className="text-xs font-bold text-slate-900">
+                    Cash on Delivery {!codEnabled ? '(Currently Disabled)' : ''}
+                  </p>
+                  <p className="text-[10px] text-slate-500">
+                    {codEnabled
+                      ? 'Pay via cash or UPI at your doorstep'
+                      : 'Cash on Delivery has been temporarily disabled by Admin'}
+                  </p>
                 </div>
               </button>
             </div>

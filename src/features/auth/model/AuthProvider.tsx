@@ -20,6 +20,7 @@ export type WorkspaceMode =
   | 'buyer'
   | 'seller'
   | 'admin'
+  | 'qa'
   | 'inventory'
   | 'warehouse'
   | 'delivery'
@@ -118,6 +119,7 @@ export function computeCapabilitiesFromContext(params: {
 
   const authorizedWorkspaces: WorkspaceMode[] = ['buyer'];
   if (isAdmin) authorizedWorkspaces.push('admin');
+  if (isSuperOrAdmin) authorizedWorkspaces.push('qa');
   if (canAccessInventory) authorizedWorkspaces.push('inventory');
   if (canAccessWarehouse) authorizedWorkspaces.push('warehouse');
   if (canAccessDelivery) authorizedWorkspaces.push('delivery');
