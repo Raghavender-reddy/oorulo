@@ -117,6 +117,20 @@ vi.mock('@/shared/lib/supabase', () => ({
   getSupabaseClient: () => mockSupabaseClient,
 }));
 
+vi.mock('@/features/town-discovery', () => ({
+  useTownContext: () => ({
+    activeTown: { id: 'town-1', name: 'Anand', slug: 'anand', state: 'Gujarat' },
+    launchedTowns: [],
+    userCoords: null,
+    geoStatus: 'ready',
+    isSwitcherOpen: false,
+    setSwitcherOpen: vi.fn(),
+    setWaitlistOpen: vi.fn(),
+    selectTown: vi.fn(),
+    resolveFromGps: vi.fn(),
+  }),
+}));
+
 vi.mock('leaflet', () => {
   const mapObj = {
     setView: () => mapObj,
