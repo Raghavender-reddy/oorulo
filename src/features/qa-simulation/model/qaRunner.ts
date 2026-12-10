@@ -63,6 +63,17 @@ function assertCondition(cond: boolean, message: string): void {
   }
 }
 
+function extractErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === 'object' && err !== null && 'message' in err) {
+    const obj = err as { message?: unknown; details?: unknown; code?: unknown };
+    const msg = String(obj.message ?? 'Unknown error');
+    const details = obj.details ? ` (${String(obj.details)})` : '';
+    return `${msg}${details}`;
+  }
+  return String(err);
+}
+
 async function createQaProductAndVariant(
   client: SupabaseClient,
   userId: string,
@@ -359,7 +370,10 @@ export async function runQaScenario(
       }
 
       case 'QA-WH-01': {
-        const { data: wh, error: whErr } = await client.from('warehouses').select('id, name, is_active').limit(5);
+        const { data: wh, error: whErr } = await client
+          .from('warehouses')
+          .select('id, name, is_operational')
+          .limit(5);
         if (whErr) throw whErr;
         assertCondition((wh ?? []).length > 0, 'No warehouses found');
         const { error: ptErr } = await client.from('order_pick_tasks').select('id, status').limit(5);
@@ -598,6 +612,8 @@ export async function runQaScenario(
       }
 
       case 'QA-SVC-01': {
+        const { data: towns } = await client.from('towns').select('id').eq('is_launched', true).limit(1);
+        const townId = (towns?.[0]?.id as string | undefined) ?? 'a1000000-0000-4000-8000-000000000002';
         const { data: svc, error: svcErr } = await client
           .from('services')
           .select('id, slug, is_enabled_globally')
@@ -612,10 +628,15 @@ export async function runQaScenario(
             .eq('id', svc.id as string);
           if (updErr) throw updErr;
           const { data: availFalse, error: rpcErr } = await client.rpc('check_service_availability', {
+            p_town_id: townId,
             p_service_slug: 'pharmacy',
           });
           if (rpcErr) throw rpcErr;
-          assertCondition(availFalse === false, 'Disabled service still reported available!');
+          const isAvail =
+            typeof availFalse === 'object' && availFalse !== null && 'available' in availFalse
+              ? (availFalse as { available: unknown }).available
+              : availFalse;
+          assertCondition(isAvail === false, 'Disabled service still reported available!');
         } finally {
           await client
             .from('services')
@@ -691,7 +712,7 @@ export async function runQaScenario(
             user_id: userId,
             title,
             body: 'Automated QA notification check',
-            category: 'SYSTEM',
+            notification_type: 'SYSTEM',
           })
           .select('id')
           .single();
@@ -734,7 +755,6 @@ export async function runQaScenario(
             user_id: userId,
             category: 'ORDER_ISSUE',
             subject,
-            description: 'QA automated support lifecycle check',
             status: 'OPEN',
           })
           .select('id')
@@ -972,7 +992,7 @@ export async function runQaScenario(
         });
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = extractErrorMessage(err);
     logs.push(`ERROR: ${message}`);
     return buildResult(scenario, {
       status: 'FAILED',

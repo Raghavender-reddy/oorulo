@@ -658,3 +658,33 @@ END;
 $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.qa_scenario_configs, public.qa_test_runs, public.qa_test_results TO authenticated;
+
+-- 9. Upgrade get_town_analytics_summary to also authorize RBAC ADMIN / OPERATIONS_MANAGER / FINANCE_MANAGER
+CREATE OR REPLACE FUNCTION public.get_town_analytics_summary(p_town_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL OR (
+    NOT public.is_town_admin(p_town_id)
+    AND NOT public.has_exact_role(ARRAY['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_MANAGER', 'FINANCE_MANAGER'])
+  ) THEN
+    RAISE EXCEPTION 'Only town administrators may view analytics' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'total_shops', (SELECT COUNT(*)::int FROM public.shops WHERE town_id = p_town_id AND deleted_at IS NULL),
+    'verified_shops', (SELECT COUNT(*)::int FROM public.shops WHERE town_id = p_town_id AND deleted_at IS NULL AND is_verified = true),
+    'total_listings', (SELECT COUNT(*)::int FROM public.listings WHERE town_id = p_town_id AND deleted_at IS NULL),
+    'total_orders', (SELECT COUNT(*)::int FROM public.orders WHERE town_id = p_town_id),
+    'delivered_orders', (SELECT COUNT(*)::int FROM public.orders WHERE town_id = p_town_id AND status = 'DELIVERED'),
+    'gmv_paise', (SELECT COALESCE(SUM(total_paise), 0)::bigint FROM public.orders WHERE town_id = p_town_id AND status <> 'CANCELLED'),
+    'events_7d', (SELECT COUNT(*)::int FROM public.analytics_events WHERE town_id = p_town_id AND created_at >= now() - interval '7 days'),
+    'waitlist_count', (SELECT COUNT(*)::int FROM public.town_waitlist)
+  );
+END;
+$$;
+

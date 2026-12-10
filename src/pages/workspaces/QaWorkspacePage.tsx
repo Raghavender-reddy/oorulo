@@ -137,8 +137,16 @@ export function QaWorkspacePage() {
     },
   });
 
-  const allResults = useMemo(() => Object.values(resultsById), [resultsById]);
-  const coverageRows = useMemo(() => buildCoverageMatrix(resultsById), [resultsById]);
+  const effectiveResultsById = useMemo(() => {
+    const mapped: Record<string, QaScenarioResult> = {};
+    for (const [id, res] of Object.entries(resultsById)) {
+      mapped[id] = disabledIds[id] ? { ...res, status: 'DISABLED' } : res;
+    }
+    return mapped;
+  }, [resultsById, disabledIds]);
+
+  const allResults = useMemo(() => Object.values(effectiveResultsById), [effectiveResultsById]);
+  const coverageRows = useMemo(() => buildCoverageMatrix(effectiveResultsById), [effectiveResultsById]);
 
   const summary = useMemo(() => {
     const passed = allResults.filter((r) => r.status === 'PASSED').length;
