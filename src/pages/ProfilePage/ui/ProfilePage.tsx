@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth, type WorkspaceMode } from '@/features/auth';
+import { useAuth, WORKSPACE_ROUTES, type WorkspaceMode } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { KitListRow, KitPrimaryButton, KitSecondaryButton } from '@/shared/ui/uiKit';
@@ -64,17 +64,7 @@ export function ProfilePage() {
       admin: visibleNavPages.admin || mode === 'admin',
     };
     applyWorkspacePreferences(mode, nextPages);
-    const routes: Record<WorkspaceMode, string> = {
-      buyer: '/',
-      admin: '/admin',
-      inventory: '/inventory',
-      warehouse: '/warehouse',
-      delivery: '/delivery',
-      support: '/support-desk',
-      finance: '/finance',
-      seller: '/seller',
-    };
-    navigate(routes[mode] ?? '/');
+    navigate(WORKSPACE_ROUTES[mode] ?? '/');
   };
 
   return (
