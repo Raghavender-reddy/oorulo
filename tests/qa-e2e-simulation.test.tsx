@@ -24,91 +24,93 @@ import { QaWorkspacePage } from '@/pages/workspaces/QaWorkspacePage';
 import { WarehouseWorkspacePage } from '@/pages/workspaces/WarehouseWorkspacePage';
 import { isWithinServiceRadius, searchAddressSuggestions } from '@/shared/lib/geo';
 
-const { rpcCalls, tableOps, mockTables } = vi.hoisted(() => ({
-  rpcCalls: [] as Array<{ fn: string; args: Record<string, unknown> }>,
-  tableOps: [] as Array<{ table: string; op: string; payload?: unknown }>,
-  mockTables: {} as Record<string, unknown[]>,
-}));
+const { rpcCalls, tableOps, mockTables, mockSupabaseClient } = vi.hoisted(() => {
+  const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = [];
+  const tableOps: Array<{ table: string; op: string; payload?: unknown }> = [];
+  const mockTables: Record<string, unknown[]> = {};
 
-function makeQb(table: string) {
-  let op = 'select';
-  let singleMode = false;
-  const builder: Record<string, unknown> = {
-    select: () => builder,
-    insert: (payload: unknown) => {
-      op = 'insert';
-      tableOps.push({ table, op, payload });
-      return builder;
-    },
-    update: (payload: unknown) => {
-      op = 'update';
-      tableOps.push({ table, op, payload });
-      return builder;
-    },
-    upsert: (payload: unknown) => {
-      op = 'upsert';
-      tableOps.push({ table, op, payload });
-      return builder;
-    },
-    delete: () => {
-      op = 'delete';
-      tableOps.push({ table, op });
-      return builder;
-    },
-    eq: () => builder,
-    in: () => builder,
-    is: () => builder,
-    order: () => builder,
-    limit: () => builder,
-    single: () => {
-      singleMode = true;
-      return builder;
-    },
-    maybeSingle: () => {
-      singleMode = true;
-      return builder;
-    },
-    then: (resolve: (v: { data: unknown; error: null }) => void) => {
-      if (op === 'insert' && singleMode) {
-        resolve({ data: { id: `${table}-1`, role: 'SUPER_ADMIN', full_name: 'QA Admin' }, error: null });
-        return;
-      }
-      const rows = mockTables[table] ?? [];
-      resolve({ data: singleMode ? (rows[0] ?? null) : rows, error: null });
-    },
-  };
-  return builder;
-}
-
-const mockSupabaseClient = {
-  auth: {
-    getSession: async () => ({
-      data: { session: { user: { id: 'u-qa-1' } } },
-      error: null,
-    }),
-  },
-  from: (table: string) => makeQb(table),
-  rpc: async (fn: string, args: Record<string, unknown>) => {
-    rpcCalls.push({ fn, args });
-    if (fn === 'cleanup_qa_simulation_data') {
-      return { data: { products: 2, coupons: 1 }, error: null };
-    }
-    return { data: true, error: null };
-  },
-  functions: {
-    invoke: async () => ({ data: null, error: new Error('Not deployed') }),
-  },
-  channel: () => {
-    const ch = {
-      subscribe: (cb: (status: string) => void) => {
-        cb('SUBSCRIBED');
-        return ch;
+  function makeQb(table: string) {
+    let op = 'select';
+    let singleMode = false;
+    const builder: Record<string, unknown> = {
+      select: () => builder,
+      insert: (payload: unknown) => {
+        op = 'insert';
+        tableOps.push({ table, op, payload });
+        return builder;
+      },
+      update: (payload: unknown) => {
+        op = 'update';
+        tableOps.push({ table, op, payload });
+        return builder;
+      },
+      upsert: (payload: unknown) => {
+        op = 'upsert';
+        tableOps.push({ table, op, payload });
+        return builder;
+      },
+      delete: () => {
+        op = 'delete';
+        tableOps.push({ table, op });
+        return builder;
+      },
+      eq: () => builder,
+      in: () => builder,
+      is: () => builder,
+      order: () => builder,
+      limit: () => builder,
+      single: () => {
+        singleMode = true;
+        return builder;
+      },
+      maybeSingle: () => {
+        singleMode = true;
+        return builder;
+      },
+      then: (resolve: (v: { data: unknown; error: null }) => void) => {
+        if (op === 'insert' && singleMode) {
+          resolve({ data: { id: `${table}-1`, role: 'SUPER_ADMIN', full_name: 'QA Admin' }, error: null });
+          return;
+        }
+        const rows = mockTables[table] ?? [];
+        resolve({ data: singleMode ? (rows[0] ?? null) : rows, error: null });
       },
     };
-    return ch;
-  },
-  removeChannel: async () => 'ok',
-};
+    return builder;
+  }
+
+  const mockSupabaseClient = {
+    auth: {
+      getSession: async () => ({
+        data: { session: { user: { id: 'u-qa-1' } } },
+        error: null,
+      }),
+    },
+    from: (table: string) => makeQb(table),
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      rpcCalls.push({ fn, args });
+      if (fn === 'cleanup_qa_simulation_data') {
+        return { data: { products: 2, coupons: 1 }, error: null };
+      }
+      return { data: true, error: null };
+    },
+    functions: {
+      invoke: async () => ({ data: null, error: new Error('Not deployed') }),
+    },
+    channel: () => {
+      const ch = {
+        subscribe: (cb: (status: string) => void) => {
+          cb('SUBSCRIBED');
+          return ch;
+        },
+      };
+      return ch;
+    },
+    removeChannel: async () => 'ok',
+  };
+
+  return { rpcCalls, tableOps, mockTables, mockSupabaseClient };
+});
 
 vi.mock('@/shared/lib/supabase', () => ({
   isSupabaseConfigured: () => true,
