@@ -668,7 +668,7 @@ export function InventoryWorkspacePage() {
                     void handleWebSearch();
                   }
                 }}
-                placeholder="Search by product name, brand, or EAN (e.g. Parle G, Maggi)"
+                placeholder="Search Open Food Facts catalog (e.g. Parle G, Maggi, 8901058851298)"
                 className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none"
               />
               <button

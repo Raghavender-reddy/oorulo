@@ -311,7 +311,7 @@ describe('OoruLo Screens — Role-Based Access & Functionality', () => {
     renderWithProviders(<InventoryWorkspacePage />);
 
     fireEvent.click(screen.getByRole('button', { name: /Add Product/i }));
-    const searchInput = screen.getByPlaceholderText(/Search by product name, brand, or EAN/i);
+    const searchInput = screen.getByPlaceholderText(/Search Open Food Facts catalog/i);
     fireEvent.change(searchInput, { target: { value: 'Parle G' } });
     fireEvent.click(screen.getByRole('button', { name: /Search Web/i }));
 
