@@ -1,0 +1,616 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertTriangle,
+  Boxes,
+  History,
+  ImagePlus,
+  PackagePlus,
+  ScanBarcode,
+  Upload,
+} from 'lucide-react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useAuth } from '@/features/auth';
+import { BarcodeScannerModal, type BarcodeScanResult } from '@/features/barcode-scanner/ui/BarcodeScannerModal';
+import { storageProvider } from '@/shared/config/container';
+import { formatPaiseToInr } from '@/shared/lib/format';
+import { parseBulkProductCsv } from '@/shared/lib/inventory';
+import { getSupabaseClient } from '@/shared/lib/supabase';
+import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
+
+type InventoryTab = 'stock' | 'add' | 'movements' | 'bulk';
+
+const CENTRAL_WAREHOUSE_ID = 'e1000000-0000-4000-8000-000000000001';
+
+interface InventoryRow {
+  readonly id: string;
+  readonly variant_id: string;
+  readonly physical_qty: number;
+  readonly reserved_qty: number;
+  readonly damaged_qty: number;
+  readonly expired_qty: number;
+  readonly available_qty: number;
+  readonly min_stock_threshold: number;
+  readonly variant: {
+    readonly id: string;
+    readonly sku: string;
+    readonly variant_name: string;
+    readonly package_size: string;
+    readonly selling_price_paise: number;
+    readonly product: { readonly name: string } | null;
+  } | null;
+}
+
+interface MovementRow {
+  readonly id: string;
+  readonly movement_type: string;
+  readonly qty_delta: number;
+  readonly previous_qty: number;
+  readonly new_qty: number;
+  readonly reason: string;
+  readonly created_at: string;
+}
+
+export function InventoryWorkspacePage() {
+  const { user, capabilities } = useAuth();
+  const client = getSupabaseClient();
+  const queryClient = useQueryClient();
+
+  const [tab, setTab] = useState<InventoryTab>('stock');
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  // Add Product + Variant form state
+  const [barcode, setBarcode] = useState('');
+  const [barcodeFormat, setBarcodeFormat] = useState<BarcodeScanResult['format']>('EAN_13');
+  const [productName, setProductName] = useState('');
+  const [sku, setSku] = useState('');
+  const [variantName, setVariantName] = useState('Standard');
+  const [packageSize, setPackageSize] = useState('500 g');
+  const [mrpInr, setMrpInr] = useState('100');
+  const [priceInr, setPriceInr] = useState('90');
+  const [initialQty, setInitialQty] = useState('20');
+  const [batchNumber, setBatchNumber] = useState('BATCH-01');
+  const [expiryDate, setExpiryDate] = useState('');
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const [csvText, setCsvText] = useState(
+    'name,sku,variant_name,package_size,mrp_inr,selling_inr,barcode,initial_stock\nSona Masoori Rice,RICE-5KG,5 kg Bag,5 kg,320,289,8901234567890,25',
+  );
+
+  const inventoryQuery = useQuery({
+    queryKey: ['inventory-ws', 'stock'],
+    enabled: Boolean(user && capabilities.canAccessInventory),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('inventory')
+        .select(
+          'id, variant_id, physical_qty, reserved_qty, damaged_qty, expired_qty, available_qty, min_stock_threshold, variant:product_variants(id, sku, variant_name, package_size, selling_price_paise, product:products(name))',
+        )
+        .order('updated_at', { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      return (data ?? []) as unknown as InventoryRow[];
+    },
+  });
+
+  const movementsQuery = useQuery({
+    queryKey: ['inventory-ws', 'movements'],
+    enabled: Boolean(user && capabilities.canAccessInventory && tab === 'movements'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('stock_movements')
+        .select('id, movement_type, qty_delta, previous_qty, new_qty, reason, created_at')
+        .order('created_at', { ascending: false })
+        .limit(60);
+      if (error) throw error;
+      return (data ?? []) as MovementRow[];
+    },
+  });
+
+  if (!user || !capabilities.canAccessInventory) {
+    return <WorkspaceUnauthorized workspaceName="OoruLo Inventory Workspace" />;
+  }
+
+  const handleBarcodeDetected = async (scan: BarcodeScanResult) => {
+    setBarcode(scan.code);
+    setBarcodeFormat(scan.format);
+    setTab('add');
+    setFeedback(`Scanned ${scan.format}: ${scan.code}. Checking OoruLo catalog...`);
+
+    const { data } = await client.functions.invoke('barcode-lookup', {
+      body: { barcode: scan.code },
+    });
+
+    if (data?.found && data?.source === 'OORULO_INTERNAL' && data.internal?.variant) {
+      const v = data.internal.variant;
+      setProductName(v.product?.name ?? '');
+      setSku(v.sku ?? '');
+      setVariantName(v.variant_name ?? 'Standard');
+      setPackageSize(v.package_size ?? '');
+      setMrpInr(String((v.mrp_paise ?? 0) / 100));
+      setPriceInr(String((v.selling_price_paise ?? 0) / 100));
+      setFeedback(`Loaded existing OoruLo variant (${v.sku}). You can replenish stock below.`);
+    } else if (data?.found && data?.source === 'OPEN_FOOD_FACTS' && data.draft) {
+      setProductName(data.draft.name || '');
+      setPackageSize(data.draft.packageSize || '1 unit');
+      setFeedback('Pre-filled draft from Open Food Facts. Please review all fields before saving.');
+    } else {
+      setFeedback(`Barcode ${scan.code} not found. Enter product details manually.`);
+    }
+  };
+
+  const handleImageFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImg(true);
+    const res = await storageProvider.uploadCompressedImage(file, 'catalog');
+    setUploadingImg(false);
+    if (!res.ok) {
+      setFeedback(res.error.message);
+      return;
+    }
+    setImageUrl(res.value.publicUrl);
+    setFeedback('Compressed WebP image uploaded.');
+  };
+
+  const handleAdjust = async (
+    variantId: string,
+    movementType: 'INWARD' | 'REDUCTION' | 'DAMAGED' | 'EXPIRED',
+    delta: number,
+    reason: string,
+  ) => {
+    setFeedback(null);
+    const { error } = await client.rpc('adjust_stock_atomic', {
+      p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+      p_variant_id: variantId,
+      p_movement_type: movementType,
+      p_qty_delta: delta,
+      p_reason: reason,
+    });
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setFeedback(`Stock updated (${movementType}: ${delta}).`);
+    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+  };
+
+  const handleCreateProduct = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!productName.trim() || !sku.trim()) return;
+    setFeedback(null);
+
+    const slug = `${productName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
+    const { data: prod, error: prodErr } = await client
+      .from('products')
+      .insert({
+        name: productName.trim(),
+        slug,
+        created_by: user.id,
+        is_active: true,
+      })
+      .select('id')
+      .single();
+
+    if (prodErr || !prod) {
+      setFeedback(prodErr?.message ?? 'Could not create product');
+      return;
+    }
+
+    const { data: variant, error: varErr } = await client
+      .from('product_variants')
+      .insert({
+        product_id: prod.id,
+        sku: sku.trim().toUpperCase(),
+        variant_name: variantName.trim() || 'Standard',
+        package_size: packageSize.trim() || '1 unit',
+        mrp_paise: Math.max(0, Math.round(Number(mrpInr) * 100)),
+        selling_price_paise: Math.max(0, Math.round(Number(priceInr) * 100)),
+      })
+      .select('id')
+      .single();
+
+    if (varErr || !variant) {
+      setFeedback(varErr?.message ?? 'Could not create variant');
+      return;
+    }
+
+    if (barcode.trim()) {
+      await client.from('product_barcodes').insert({
+        variant_id: variant.id,
+        barcode: barcode.trim(),
+        barcode_format: barcodeFormat,
+      });
+    }
+
+    if (imageUrl) {
+      await client.from('product_images').insert({
+        product_id: prod.id,
+        variant_id: variant.id,
+        public_url: imageUrl,
+        is_primary: true,
+      });
+    }
+
+    const qty = Number.parseInt(initialQty, 10) || 0;
+    if (qty > 0) {
+      await client.rpc('adjust_stock_atomic', {
+        p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+        p_variant_id: variant.id,
+        p_movement_type: 'INWARD',
+        p_qty_delta: qty,
+        p_reason: 'Initial stock inward',
+        p_batch_number: batchNumber.trim() || null,
+        p_expiry_date: expiryDate || null,
+      });
+    }
+
+    setProductName('');
+    setSku('');
+    setBarcode('');
+    setImageUrl(null);
+    setFeedback('Product, variant, barcode, and initial stock saved.');
+    setTab('stock');
+    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+  };
+
+  const handleBulkCsv = async (e: FormEvent) => {
+    e.preventDefault();
+    const rows = parseBulkProductCsv(csvText);
+    if (rows.length === 0) {
+      setFeedback('No valid CSV rows found.');
+      return;
+    }
+    let imported = 0;
+    for (const row of rows) {
+      const slug = `${row.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
+      const { data: prod } = await client
+        .from('products')
+        .insert({ name: row.name, slug, created_by: user.id })
+        .select('id')
+        .single();
+      if (!prod) continue;
+
+      const { data: variant } = await client
+        .from('product_variants')
+        .insert({
+          product_id: prod.id,
+          sku: row.sku.toUpperCase(),
+          variant_name: row.variantName,
+          package_size: row.packageSize,
+          mrp_paise: row.mrpPaise,
+          selling_price_paise: row.sellingPricePaise,
+        })
+        .select('id')
+        .single();
+      if (!variant) continue;
+
+      if (row.barcode) {
+        await client.from('product_barcodes').insert({
+          variant_id: variant.id,
+          barcode: row.barcode,
+          barcode_format: 'EAN_13',
+        });
+      }
+      if (row.initialStock > 0) {
+        await client.rpc('adjust_stock_atomic', {
+          p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+          p_variant_id: variant.id,
+          p_movement_type: 'INWARD',
+          p_qty_delta: row.initialStock,
+          p_reason: 'CSV bulk inward',
+        });
+      }
+      imported += 1;
+    }
+    setFeedback(`Imported ${imported} / ${rows.length} products.`);
+    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+  };
+
+  const rows = inventoryQuery.data ?? [];
+  const totalPhysical = rows.reduce((s, r) => s + r.physical_qty, 0);
+  const totalAvailable = rows.reduce((s, r) => s + r.available_qty, 0);
+  const totalReserved = rows.reduce((s, r) => s + r.reserved_qty, 0);
+  const lowStockCount = rows.filter((r) => r.available_qty > 0 && r.available_qty <= r.min_stock_threshold).length;
+  const oosCount = rows.filter((r) => r.available_qty === 0).length;
+
+  return (
+    <div className="space-y-4 pb-8">
+      <WorkspaceHeader
+        title="OoruLo Inventory Workspace"
+        subtitle="Transaction-safe stock, barcode scanning, batches, expiry & R2 catalog images"
+        badgeText="Inventory"
+      />
+
+      {/* Dashboard KPI Strip */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold text-slate-500">Variants</p>
+          <p className="text-lg font-extrabold text-slate-900">{rows.length}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold text-slate-500">Physical</p>
+          <p className="text-lg font-extrabold text-slate-900">{totalPhysical}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold text-slate-500">Available</p>
+          <p className="text-lg font-extrabold text-emerald-700">{totalAvailable}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold text-slate-500">Reserved</p>
+          <p className="text-lg font-extrabold text-sky-700">{totalReserved}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold text-slate-500">Low / OOS</p>
+          <p className="text-lg font-extrabold text-amber-600">
+            {lowStockCount} / {oosCount}
+          </p>
+        </div>
+      </div>
+
+      {/* Action Tabs */}
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => setTab('stock')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+            tab === 'stock' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          <Boxes className="h-3.5 w-3.5" />
+          Stock
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('add')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+            tab === 'add' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          <PackagePlus className="h-3.5 w-3.5" />
+          Add Product
+        </button>
+        <button
+          type="button"
+          onClick={() => setScannerOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white"
+        >
+          <ScanBarcode className="h-3.5 w-3.5" />
+          Scan Barcode
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('movements')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+            tab === 'movements' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          <History className="h-3.5 w-3.5" />
+          Movements
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('bulk')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+            tab === 'bulk' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          <Upload className="h-3.5 w-3.5" />
+          Bulk CSV
+        </button>
+      </div>
+
+      {feedback ? (
+        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+          {feedback}
+        </p>
+      ) : null}
+
+      {tab === 'stock' ? (
+        <div className="space-y-2.5">
+          {rows.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+              No inventory items yet. Tap <strong>Add Product</strong> or <strong>Scan Barcode</strong> to stock your central warehouse.
+            </div>
+          ) : (
+            rows.map((r) => (
+              <div
+                key={r.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold text-slate-900">
+                    {r.variant?.product?.name ?? 'Product'} ({r.variant?.package_size})
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    SKU: {r.variant?.sku} • {formatPaiseToInr(r.variant?.selling_price_paise ?? 0)}
+                  </p>
+                  <p className="mt-1 text-[11px] font-semibold text-slate-700">
+                    Physical: {r.physical_qty} • Reserved: {r.reserved_qty} •{' '}
+                    <span className={r.available_qty <= r.min_stock_threshold ? 'text-amber-600' : 'text-emerald-700'}>
+                      Available: {r.available_qty}
+                    </span>
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleAdjust(r.variant_id, 'INWARD', 10, 'Quick inward +10')}
+                    className="rounded-xl bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100"
+                  >
+                    +10 Inward
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleAdjust(r.variant_id, 'REDUCTION', -1, 'Manual reduction')}
+                    className="rounded-xl bg-slate-100 px-2.5 py-1.5 text-[11px] font-bold text-slate-700"
+                  >
+                    -1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleAdjust(r.variant_id, 'DAMAGED', 1, 'Damaged stock')}
+                    className="inline-flex items-center gap-1 rounded-xl bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-700"
+                  >
+                    <AlertTriangle className="h-3 w-3" />
+                    Damaged
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : null}
+
+      {tab === 'add' ? (
+        <form onSubmit={handleCreateProduct} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-extrabold text-slate-900">Create Product &amp; Variant</h2>
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700"
+            >
+              <ScanBarcode className="h-3.5 w-3.5" />
+              Scan Camera
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <input
+              type="text"
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              placeholder="Barcode (EAN-13 / UPC / Code-128)"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <input
+              type="text"
+              required
+              value={sku}
+              onChange={(e) => setSku(e.target.value)}
+              placeholder="SKU (e.g. MILK-500ML)"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs uppercase"
+            />
+            <input
+              type="text"
+              required
+              value={productName}
+              onChange={(e) => setProductName(e.target.value)}
+              placeholder="Product Name (e.g. Nandini Fresh Milk)"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <input
+              type="text"
+              value={packageSize}
+              onChange={(e) => setPackageSize(e.target.value)}
+              placeholder="Package Size (e.g. 500 ml, 5 kg)"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              value={mrpInr}
+              onChange={(e) => setMrpInr(e.target.value)}
+              placeholder="MRP (₹)"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              value={priceInr}
+              onChange={(e) => setPriceInr(e.target.value)}
+              placeholder="Selling Price (₹)"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <input
+              type="number"
+              min="0"
+              value={initialQty}
+              onChange={(e) => setInitialQty(e.target.value)}
+              placeholder="Initial Stock Qty"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <input
+              type="date"
+              value={expiryDate}
+              onChange={(e) => setExpiryDate(e.target.value)}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <input
+              type="text"
+              value={batchNumber}
+              onChange={(e) => setBatchNumber(e.target.value)}
+              placeholder="Batch Number"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">
+              <ImagePlus className="h-4 w-4 text-emerald-600" />
+              <span>{uploadingImg ? 'Compressing & Uploading...' : imageUrl ? 'Image Ready (WebP)' : 'Upload Product Photo (R2)'}</span>
+              <input type="file" accept="image/*" onChange={(e) => void handleImageFile(e)} className="hidden" />
+            </label>
+          </div>
+          <button
+            type="submit"
+            className="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-700"
+          >
+            Save Product &amp; Stock Inward
+          </button>
+        </form>
+      ) : null}
+
+      {tab === 'movements' ? (
+        <div className="space-y-2">
+          {(movementsQuery.data ?? []).map((m) => (
+            <div
+              key={m.id}
+              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3 text-xs"
+            >
+              <div>
+                <p className="font-bold text-slate-900">
+                  {m.movement_type} ({m.qty_delta > 0 ? `+${m.qty_delta}` : m.qty_delta})
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {m.reason} • {m.previous_qty} → {m.new_qty}
+                </p>
+              </div>
+              <span className="text-[10px] text-slate-400">
+                {new Date(m.created_at).toLocaleString('en-IN')}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {tab === 'bulk' ? (
+        <form onSubmit={handleBulkCsv} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <h2 className="text-sm font-extrabold text-slate-900">Bulk CSV Product Upload</h2>
+          <p className="text-[11px] text-slate-500">
+            Columns: <code>name,sku,variant_name,package_size,mrp_inr,selling_inr,barcode,initial_stock</code>
+          </p>
+          <textarea
+            rows={5}
+            value={csvText}
+            onChange={(e) => setCsvText(e.target.value)}
+            className="w-full rounded-xl border border-slate-200 p-3 font-mono text-[11px]"
+          />
+          <button
+            type="submit"
+            className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
+          >
+            Import CSV Rows
+          </button>
+        </form>
+      ) : null}
+
+      <BarcodeScannerModal
+        isOpen={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={(res) => void handleBarcodeDetected(res)}
+      />
+    </div>
+  );
+}

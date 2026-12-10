@@ -38,13 +38,17 @@ export function ProfilePage() {
       admin: visibleNavPages.admin || mode === 'admin',
     };
     applyWorkspacePreferences(mode, nextPages);
-    if (mode === 'admin') {
-      navigate('/town-admin');
-    } else if (mode === 'seller') {
-      navigate('/seller');
-    } else {
-      navigate('/');
-    }
+    const routes: Record<WorkspaceMode, string> = {
+      buyer: '/',
+      admin: '/admin',
+      inventory: '/inventory',
+      warehouse: '/warehouse',
+      delivery: '/delivery',
+      support: '/support-desk',
+      finance: '/finance',
+      seller: '/seller',
+    };
+    navigate(routes[mode] ?? '/');
   };
 
   return (
@@ -167,6 +171,86 @@ export function ProfilePage() {
                     ) : null}
                   </button>
                 ) : null}
+                {capabilities.canAccessInventory ? (
+                  <button
+                    type="button"
+                    onClick={() => handleQuickSwitch('inventory')}
+                    className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-xs font-bold ${
+                      activeWorkspace === 'inventory'
+                        ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
+                        : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
+                    }`}
+                  >
+                    <span>Inventory</span>
+                    {activeWorkspace === 'inventory' ? (
+                      <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+                    ) : null}
+                  </button>
+                ) : null}
+                {capabilities.canAccessWarehouse ? (
+                  <button
+                    type="button"
+                    onClick={() => handleQuickSwitch('warehouse')}
+                    className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-xs font-bold ${
+                      activeWorkspace === 'warehouse'
+                        ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
+                        : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
+                    }`}
+                  >
+                    <span>Warehouse</span>
+                    {activeWorkspace === 'warehouse' ? (
+                      <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+                    ) : null}
+                  </button>
+                ) : null}
+                {capabilities.canAccessDelivery ? (
+                  <button
+                    type="button"
+                    onClick={() => handleQuickSwitch('delivery')}
+                    className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-xs font-bold ${
+                      activeWorkspace === 'delivery'
+                        ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
+                        : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
+                    }`}
+                  >
+                    <span>Delivery Fleet</span>
+                    {activeWorkspace === 'delivery' ? (
+                      <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+                    ) : null}
+                  </button>
+                ) : null}
+                {capabilities.canAccessSupport ? (
+                  <button
+                    type="button"
+                    onClick={() => handleQuickSwitch('support')}
+                    className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-xs font-bold ${
+                      activeWorkspace === 'support'
+                        ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
+                        : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
+                    }`}
+                  >
+                    <span>Support Desk</span>
+                    {activeWorkspace === 'support' ? (
+                      <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+                    ) : null}
+                  </button>
+                ) : null}
+                {capabilities.canAccessFinance ? (
+                  <button
+                    type="button"
+                    onClick={() => handleQuickSwitch('finance')}
+                    className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-xs font-bold ${
+                      activeWorkspace === 'finance'
+                        ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
+                        : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
+                    }`}
+                  >
+                    <span>Finance</span>
+                    {activeWorkspace === 'finance' ? (
+                      <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+                    ) : null}
+                  </button>
+                ) : null}
               </div>
             </section>
           ) : null}
@@ -200,11 +284,23 @@ export function ProfilePage() {
         {capabilities.isAdmin ? (
           <KitListRow
             icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
-            label="Town Admin Console"
-            subtitle="Moderate stores & view town analytics"
-            onClick={() => navigate('/town-admin')}
+            label="Admin Workspace"
+            subtitle="Roles, services, catalog, coupons & audit logs"
+            onClick={() => navigate('/admin')}
           />
         ) : null}
+        <KitListRow
+          icon={<Bell className="h-5 w-5" aria-hidden="true" />}
+          label="Notifications"
+          subtitle="Order updates, offers & push alerts"
+          onClick={() => navigate('/notifications')}
+        />
+        <KitListRow
+          icon={<HelpCircle className="h-5 w-5" aria-hidden="true" />}
+          label="Customer Support"
+          subtitle="Raise a ticket or chat with support"
+          onClick={() => navigate('/support')}
+        />
         <KitListRow
           icon={<Bell className="h-5 w-5" aria-hidden="true" />}
           label="Saved Items"
@@ -221,6 +317,12 @@ export function ProfilePage() {
             </span>
           }
           onClick={() => navigate('/ui-kit')}
+        />
+        <KitListRow
+          icon={<HelpCircle className="h-5 w-5" aria-hidden="true" />}
+          label="Terms & Privacy"
+          subtitle="Platform policies & data protection"
+          onClick={() => navigate('/legal')}
         />
         <KitListRow
           icon={<HelpCircle className="h-5 w-5" aria-hidden="true" />}

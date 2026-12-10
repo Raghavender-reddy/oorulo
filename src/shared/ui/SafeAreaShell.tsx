@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ConnectionStatusBanner } from './ConnectionStatusBanner';
 
 export interface SafeAreaShellProps {
   readonly header?: ReactNode;
@@ -23,6 +24,7 @@ export function SafeAreaShell({
         <div className="pt-[env(safe-area-inset-top)]" />
       )}
 
+      <ConnectionStatusBanner />
       {topBanner}
 
       <main

@@ -11,7 +11,29 @@ import {
 import { UserProfileSchema, type UserProfile } from '@/entities/user';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
-export type WorkspaceMode = 'buyer' | 'seller' | 'admin';
+export type WorkspaceMode =
+  | 'buyer'
+  | 'seller'
+  | 'admin'
+  | 'inventory'
+  | 'warehouse'
+  | 'delivery'
+  | 'support'
+  | 'finance';
+
+export type OoruLoRoleCode =
+  | 'SUPER_ADMIN'
+  | 'ADMIN'
+  | 'OPERATIONS_MANAGER'
+  | 'CATALOG_MANAGER'
+  | 'INVENTORY_MANAGER'
+  | 'WAREHOUSE_MANAGER'
+  | 'PICKER_PACKER'
+  | 'DELIVERY_SUPERVISOR'
+  | 'DELIVERY_PARTNER'
+  | 'CUSTOMER_SUPPORT'
+  | 'FINANCE_MANAGER'
+  | 'CUSTOMER';
 
 export interface VisibleNavPages {
   readonly orders: boolean;
@@ -25,6 +47,13 @@ export interface UserCapabilities {
   readonly isBuyer: boolean;
   readonly isSeller: boolean;
   readonly isAdmin: boolean;
+  readonly canAccessInventory: boolean;
+  readonly canAccessWarehouse: boolean;
+  readonly canAccessDelivery: boolean;
+  readonly canAccessSupport: boolean;
+  readonly canAccessFinance: boolean;
+  readonly roles: readonly OoruLoRoleCode[];
+  readonly authorizedWorkspaces: readonly WorkspaceMode[];
   readonly hasMultipleRoles: boolean;
   readonly adminTownIds: readonly string[];
   readonly ownedShopCount: number;
@@ -34,10 +63,76 @@ const DEFAULT_CAPABILITIES: UserCapabilities = {
   isBuyer: true,
   isSeller: false,
   isAdmin: false,
+  canAccessInventory: false,
+  canAccessWarehouse: false,
+  canAccessDelivery: false,
+  canAccessSupport: false,
+  canAccessFinance: false,
+  roles: ['CUSTOMER'],
+  authorizedWorkspaces: ['buyer'],
   hasMultipleRoles: false,
   adminTownIds: [],
   ownedShopCount: 0,
 };
+
+export function computeCapabilitiesFromContext(params: {
+  readonly profileRole?: string | null;
+  readonly adminTownIds: readonly string[];
+  readonly ownedShopCount: number;
+  readonly roleCodes: readonly string[];
+}): UserCapabilities {
+  const roleSet = new Set<OoruLoRoleCode>(['CUSTOMER']);
+  for (const code of params.roleCodes) {
+    roleSet.add(code as OoruLoRoleCode);
+  }
+  if (params.profileRole === 'SUPER_ADMIN') {
+    roleSet.add('SUPER_ADMIN');
+  }
+  if (params.adminTownIds.length > 0) {
+    roleSet.add('ADMIN');
+  }
+
+  const isSuperOrAdmin = roleSet.has('SUPER_ADMIN') || roleSet.has('ADMIN');
+  const isAdmin = isSuperOrAdmin || roleSet.has('OPERATIONS_MANAGER') || params.adminTownIds.length > 0;
+  const isSeller = params.profileRole === 'SELLER' || params.ownedShopCount > 0;
+  const canAccessInventory =
+    isSuperOrAdmin || roleSet.has('INVENTORY_MANAGER') || roleSet.has('CATALOG_MANAGER');
+  const canAccessWarehouse =
+    isSuperOrAdmin ||
+    roleSet.has('WAREHOUSE_MANAGER') ||
+    roleSet.has('PICKER_PACKER') ||
+    roleSet.has('OPERATIONS_MANAGER');
+  const canAccessDelivery =
+    isSuperOrAdmin || roleSet.has('DELIVERY_PARTNER') || roleSet.has('DELIVERY_SUPERVISOR');
+  const canAccessSupport =
+    isSuperOrAdmin || roleSet.has('CUSTOMER_SUPPORT') || roleSet.has('OPERATIONS_MANAGER');
+  const canAccessFinance = isSuperOrAdmin || roleSet.has('FINANCE_MANAGER');
+
+  const authorizedWorkspaces: WorkspaceMode[] = ['buyer'];
+  if (isAdmin) authorizedWorkspaces.push('admin');
+  if (canAccessInventory) authorizedWorkspaces.push('inventory');
+  if (canAccessWarehouse) authorizedWorkspaces.push('warehouse');
+  if (canAccessDelivery) authorizedWorkspaces.push('delivery');
+  if (canAccessSupport) authorizedWorkspaces.push('support');
+  if (canAccessFinance) authorizedWorkspaces.push('finance');
+  if (isSeller) authorizedWorkspaces.push('seller');
+
+  return {
+    isBuyer: true,
+    isSeller,
+    isAdmin,
+    canAccessInventory,
+    canAccessWarehouse,
+    canAccessDelivery,
+    canAccessSupport,
+    canAccessFinance,
+    roles: Array.from(roleSet),
+    authorizedWorkspaces,
+    hasMultipleRoles: authorizedWorkspaces.length > 1,
+    adminTownIds: params.adminTownIds,
+    ownedShopCount: params.ownedShopCount,
+  };
+}
 
 const DEFAULT_VISIBLE_PAGES: VisibleNavPages = {
   orders: true,
@@ -138,7 +233,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
 
   const fetchUserContext = useCallback(
     async (userId: string) => {
-      const [profileRes, adminRes, shopsRes] = await Promise.all([
+      const [profileRes, adminRes, shopsRes, userRolesRes] = await Promise.all([
         client.from('profiles').select('*').eq('id', userId).maybeSingle(),
         client.from('town_admins').select('town_id').eq('user_id', userId),
         client
@@ -146,6 +241,11 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
           .select('id', { count: 'exact', head: true })
           .eq('owner_id', userId)
           .is('deleted_at', null),
+        client
+          .from('user_roles')
+          .select('role:roles(code)')
+          .eq('user_id', userId)
+          .eq('is_active', true),
       ]);
 
       let nextProfile: UserProfile | null = null;
@@ -161,19 +261,25 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
         ? (adminRes.data as Array<{ readonly town_id: string }>).map((row) => row.town_id)
         : [];
       const ownedShopCount = !shopsRes.error ? (shopsRes.count ?? 0) : 0;
+      const roleCodes: string[] = [];
+      if (!userRolesRes.error && Array.isArray(userRolesRes.data)) {
+        for (const row of userRolesRes.data as Array<{ role?: { code?: string } | Array<{ code?: string }> | null }>) {
+          if (Array.isArray(row.role)) {
+            for (const r of row.role) {
+              if (r?.code) roleCodes.push(r.code);
+            }
+          } else if (row.role?.code) {
+            roleCodes.push(row.role.code);
+          }
+        }
+      }
 
-      const isAdmin = nextProfile?.role === 'SUPER_ADMIN' || adminTownIds.length > 0;
-      const isSeller = nextProfile?.role === 'SELLER' || ownedShopCount > 0;
-      const hasMultipleRoles = isAdmin || isSeller;
-
-      const nextCaps: UserCapabilities = {
-        isBuyer: true,
-        isSeller,
-        isAdmin,
-        hasMultipleRoles,
+      const nextCaps = computeCapabilitiesFromContext({
+        profileRole: nextProfile?.role ?? null,
         adminTownIds,
         ownedShopCount,
-      };
+        roleCodes,
+      });
       setCapabilities(nextCaps);
 
       const saved = readStoredPrefs(userId);
@@ -183,7 +289,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       } else {
         setActiveWorkspace('buyer');
         setVisibleNavPages(computeDefaultVisiblePages(nextCaps));
-        if (hasMultipleRoles) {
+        if (nextCaps.hasMultipleRoles) {
           setWorkspaceModalOpen(true);
         }
       }

@@ -16,6 +16,10 @@ export interface CartShopMeta {
 
 export interface CartItem {
   readonly listingId: string;
+  readonly variantId?: string;
+  readonly sku?: string;
+  readonly serviceSlug?: string;
+  readonly taxBps?: number;
   readonly title: string;
   readonly listingType: ListingType;
   readonly pricePaise: number;
@@ -34,14 +38,73 @@ export type AddToCartOutcome =
 interface CartStoreState {
   readonly shop: CartShopMeta | null;
   readonly items: readonly CartItem[];
+  readonly couponCode: string | null;
+  readonly couponDiscountPaise: number;
   readonly isDrawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
+  applyCoupon: (code: string, discountPaise: number) => void;
+  clearCoupon: () => void;
   addItem: (shop: CartShopMeta, item: Omit<CartItem, 'qty'>, qty?: number) => AddToCartOutcome;
   replaceCartWithItem: (shop: CartShopMeta, item: Omit<CartItem, 'qty'>, qty?: number) => void;
   updateQty: (listingId: string, qty: number) => void;
   removeItem: (listingId: string) => void;
   reconcileWithListings: (listings: readonly Listing[]) => string[];
   clearCart: () => void;
+}
+
+export interface FulfillmentGroupSummary {
+  readonly serviceSlug: string;
+  readonly itemCount: number;
+  readonly subtotalPaise: number;
+}
+
+export function computeMultiCategoryCartSummary(
+  items: readonly CartItem[],
+  shop: CartShopMeta | null,
+  couponDiscountPaise = 0,
+): {
+  readonly itemCount: number;
+  readonly subtotalPaise: number;
+  readonly taxPaise: number;
+  readonly discountPaise: number;
+  readonly deliveryFeePaise: number;
+  readonly totalPaise: number;
+  readonly fulfillmentGroups: readonly FulfillmentGroupSummary[];
+} {
+  const base = computeCartTotals(items, shop);
+  const taxPaise = items.reduce((sum, item) => {
+    const bps = item.taxBps ?? 0;
+    return sum + Math.round((item.pricePaise * item.qty * bps) / 10000);
+  }, 0);
+  const discountPaise = Math.min(Math.max(0, couponDiscountPaise), base.subtotalPaise);
+
+  const groupMap = new Map<string, { itemCount: number; subtotalPaise: number }>();
+  for (const item of items) {
+    const slug = item.serviceSlug ?? (item.listingType === 'SERVICE' ? 'home_services' : 'grocery');
+    const prev = groupMap.get(slug) ?? { itemCount: 0, subtotalPaise: 0 };
+    groupMap.set(slug, {
+      itemCount: prev.itemCount + item.qty,
+      subtotalPaise: prev.subtotalPaise + item.pricePaise * item.qty,
+    });
+  }
+
+  const fulfillmentGroups: FulfillmentGroupSummary[] = Array.from(groupMap.entries()).map(
+    ([serviceSlug, g]) => ({
+      serviceSlug,
+      itemCount: g.itemCount,
+      subtotalPaise: g.subtotalPaise,
+    }),
+  );
+
+  return {
+    itemCount: base.itemCount,
+    subtotalPaise: base.subtotalPaise,
+    taxPaise,
+    discountPaise,
+    deliveryFeePaise: base.deliveryFeePaise,
+    totalPaise: Math.max(0, base.subtotalPaise + taxPaise + base.deliveryFeePaise - discountPaise),
+    fulfillmentGroups,
+  };
 }
 
 export function computeCartTotals(
@@ -90,8 +153,13 @@ export const useCartStore = create<CartStoreState>()(
     (set, get) => ({
       shop: null,
       items: [],
+      couponCode: null,
+      couponDiscountPaise: 0,
       isDrawerOpen: false,
       setDrawerOpen: (open) => set({ isDrawerOpen: open }),
+      applyCoupon: (code, discountPaise) =>
+        set({ couponCode: code.trim().toUpperCase(), couponDiscountPaise: Math.max(0, discountPaise) }),
+      clearCoupon: () => set({ couponCode: null, couponDiscountPaise: 0 }),
       addItem: (shop, item, qty = 1) => {
         const state = get();
         if (state.shop && state.shop.id !== shop.id && state.items.length > 0) {

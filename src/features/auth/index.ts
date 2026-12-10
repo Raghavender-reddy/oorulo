@@ -1,6 +1,12 @@
-export { AuthProvider, computeDefaultVisiblePages, useAuth } from './model/AuthProvider';
+export {
+  AuthProvider,
+  computeCapabilitiesFromContext,
+  computeDefaultVisiblePages,
+  useAuth,
+} from './model/AuthProvider';
 export type {
   AuthContextValue,
+  OoruLoRoleCode,
   UserCapabilities,
   VisibleNavPages,
   WorkspaceMode,

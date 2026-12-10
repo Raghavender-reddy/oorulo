@@ -13,17 +13,26 @@ import { computeCartTotals, useCartStore } from '@/features/cart';
 import { PwaInstallBanner } from '@/features/pwa-install';
 import { WaitlistModal, useTownContext } from '@/features/town-discovery';
 import { HomePage } from '@/pages/HomePage';
+import { LegalPage } from '@/pages/LegalPage/ui/LegalPage';
 import { LoginPage } from '@/pages/LoginPage';
+import { NotificationsPage } from '@/pages/NotificationsPage/ui/NotificationsPage';
 import { OrdersPage } from '@/pages/OrdersPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { RestaurantMenuPage } from '@/pages/RestaurantMenuPage';
 import { SavedPage } from '@/pages/SavedPage';
 import { SellerDashboardPage } from '@/pages/SellerDashboardPage';
 import { ShopDetailPage } from '@/pages/ShopDetailPage';
+import { SupportPage } from '@/pages/SupportPage/ui/SupportPage';
 import { TownAdminPage } from '@/pages/TownAdminPage';
 import { TownHomePage } from '@/pages/TownHomePage';
 import { UiKitPage } from '@/pages/UiKitPage';
 import { WELCOME_SEEN_KEY, WelcomePage } from '@/pages/WelcomePage';
+import { AdminWorkspacePage } from '@/pages/workspaces/AdminWorkspacePage';
+import { DeliveryWorkspacePage } from '@/pages/workspaces/DeliveryWorkspacePage';
+import { FinanceWorkspacePage } from '@/pages/workspaces/FinanceWorkspacePage';
+import { InventoryWorkspacePage } from '@/pages/workspaces/InventoryWorkspacePage';
+import { SupportDeskPage } from '@/pages/workspaces/SupportDeskPage';
+import { WarehouseWorkspacePage } from '@/pages/workspaces/WarehouseWorkspacePage';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { SafeAreaShell } from '@/shared/ui/SafeAreaShell';
 import { CartDrawer, StickyBasketBar } from '@/widgets/CartDrawer';
@@ -230,6 +239,15 @@ export function AppRouter() {
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/seller" element={<SellerDashboardPage />} />
             <Route path="/town-admin" element={<TownAdminPage />} />
+            <Route path="/admin" element={<AdminWorkspacePage />} />
+            <Route path="/inventory" element={<InventoryWorkspacePage />} />
+            <Route path="/warehouse" element={<WarehouseWorkspacePage />} />
+            <Route path="/delivery" element={<DeliveryWorkspacePage />} />
+            <Route path="/support-desk" element={<SupportDeskPage />} />
+            <Route path="/finance" element={<FinanceWorkspacePage />} />
+            <Route path="/support" element={<SupportPage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/legal" element={<LegalPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/welcome" element={<WelcomePage />} />
             <Route path="/login" element={<LoginPage />} />

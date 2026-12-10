@@ -4,7 +4,7 @@ import { SupabaseAnalyticsAdapter } from '@/shared/adapters/supabase/SupabaseAna
 import { SupabaseListingRepository } from '@/shared/adapters/supabase/SupabaseListingRepository';
 import { SupabaseOrderRepository } from '@/shared/adapters/supabase/SupabaseOrderRepository';
 import { SupabaseShopRepository } from '@/shared/adapters/supabase/SupabaseShopRepository';
-import { SupabaseStorageAdapter } from '@/shared/adapters/supabase/SupabaseStorageAdapter';
+import { R2StorageAdapter } from '@/shared/adapters/storage/R2StorageAdapter';
 import { SupabaseTownRepository } from '@/shared/adapters/supabase/SupabaseTownRepository';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import type { IAnalyticsTracker } from '@/shared/ports/IAnalyticsTracker';
@@ -22,7 +22,7 @@ export const townRepository: ITownRepository = new SupabaseTownRepository(client
 export const shopRepository: IShopRepository = new SupabaseShopRepository(client);
 export const listingRepository: IListingRepository = new SupabaseListingRepository(client);
 export const orderRepository: IOrderRepository = new SupabaseOrderRepository(client);
-export const storageProvider: IStorageProvider = new SupabaseStorageAdapter(client);
+export const storageProvider: IStorageProvider = new R2StorageAdapter(client);
 export const paymentGateway: IPaymentGateway = new MultiPlatformUpiPaymentAdapter();
 export const notificationProvider: INotificationProvider = new FcmNotificationAdapter(client);
 export const analyticsTracker: IAnalyticsTracker = new SupabaseAnalyticsAdapter(client);

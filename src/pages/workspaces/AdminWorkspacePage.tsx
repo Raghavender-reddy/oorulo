@@ -1,0 +1,437 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Activity,
+  Cog,
+  Plus,
+  ShieldCheck,
+  Tag,
+  Users,
+} from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '@/features/auth';
+import { useTownContext } from '@/features/town-discovery';
+import { formatPaiseToInr } from '@/shared/lib/format';
+import { getSupabaseClient } from '@/shared/lib/supabase';
+import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
+
+type AdminTab = 'overview' | 'services' | 'roles' | 'coupons' | 'audit';
+
+interface ServiceRow {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly is_enabled_globally: boolean;
+  readonly supports_consolidated_delivery: boolean;
+}
+
+interface RoleRow {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+}
+
+interface ProfileRow {
+  readonly id: string;
+  readonly full_name: string | null;
+  readonly email: string | null;
+  readonly role: string;
+}
+
+interface CouponRow {
+  readonly id: string;
+  readonly code: string;
+  readonly title: string;
+  readonly discount_type: string;
+  readonly discount_value: number;
+  readonly min_order_paise: number;
+  readonly is_active: boolean;
+}
+
+interface AuditRow {
+  readonly id: string;
+  readonly action: string;
+  readonly entity_type: string;
+  readonly entity_id: string | null;
+  readonly created_at: string;
+}
+
+export function AdminWorkspacePage() {
+  const { user, capabilities } = useAuth();
+  const { activeTown } = useTownContext();
+  const client = getSupabaseClient();
+  const queryClient = useQueryClient();
+
+  const [tab, setTab] = useState<AdminTab>('overview');
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [selectedUserId, setSelectedUserId] = useState('');
+  const [selectedRoleId, setSelectedRoleId] = useState('');
+  const [couponCode, setCouponCode] = useState('');
+  const [couponTitle, setCouponTitle] = useState('');
+  const [couponValue, setCouponValue] = useState('50');
+
+  const servicesQuery = useQuery({
+    queryKey: ['admin-ws', 'services'],
+    enabled: Boolean(user && capabilities.isAdmin),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('services')
+        .select('id, slug, name, description, is_enabled_globally, supports_consolidated_delivery')
+        .order('sort_order');
+      if (error) throw error;
+      return (data ?? []) as ServiceRow[];
+    },
+  });
+
+  const rolesQuery = useQuery({
+    queryKey: ['admin-ws', 'roles'],
+    enabled: Boolean(user && capabilities.isAdmin),
+    queryFn: async () => {
+      const { data, error } = await client.from('roles').select('id, code, name').order('code');
+      if (error) throw error;
+      return (data ?? []) as RoleRow[];
+    },
+  });
+
+  const usersQuery = useQuery({
+    queryKey: ['admin-ws', 'users'],
+    enabled: Boolean(user && capabilities.isAdmin && tab === 'roles'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('profiles')
+        .select('id, full_name, email, role')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return (data ?? []) as ProfileRow[];
+    },
+  });
+
+  const couponsQuery = useQuery({
+    queryKey: ['admin-ws', 'coupons'],
+    enabled: Boolean(user && capabilities.isAdmin && tab === 'coupons'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('coupons')
+        .select('id, code, title, discount_type, discount_value, min_order_paise, is_active')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as CouponRow[];
+    },
+  });
+
+  const auditQuery = useQuery({
+    queryKey: ['admin-ws', 'audit'],
+    enabled: Boolean(user && capabilities.isAdmin && tab === 'audit'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('audit_logs')
+        .select('id, action, entity_type, entity_id, created_at')
+        .order('created_at', { ascending: false })
+        .limit(40);
+      if (error) throw error;
+      return (data ?? []) as AuditRow[];
+    },
+  });
+
+  if (!user || !capabilities.isAdmin) {
+    return <WorkspaceUnauthorized workspaceName="OoruLo Admin Workspace" />;
+  }
+
+  const toggleService = async (service: ServiceRow) => {
+    setFeedback(null);
+    const { error } = await client
+      .from('services')
+      .update({ is_enabled_globally: !service.is_enabled_globally })
+      .eq('id', service.id);
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    await client.rpc('log_audit_event', {
+      p_action: service.is_enabled_globally ? 'DISABLE_SERVICE' : 'ENABLE_SERVICE',
+      p_entity_type: 'service',
+      p_entity_id: service.slug,
+      p_town_id: activeTown?.id ?? null,
+    });
+    setFeedback(`${service.name} ${service.is_enabled_globally ? 'disabled' : 'enabled'}.`);
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'services'] });
+  };
+
+  const assignRole = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedUserId || !selectedRoleId) return;
+    setFeedback(null);
+    const { error } = await client.from('user_roles').upsert(
+      {
+        user_id: selectedUserId,
+        role_id: selectedRoleId,
+        town_id: null,
+        assigned_by: user.id,
+        is_active: true,
+      },
+      { onConflict: 'user_id,role_id' },
+    );
+    if (error) {
+      // Fallback insert if functional unique index is used
+      const { error: insertErr } = await client.from('user_roles').insert({
+        user_id: selectedUserId,
+        role_id: selectedRoleId,
+        town_id: null,
+        assigned_by: user.id,
+        is_active: true,
+      });
+      if (insertErr) {
+        setFeedback(insertErr.message);
+        return;
+      }
+    }
+    setFeedback('Role assigned and logged.');
+  };
+
+  const createCoupon = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!couponCode.trim() || !couponTitle.trim()) return;
+    setFeedback(null);
+    const { error } = await client.from('coupons').insert({
+      code: couponCode.trim().toUpperCase(),
+      title: couponTitle.trim(),
+      discount_type: 'FLAT_PAISE',
+      discount_value: Math.max(100, Math.round(Number(couponValue) * 100)),
+      min_order_paise: 19900,
+      is_active: true,
+    });
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setCouponCode('');
+    setCouponTitle('');
+    setFeedback('Coupon created.');
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'coupons'] });
+  };
+
+  const tabs: ReadonlyArray<{ id: AdminTab; label: string; icon: typeof ShieldCheck }> = [
+    { id: 'overview', label: 'Overview', icon: ShieldCheck },
+    { id: 'services', label: 'Services', icon: Cog },
+    { id: 'roles', label: 'Users & Roles', icon: Users },
+    { id: 'coupons', label: 'Coupons', icon: Tag },
+    { id: 'audit', label: 'Audit Logs', icon: Activity },
+  ];
+
+  const services = servicesQuery.data ?? [];
+
+  return (
+    <div className="space-y-4 pb-8">
+      <WorkspaceHeader
+        title="OoruLo Admin Workspace"
+        subtitle="Manage services, RBAC roles, coupons, platform settings & audit trail"
+        badgeText="Admin"
+      />
+
+      <div className="flex gap-1.5 overflow-x-auto pb-1">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                tab === t.id
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {feedback ? (
+        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+          {feedback}
+        </p>
+      ) : null}
+
+      {tab === 'overview' ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <p className="text-xs font-bold text-slate-500">Enabled Services</p>
+            <p className="mt-1 text-2xl font-extrabold text-slate-900">
+              {services.filter((s) => s.is_enabled_globally).length} / {services.length}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-500">
+              Independently configurable per service &amp; town.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <p className="text-xs font-bold text-slate-500">Town Moderation &amp; GMV</p>
+            <p className="mt-1 text-sm font-bold text-slate-900">
+              {activeTown ? activeTown.name : 'All Launched Towns'}
+            </p>
+            <Link
+              to="/town-admin"
+              className="mt-2 inline-block text-xs font-bold text-emerald-700 hover:underline"
+            >
+              Open Town Moderation Console →
+            </Link>
+          </div>
+        </div>
+      ) : null}
+
+      {tab === 'services' ? (
+        <div className="space-y-2.5">
+          {services.map((s) => (
+            <div
+              key={s.id}
+              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-slate-900">{s.name}</p>
+                <p className="text-[11px] text-slate-500">{s.description}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void toggleService(s)}
+                className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold ${
+                  s.is_enabled_globally
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-200 text-slate-700'
+                }`}
+              >
+                {s.is_enabled_globally ? 'Enabled' : 'Disabled'}
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {tab === 'roles' ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+          <h2 className="text-sm font-extrabold text-slate-900">Assign Staff / Multi-Role Access</h2>
+          <form onSubmit={assignRole} className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <select
+              value={selectedUserId}
+              onChange={(e) => setSelectedUserId(e.target.value)}
+              required
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            >
+              <option value="">Select User</option>
+              {(usersQuery.data ?? []).map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.full_name || u.email || u.id.slice(0, 8)}
+                </option>
+              ))}
+            </select>
+            <select
+              value={selectedRoleId}
+              onChange={(e) => setSelectedRoleId(e.target.value)}
+              required
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            >
+              <option value="">Select Role</option>
+              {(rolesQuery.data ?? []).map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.code} — {r.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Assign Role
+            </button>
+          </form>
+        </div>
+      ) : null}
+
+      {tab === 'coupons' ? (
+        <div className="space-y-3">
+          <form
+            onSubmit={createCoupon}
+            className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-4"
+          >
+            <input
+              type="text"
+              required
+              value={couponCode}
+              onChange={(e) => setCouponCode(e.target.value)}
+              placeholder="Code (e.g. OORU25)"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs uppercase"
+            />
+            <input
+              type="text"
+              required
+              value={couponTitle}
+              onChange={(e) => setCouponTitle(e.target.value)}
+              placeholder="Title"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <input
+              type="number"
+              min="1"
+              required
+              value={couponValue}
+              onChange={(e) => setCouponValue(e.target.value)}
+              placeholder="Flat ₹"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <button
+              type="submit"
+              className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
+            >
+              Create Coupon
+            </button>
+          </form>
+          <div className="space-y-2">
+            {(couponsQuery.data ?? []).map((c) => (
+              <div
+                key={c.id}
+                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3"
+              >
+                <div>
+                  <p className="text-xs font-extrabold text-slate-900">
+                    {c.code} — {c.title}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Min order {formatPaiseToInr(c.min_order_paise)}
+                  </p>
+                </div>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                  {c.is_active ? 'Active' : 'Inactive'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {tab === 'audit' ? (
+        <div className="space-y-2">
+          {(auditQuery.data ?? []).map((a) => (
+            <div
+              key={a.id}
+              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3 text-xs"
+            >
+              <div>
+                <p className="font-bold text-slate-900">{a.action}</p>
+                <p className="text-[11px] text-slate-500">
+                  {a.entity_type} {a.entity_id ? `• ${a.entity_id}` : ''}
+                </p>
+              </div>
+              <span className="text-[10px] text-slate-400">
+                {new Date(a.created_at).toLocaleString('en-IN')}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}

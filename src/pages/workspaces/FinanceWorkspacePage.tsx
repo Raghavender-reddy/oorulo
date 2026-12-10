@@ -1,0 +1,318 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { BookOpen, CreditCard, RotateCcw } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { useAuth } from '@/features/auth';
+import { formatPaiseToInr } from '@/shared/lib/format';
+import { isBalancedJournal } from '@/shared/lib/inventory';
+import { getSupabaseClient } from '@/shared/lib/supabase';
+import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
+
+type FinanceTab = 'payments' | 'refunds' | 'journals';
+
+interface PaymentRow {
+  readonly id: string;
+  readonly order_id: string;
+  readonly method: string;
+  readonly amount_paise: number;
+  readonly status: string;
+  readonly created_at: string;
+}
+
+interface RefundRow {
+  readonly id: string;
+  readonly order_id: string;
+  readonly amount_paise: number;
+  readonly reason: string;
+  readonly status: string;
+  readonly created_at: string;
+}
+
+interface JournalRow {
+  readonly id: string;
+  readonly journal_number: string;
+  readonly description: string;
+  readonly reference_type: string;
+  readonly posted_at: string;
+}
+
+export function FinanceWorkspacePage() {
+  const { user, capabilities } = useAuth();
+  const client = getSupabaseClient();
+  const queryClient = useQueryClient();
+
+  const [tab, setTab] = useState<FinanceTab>('payments');
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [journalDesc, setJournalDesc] = useState('');
+  const [journalAmountInr, setJournalAmountInr] = useState('100');
+
+  const paymentsQuery = useQuery({
+    queryKey: ['finance-ws', 'payments'],
+    enabled: Boolean(user && capabilities.canAccessFinance),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('payments')
+        .select('id, order_id, method, amount_paise, status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return (data ?? []) as PaymentRow[];
+    },
+  });
+
+  const refundsQuery = useQuery({
+    queryKey: ['finance-ws', 'refunds'],
+    enabled: Boolean(user && capabilities.canAccessFinance && tab === 'refunds'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('refunds')
+        .select('id, order_id, amount_paise, reason, status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return (data ?? []) as RefundRow[];
+    },
+  });
+
+  const journalsQuery = useQuery({
+    queryKey: ['finance-ws', 'journals'],
+    enabled: Boolean(user && capabilities.canAccessFinance && tab === 'journals'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('financial_journals')
+        .select('id, journal_number, description, reference_type, posted_at')
+        .order('posted_at', { ascending: false })
+        .limit(40);
+      if (error) throw error;
+      return (data ?? []) as JournalRow[];
+    },
+  });
+
+  if (!user || !capabilities.canAccessFinance) {
+    return <WorkspaceUnauthorized workspaceName="OoruLo Finance & Reconciliation" />;
+  }
+
+  const handleRefundDecision = async (refundId: string, decision: 'APPROVED' | 'REJECTED' | 'PROCESSED') => {
+    setFeedback(null);
+    const { error } = await client.rpc('approve_refund_atomic', {
+      p_refund_id: refundId,
+      p_decision: decision,
+    });
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setFeedback(`Refund marked ${decision}.`);
+    void queryClient.invalidateQueries({ queryKey: ['finance-ws', 'refunds'] });
+  };
+
+  const handlePostBalancedJournal = async (e: FormEvent) => {
+    e.preventDefault();
+    const paise = Math.max(0, Math.round(Number(journalAmountInr) * 100));
+    const entries = [
+      { accountCode: '1010', debitPaise: paise, creditPaise: 0 },
+      { accountCode: '4010', debitPaise: 0, creditPaise: paise },
+    ];
+    if (!isBalancedJournal(entries)) {
+      setFeedback('Journal must balance with positive debit = credit.');
+      return;
+    }
+    const { error } = await client.rpc('post_financial_journal_atomic', {
+      p_description: journalDesc.trim() || 'COD Cash Reconciliation',
+      p_reference_type: 'MANUAL_RECONCILIATION',
+      p_reference_id: `REC-${Date.now()}`,
+      p_entries: entries.map((en) => ({
+        account_code: en.accountCode,
+        debit_paise: en.debitPaise,
+        credit_paise: en.creditPaise,
+      })),
+    });
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setJournalDesc('');
+    setFeedback('Balanced double-entry journal posted.');
+    void queryClient.invalidateQueries({ queryKey: ['finance-ws', 'journals'] });
+  };
+
+  const payments = paymentsQuery.data ?? [];
+  const totalVerifiedPaise = payments
+    .filter((p) => p.status === 'VERIFIED' || p.status === 'COD_COLLECTED')
+    .reduce((s, p) => s + p.amount_paise, 0);
+
+  return (
+    <div className="space-y-4 pb-8">
+      <WorkspaceHeader
+        title="Finance & Reconciliation"
+        subtitle="Payment history, COD records, refunds & immutable double-entry journals"
+        badgeText="Finance"
+      />
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
+          <p className="text-[11px] font-semibold text-slate-500">Settled / Collected</p>
+          <p className="text-lg font-extrabold text-emerald-700">
+            {formatPaiseToInr(totalVerifiedPaise)}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
+          <p className="text-[11px] font-semibold text-slate-500">Transactions</p>
+          <p className="text-lg font-extrabold text-slate-900">{payments.length}</p>
+        </div>
+      </div>
+
+      <div className="flex gap-1.5">
+        <button
+          type="button"
+          onClick={() => setTab('payments')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+            tab === 'payments' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          <CreditCard className="h-3.5 w-3.5" />
+          Payments &amp; COD
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('refunds')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+            tab === 'refunds' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          Refunds
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('journals')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+            tab === 'journals' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          <BookOpen className="h-3.5 w-3.5" />
+          Journals
+        </button>
+      </div>
+
+      {feedback ? (
+        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+          {feedback}
+        </p>
+      ) : null}
+
+      {tab === 'payments' ? (
+        <div className="space-y-2">
+          {payments.length === 0 ? (
+            <p className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
+              No payment transactions recorded yet.
+            </p>
+          ) : (
+            payments.map((p) => (
+              <div
+                key={p.id}
+                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
+              >
+                <div>
+                  <p className="font-extrabold text-slate-900">
+                    {formatPaiseToInr(p.amount_paise)} • {p.method}
+                  </p>
+                  <p className="text-[11px] text-slate-500">Order #{p.order_id.slice(0, 8)}</p>
+                </div>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                  {p.status}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      ) : null}
+
+      {tab === 'refunds' ? (
+        <div className="space-y-2">
+          {(refundsQuery.data ?? []).map((r) => (
+            <div
+              key={r.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
+            >
+              <div>
+                <p className="font-extrabold text-slate-900">
+                  {formatPaiseToInr(r.amount_paise)} — {r.status}
+                </p>
+                <p className="text-[11px] text-slate-500">{r.reason}</p>
+              </div>
+              {r.status === 'REQUESTED' ? (
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleRefundDecision(r.id, 'APPROVED')}
+                    className="rounded-xl bg-emerald-600 px-3 py-1.5 font-bold text-white"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleRefundDecision(r.id, 'REJECTED')}
+                    className="rounded-xl bg-slate-200 px-3 py-1.5 font-bold text-slate-700"
+                  >
+                    Reject
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {tab === 'journals' ? (
+        <div className="space-y-3">
+          <form
+            onSubmit={handlePostBalancedJournal}
+            className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-3"
+          >
+            <input
+              type="text"
+              required
+              value={journalDesc}
+              onChange={(e) => setJournalDesc(e.target.value)}
+              placeholder="Journal description (e.g. COD Settlement)"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <input
+              type="number"
+              min="1"
+              required
+              value={journalAmountInr}
+              onChange={(e) => setJournalAmountInr(e.target.value)}
+              placeholder="Amount (₹)"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <button
+              type="submit"
+              className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
+            >
+              Post Balanced Journal
+            </button>
+          </form>
+          <div className="space-y-2">
+            {(journalsQuery.data ?? []).map((j) => (
+              <div
+                key={j.id}
+                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3 text-xs"
+              >
+                <div>
+                  <p className="font-bold text-slate-900">
+                    {j.journal_number} — {j.description}
+                  </p>
+                  <p className="text-[11px] text-slate-500">{j.reference_type}</p>
+                </div>
+                <span className="text-[10px] text-slate-400">
+                  {new Date(j.posted_at).toLocaleString('en-IN')}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

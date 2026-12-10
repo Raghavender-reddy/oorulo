@@ -1,4 +1,15 @@
-import { Check, ShieldCheck, ShoppingBag, Store, X } from 'lucide-react';
+import {
+  Boxes,
+  Check,
+  Headphones,
+  Landmark,
+  PackageCheck,
+  ShieldCheck,
+  ShoppingBag,
+  Store,
+  Truck,
+  X,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -6,6 +17,82 @@ import {
   type VisibleNavPages,
   type WorkspaceMode,
 } from '../model/AuthProvider';
+
+export const WORKSPACE_ROUTES: Record<WorkspaceMode, string> = {
+  buyer: '/',
+  admin: '/admin',
+  inventory: '/inventory',
+  warehouse: '/warehouse',
+  delivery: '/delivery',
+  support: '/support-desk',
+  finance: '/finance',
+  seller: '/seller',
+};
+
+const WORKSPACE_CARDS: ReadonlyArray<{
+  readonly mode: WorkspaceMode;
+  readonly label: string;
+  readonly subtitle: string;
+  readonly icon: typeof ShoppingBag;
+  readonly colorClass: string;
+}> = [
+  {
+    mode: 'buyer',
+    label: 'Customer Shopping View',
+    subtitle: 'Browse groceries, fresh produce, food & track live deliveries',
+    icon: ShoppingBag,
+    colorClass: 'bg-emerald-600 text-white',
+  },
+  {
+    mode: 'admin',
+    label: 'Admin Workspace',
+    subtitle: 'Users, RBAC roles, services, catalog, coupons & audit logs',
+    icon: ShieldCheck,
+    colorClass: 'bg-slate-900 text-white',
+  },
+  {
+    mode: 'inventory',
+    label: 'Inventory Workspace',
+    subtitle: 'Stock inward, barcode scan, batches, expiry & bulk CSV import',
+    icon: Boxes,
+    colorClass: 'bg-teal-600 text-white',
+  },
+  {
+    mode: 'warehouse',
+    label: 'Warehouse Operations',
+    subtitle: 'Goods receiving, picking, barcode verification, packing & handover',
+    icon: PackageCheck,
+    colorClass: 'bg-indigo-600 text-white',
+  },
+  {
+    mode: 'delivery',
+    label: 'Delivery Fleet Workspace',
+    subtitle: 'Separate & consolidated runs, multi-stop routes & live GPS',
+    icon: Truck,
+    colorClass: 'bg-sky-600 text-white',
+  },
+  {
+    mode: 'support',
+    label: 'Customer Support Desk',
+    subtitle: 'Tickets, order escalations & real-time customer replies',
+    icon: Headphones,
+    colorClass: 'bg-violet-600 text-white',
+  },
+  {
+    mode: 'finance',
+    label: 'Finance & Reconciliation',
+    subtitle: 'Payments, COD records, refunds & balanced double-entry journals',
+    icon: Landmark,
+    colorClass: 'bg-amber-600 text-white',
+  },
+  {
+    mode: 'seller',
+    label: 'Partner Kitchen / Store Studio',
+    subtitle: 'Manage orders, prices, stock & store settings',
+    icon: Store,
+    colorClass: 'bg-orange-500 text-white',
+  },
+];
 
 /**
  * Prompts logged-in users who hold multiple roles (e.g. Customer + Town Admin / Seller)
@@ -44,14 +131,7 @@ export function WorkspaceSwitcherModal() {
       admin: pages.admin || chosenMode === 'admin',
     };
     applyWorkspacePreferences(chosenMode, adjustedPages);
-
-    if (chosenMode === 'admin') {
-      navigate('/town-admin');
-    } else if (chosenMode === 'seller') {
-      navigate('/seller');
-    } else {
-      navigate('/');
-    }
+    navigate(WORKSPACE_ROUTES[chosenMode] ?? '/');
   };
 
   return (
@@ -85,79 +165,38 @@ export function WorkspaceSwitcherModal() {
         </div>
 
         {/* Workspace Options */}
-        <div className="mt-4 space-y-2.5">
-          <button
-            type="button"
-            onClick={() => setSelectedMode('buyer')}
-            className={`flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left transition ${
-              selectedMode === 'buyer'
-                ? 'border-emerald-600 bg-emerald-50/70'
-                : 'border-slate-200 bg-white hover:border-emerald-300'
-            }`}
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white">
-              <ShoppingBag className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-extrabold text-slate-900">Customer Shopping View</p>
-              <p className="text-[11px] text-slate-500">
-                Browse daily essentials, collections, stores &amp; track orders
-              </p>
-            </div>
-            {selectedMode === 'buyer' ? (
-              <Check className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
-            ) : null}
-          </button>
-
-          {capabilities.isAdmin ? (
-            <button
-              type="button"
-              onClick={() => setSelectedMode('admin')}
-              className={`flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left transition ${
-                selectedMode === 'admin'
-                  ? 'border-emerald-600 bg-emerald-50/70'
-                  : 'border-slate-200 bg-white hover:border-emerald-300'
-              }`}
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white">
-                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-extrabold text-slate-900">Town Admin Console</p>
-                <p className="text-[11px] text-slate-500">
-                  Approve shops, view town GMV analytics &amp; manage launches
-                </p>
-              </div>
-              {selectedMode === 'admin' ? (
-                <Check className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
-              ) : null}
-            </button>
-          ) : null}
-
-          {capabilities.isSeller ? (
-            <button
-              type="button"
-              onClick={() => setSelectedMode('seller')}
-              className={`flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left transition ${
-                selectedMode === 'seller'
-                  ? 'border-emerald-600 bg-emerald-50/70'
-                  : 'border-slate-200 bg-white hover:border-emerald-300'
-              }`}
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-white">
-                <Store className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-extrabold text-slate-900">Seller Storefront Studio</p>
-                <p className="text-[11px] text-slate-500">
-                  Manage live orders, edit prices/stock &amp; store settings
-                </p>
-              </div>
-              {selectedMode === 'seller' ? (
-                <Check className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
-              ) : null}
-            </button>
-          ) : null}
+        <div className="mt-4 space-y-2">
+          {WORKSPACE_CARDS.filter((card) =>
+            capabilities.authorizedWorkspaces.includes(card.mode),
+          ).map((card) => {
+            const Icon = card.icon;
+            const isSelected = selectedMode === card.mode;
+            return (
+              <button
+                key={card.mode}
+                type="button"
+                onClick={() => setSelectedMode(card.mode)}
+                className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${
+                  isSelected
+                    ? 'border-emerald-600 bg-emerald-50/70'
+                    : 'border-slate-200 bg-white hover:border-emerald-300'
+                }`}
+              >
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${card.colorClass}`}
+                >
+                  <Icon className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-extrabold text-slate-900">{card.label}</p>
+                  <p className="text-[11px] text-slate-500">{card.subtitle}</p>
+                </div>
+                {isSelected ? (
+                  <Check className="h-4.5 w-4.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                ) : null}
+              </button>
+            );
+          })}
         </div>
 
         {/* Custom Visible Pages Toggles */}
@@ -213,11 +252,7 @@ export function WorkspaceSwitcherModal() {
           className="mt-4 w-full rounded-full bg-emerald-600 py-3 text-sm font-extrabold text-white shadow-xs transition hover:bg-emerald-700"
         >
           Continue to{' '}
-          {selectedMode === 'admin'
-            ? 'Town Admin'
-            : selectedMode === 'seller'
-              ? 'Seller Studio'
-              : 'Shopping Home'}
+          {WORKSPACE_CARDS.find((c) => c.mode === selectedMode)?.label ?? 'Shopping Home'}
         </button>
       </div>
     </div>
