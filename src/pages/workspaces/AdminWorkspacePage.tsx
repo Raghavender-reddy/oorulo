@@ -80,6 +80,10 @@ export function AdminWorkspacePage() {
   const [editingProdId, setEditingProdId] = useState<string | null>(null);
   const [editProdName, setEditProdName] = useState('');
   const [editProdPriceInr, setEditProdPriceInr] = useState('');
+  const [editingListingId, setEditingListingId] = useState<string | null>(null);
+  const [editListingTitle, setEditListingTitle] = useState('');
+  const [editListingCategory, setEditListingCategory] = useState('');
+  const [editListingPriceInr, setEditListingPriceInr] = useState('');
   const [serviceRadiusMeters, setServiceRadiusMeters] = useState('10000');
 
   const ordersQuery = useQuery({
@@ -150,6 +154,30 @@ export function AdminWorkspacePage() {
           selling_price_paise: number;
           is_active: boolean;
         }>;
+      }>;
+    },
+  });
+
+  const listingsQuery = useQuery({
+    queryKey: ['admin-ws', 'listings'],
+    enabled: Boolean(user && capabilities.isAdmin && tab === 'catalog'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('listings')
+        .select('id, title, category, price_paise, unit_label, stock_qty, is_available, shop:shops(name)')
+        .is('deleted_at', null)
+        .order('created_at', { ascending: false })
+        .limit(120);
+      if (error) throw error;
+      return (data ?? []) as Array<{
+        id: string;
+        title: string;
+        category: string;
+        price_paise: number;
+        unit_label: string;
+        stock_qty: number;
+        is_available: boolean;
+        shop?: { name?: string } | Array<{ name?: string }> | null;
       }>;
     },
   });
@@ -470,6 +498,40 @@ export function AdminWorkspacePage() {
     const { error } = await client.from('products').delete().eq('id', prodId);
     setFeedback(error ? error.message : 'Product deleted from catalog.');
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
+  };
+
+  const toggleListingActive = async (listingId: string, currentlyAvailable: boolean) => {
+    const next = !currentlyAvailable;
+    const { error } = await client.from('listings').update({ is_available: next }).eq('id', listingId);
+    setFeedback(error ? error.message : `Storefront item ${next ? 'enabled' : 'disabled'}.`);
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
+  };
+
+  const saveListingEdit = async (listingId: string) => {
+    if (!editListingTitle.trim()) return;
+    const pricePaise = Math.max(0, Math.round(Number(editListingPriceInr) * 100));
+    const { error } = await client
+      .from('listings')
+      .update({
+        title: editListingTitle.trim(),
+        category: editListingCategory.trim() || 'Grocery Essentials',
+        price_paise: pricePaise,
+      })
+      .eq('id', listingId);
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setEditingListingId(null);
+    setFeedback('Storefront item updated.');
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
+  };
+
+  const deleteListing = async (listingId: string) => {
+    const { error } = await client.from('listings').delete().eq('id', listingId);
+    setFeedback(error ? error.message : 'Storefront item deleted.');
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
   };
 
   const saveRadiusConfig = async (e: FormEvent) => {
@@ -867,6 +929,121 @@ export function AdminWorkspacePage() {
                         <button
                           type="button"
                           onClick={() => void deleteProduct(p.id, p.legacy_listing_id)}
+                          className="rounded-lg bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+
+          <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">
+                All Storefront Items ({(listingsQuery.data ?? []).length})
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                All seeded and live grocery/restaurant items visible to customers on OoruLo.
+              </p>
+            </div>
+            <div className="space-y-2">
+              {(listingsQuery.data ?? [])
+                .filter((l) => {
+                  const q = catalogSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    l.title.toLowerCase().includes(q) ||
+                    l.category.toLowerCase().includes(q)
+                  );
+                })
+                .map((l) => {
+                  const shopObj = Array.isArray(l.shop) ? l.shop[0] : l.shop;
+                  const isEditing = editingListingId === l.id;
+                  return (
+                    <div
+                      key={l.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        {isEditing ? (
+                          <div className="flex flex-wrap gap-2">
+                            <input
+                              type="text"
+                              value={editListingTitle}
+                              onChange={(e) => setEditListingTitle(e.target.value)}
+                              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                            />
+                            <input
+                              type="text"
+                              value={editListingCategory}
+                              onChange={(e) => setEditListingCategory(e.target.value)}
+                              placeholder="Category"
+                              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                            />
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={editListingPriceInr}
+                              onChange={(e) => setEditListingPriceInr(e.target.value)}
+                              className="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void saveListingEdit(l.id)}
+                              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingListingId(null)}
+                              className="rounded-lg bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <p className="font-extrabold text-slate-900">
+                              {l.title}{' '}
+                              <span className="font-normal text-slate-500">({l.unit_label})</span>
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              {l.category} • {formatPaiseToInr(l.price_paise)} • Stock: {l.stock_qty}
+                              {shopObj?.name ? ` • ${shopObj.name}` : ''}
+                            </p>
+                          </>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingListingId(l.id);
+                            setEditListingTitle(l.title);
+                            setEditListingCategory(l.category);
+                            setEditListingPriceInr(String((l.price_paise ?? 0) / 100));
+                          }}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void toggleListingActive(l.id, l.is_available)}
+                          className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
+                            l.is_available ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
+                          }`}
+                        >
+                          {l.is_available ? 'Enabled' : 'Disabled'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void deleteListing(l.id)}
                           className="rounded-lg bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700"
                         >
                           Delete

@@ -688,3 +688,11 @@ BEGIN
 END;
 $$;
 
+-- 10. Allow RBAC Catalog / Admin roles to manage storefront listings directly
+DROP POLICY IF EXISTS "Catalog RBAC manage listings" ON public.listings;
+CREATE POLICY "Catalog RBAC manage listings" ON public.listings
+  FOR ALL TO authenticated
+  USING (public.has_exact_role(ARRAY['SUPER_ADMIN', 'ADMIN', 'CATALOG_MANAGER', 'INVENTORY_MANAGER']))
+  WITH CHECK (public.has_exact_role(ARRAY['SUPER_ADMIN', 'ADMIN', 'CATALOG_MANAGER', 'INVENTORY_MANAGER']));
+
+
