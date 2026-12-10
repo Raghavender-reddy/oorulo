@@ -513,7 +513,6 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       session,
       profile,
       capabilities,
-      hasPermission: (perm: OoruLoPermission) => checkHasPermission(capabilities.permissions, perm),
       activeWorkspace,
       visibleNavPages,
       isWorkspaceModalOpen,
