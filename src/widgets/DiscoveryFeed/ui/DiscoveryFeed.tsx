@@ -156,7 +156,7 @@ export function DiscoveryFeed({
         listingType: listingTypeFilter === 'ALL' ? undefined : listingTypeFilter,
         category: selectedCategory === 'All' ? undefined : selectedCategory,
         search: searchInput.trim() || undefined,
-        limit: 40,
+        limit: 120,
       });
       if (!res.ok) {
         throw res.error;
@@ -378,7 +378,7 @@ export function DiscoveryFeed({
   const flashDeals =
     normalizedSearch.length > 0 || selectedCategory !== 'All' || activeTileId !== null
       ? listings.slice(0, 8)
-      : [...featuredFlashItems, ...extraLiveFlash].slice(0, 8);
+      : [...extraLiveFlash, ...featuredFlashItems].slice(0, 8);
 
   const featuredBestsellerItems = TEMPLATE_GROCERY_SPECS.filter((s) => s.section === 'bestseller')
     .map((s) => resolveFeaturedItem(s.id))
@@ -391,7 +391,7 @@ export function DiscoveryFeed({
   const bestsellers =
     normalizedSearch.length > 0 || selectedCategory !== 'All' || activeTileId !== null
       ? listings.slice(0, 6)
-      : [...featuredBestsellerItems, ...extraLiveBest].slice(0, 6);
+      : [...extraLiveBest, ...featuredBestsellerItems].slice(0, 6);
 
   return (
     <div className="pb-6">

@@ -442,19 +442,19 @@ BEGIN
     RETURN v_prod.legacy_listing_id;
   END IF;
 
-  -- Pick active shop in requested town (or any active shop)
+  -- Pick active RETAIL shop in requested town (or any active RETAIL shop)
   SELECT s.id, s.town_id INTO v_shop_id, v_town_id
   FROM public.shops s
   WHERE s.deleted_at IS NULL
     AND (p_town_id IS NULL OR s.town_id = p_town_id)
-  ORDER BY s.is_open DESC, s.created_at ASC
+  ORDER BY (s.shop_kind = 'RETAIL') DESC, s.is_open DESC, s.created_at ASC
   LIMIT 1;
 
   IF v_shop_id IS NULL THEN
     SELECT s.id, s.town_id INTO v_shop_id, v_town_id
     FROM public.shops s
     WHERE s.deleted_at IS NULL
-    ORDER BY s.created_at ASC
+    ORDER BY (s.shop_kind = 'RETAIL') DESC, s.is_open DESC, s.created_at ASC
     LIMIT 1;
   END IF;
 

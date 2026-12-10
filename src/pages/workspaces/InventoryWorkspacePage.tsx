@@ -61,7 +61,12 @@ interface InventoryRow {
     readonly package_size: string;
     readonly selling_price_paise: number;
     readonly is_active?: boolean;
-    readonly product: { readonly name: string } | null;
+    readonly product: {
+      readonly id?: string;
+      readonly name: string;
+      readonly is_active?: boolean;
+      readonly legacy_listing_id?: string | null;
+    } | null;
   } | null;
 }
 
@@ -77,7 +82,7 @@ interface MovementRow {
 
 export function InventoryWorkspacePage() {
   const { user, capabilities } = useAuth();
-  const { activeTown } = useTownContext();
+  const { activeTown, launchedTowns } = useTownContext();
   const client = getSupabaseClient();
   const queryClient = useQueryClient();
 
@@ -94,6 +99,10 @@ export function InventoryWorkspacePage() {
   const [barcodeFormat, setBarcodeFormat] = useState<BarcodeScanResult['format']>('EAN_13');
   const [productName, setProductName] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Grocery Essentials');
+  const [targetTownId, setTargetTownId] = useState('');
+  const [editingRowId, setEditingRowId] = useState<string | null>(null);
+  const [editItemName, setEditItemName] = useState('');
+  const [editItemPriceInr, setEditItemPriceInr] = useState('');
   const [sku, setSku] = useState('');
   const [variantName, setVariantName] = useState('Standard');
   const [packageSize, setPackageSize] = useState('500 g');
@@ -132,7 +141,7 @@ export function InventoryWorkspacePage() {
       const { data, error } = await client
         .from('inventory')
         .select(
-          'id, variant_id, physical_qty, reserved_qty, damaged_qty, expired_qty, available_qty, min_stock_threshold, variant:product_variants(id, sku, variant_name, package_size, selling_price_paise, is_active, product:products(name))',
+          'id, variant_id, physical_qty, reserved_qty, damaged_qty, expired_qty, available_qty, min_stock_threshold, variant:product_variants(id, sku, variant_name, package_size, selling_price_paise, is_active, product:products(id, name, is_active, legacy_listing_id))',
         )
         .order('updated_at', { ascending: false })
         .limit(100);
@@ -336,11 +345,12 @@ export function InventoryWorkspacePage() {
       });
     }
 
-    // Sync catalog product directly into the active town storefront listings so customers see it right away
-    await client.rpc('sync_variant_to_storefront_listing', {
+    // Sync catalog product directly into the active/selected town storefront listings so customers see it right away
+    const resolvedTownId = targetTownId || activeTown?.id || launchedTowns[0]?.id || null;
+    const { error: syncErr } = await client.rpc('sync_variant_to_storefront_listing', {
       p_product_id: prod.id,
       p_variant_id: variant.id,
-      p_town_id: activeTown?.id ?? null,
+      p_town_id: resolvedTownId,
       p_category: selectedCategory,
       p_price_paise: Math.max(0, Math.round(Number(priceInr) * 100)),
       p_mrp_paise: Math.max(0, Math.round(Number(mrpInr) * 100)),
@@ -353,9 +363,16 @@ export function InventoryWorkspacePage() {
     setImageUrl(null);
     setWebResults([]);
     setWebSearchQuery('');
-    setFeedback('Product, variant, barcode, initial stock & storefront listing saved.');
+    setFeedback(
+      syncErr
+        ? `Saved in inventory, but storefront sync failed: ${syncErr.message}`
+        : 'Product, variant, barcode, initial stock & customer storefront listing saved.',
+    );
     setTab('stock');
     void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
   };
 
   const handleBulkCsv = async (e: FormEvent) => {
@@ -411,13 +428,63 @@ export function InventoryWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
   };
 
-  const toggleVariantAvailability = async (variantId: string, currentlyActive: boolean) => {
+  const toggleVariantAvailability = async (
+    variantId: string,
+    currentlyActive: boolean,
+    legacyListingId?: string | null,
+  ) => {
+    const next = !currentlyActive;
     const { error } = await client
       .from('product_variants')
-      .update({ is_active: !currentlyActive })
+      .update({ is_active: next })
       .eq('id', variantId);
-    setFeedback(error ? error.message : `Variant ${currentlyActive ? 'marked unavailable' : 'restored'}.`);
+    if (!error && legacyListingId) {
+      await client.from('listings').update({ is_available: next }).eq('id', legacyListingId);
+    }
+    setFeedback(error ? error.message : `Item ${next ? 'enabled & restored' : 'disabled / marked OOS'}.`);
     void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
+  };
+
+  const saveInventoryItemEdit = async (row: InventoryRow) => {
+    if (!editItemName.trim() || !row.variant?.product?.id) return;
+    const nextPricePaise = Math.max(0, Math.round(Number(editItemPriceInr) * 100));
+    const { error } = await client
+      .from('products')
+      .update({ name: editItemName.trim() })
+      .eq('id', row.variant.product.id);
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    await client
+      .from('product_variants')
+      .update({ selling_price_paise: nextPricePaise })
+      .eq('id', row.variant_id);
+    if (row.variant.product.legacy_listing_id) {
+      await client
+        .from('listings')
+        .update({ title: editItemName.trim(), price_paise: nextPricePaise })
+        .eq('id', row.variant.product.legacy_listing_id);
+    }
+    setEditingRowId(null);
+    setFeedback('Product name and price updated across inventory & storefront.');
+    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
+  };
+
+  const deleteInventoryItem = async (row: InventoryRow) => {
+    const prodId = row.variant?.product?.id;
+    const listingId = row.variant?.product?.legacy_listing_id;
+    if (listingId) {
+      await client.from('listings').delete().eq('id', listingId);
+    }
+    if (prodId) {
+      const { error } = await client.from('products').delete().eq('id', prodId);
+      setFeedback(error ? error.message : 'Product deleted from catalog & storefront.');
+    }
+    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
   };
 
   const updateMinThreshold = async (invId: string, currentMin: number) => {
@@ -599,19 +666,54 @@ export function InventoryWorkspacePage() {
                 key={r.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5"
               >
-                <div className="min-w-0">
-                  <p className="text-sm font-extrabold text-slate-900">
-                    {r.variant?.product?.name ?? 'Product'} ({r.variant?.package_size})
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    SKU: {r.variant?.sku} • {formatPaiseToInr(r.variant?.selling_price_paise ?? 0)} • Min: {r.min_stock_threshold}
-                  </p>
-                  <p className="mt-1 text-[11px] font-semibold text-slate-700">
-                    Physical: {r.physical_qty} • Reserved: {r.reserved_qty} • Damaged: {r.damaged_qty} • Expired: {r.expired_qty} •{' '}
-                    <span className={r.available_qty <= r.min_stock_threshold ? 'text-amber-600' : 'text-emerald-700'}>
-                      Available: {r.available_qty}
-                    </span>
-                  </p>
+                <div className="min-w-0 flex-1">
+                  {editingRowId === r.id ? (
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="text"
+                        value={editItemName}
+                        onChange={(e) => setEditItemName(e.target.value)}
+                        className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={editItemPriceInr}
+                        onChange={(e) => setEditItemPriceInr(e.target.value)}
+                        className="w-24 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void saveInventoryItemEdit(r)}
+                        className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingRowId(null)}
+                        className="rounded-lg bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-sm font-extrabold text-slate-900">
+                        {r.variant?.product?.name ?? 'Product'} ({r.variant?.package_size})
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        SKU: {r.variant?.sku} • {formatPaiseToInr(r.variant?.selling_price_paise ?? 0)} • Min: {r.min_stock_threshold}
+                      </p>
+                      <p className="mt-1 text-[11px] font-semibold text-slate-700">
+                        Physical: {r.physical_qty} • Reserved: {r.reserved_qty} • Damaged: {r.damaged_qty} • Expired: {r.expired_qty} •{' '}
+                        <span className={r.available_qty <= r.min_stock_threshold ? 'text-amber-600' : 'text-emerald-700'}>
+                          Available: {r.available_qty}
+                        </span>
+                      </p>
+                    </>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {canAdjustStock ? (
@@ -656,10 +758,34 @@ export function InventoryWorkspacePage() {
                   ) : null}
                   <button
                     type="button"
-                    onClick={() => void toggleVariantAvailability(r.variant_id, r.variant?.is_active ?? true)}
+                    onClick={() => {
+                      setEditingRowId(r.id);
+                      setEditItemName(r.variant?.product?.name ?? '');
+                      setEditItemPriceInr(String((r.variant?.selling_price_paise ?? 0) / 100));
+                    }}
                     className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-700"
                   >
-                    {r.variant?.is_active === false ? 'Restore' : 'Mark OOS'}
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void toggleVariantAvailability(
+                        r.variant_id,
+                        r.variant?.is_active ?? true,
+                        r.variant?.product?.legacy_listing_id,
+                      )
+                    }
+                    className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-700"
+                  >
+                    {r.variant?.is_active === false ? 'Enable / Restore' : 'Disable / OOS'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void deleteInventoryItem(r)}
+                    className="rounded-xl bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700"
+                  >
+                    Delete
                   </button>
                 </div>
               </div>
@@ -796,6 +922,20 @@ export function InventoryWorkspacePage() {
                 </option>
               ))}
             </select>
+            {launchedTowns.length > 0 ? (
+              <select
+                aria-label="Storefront Town"
+                value={targetTownId || activeTown?.id || launchedTowns[0]?.id || ''}
+                onChange={(e) => setTargetTownId(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+              >
+                {launchedTowns.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    Storefront Town: {t.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
             <input
               type="text"
               value={packageSize}
