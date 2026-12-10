@@ -102,11 +102,15 @@ export function DeliveryWorkspacePage() {
     setFeedback(`Partner status: ${next ? 'Available for runs' : 'Offline'}`);
   };
 
-  const updateRunStatus = async (runId: string, nextStatus: string) => {
+  const updateRunStatus = async (runId: string, nextStatus: string, failureReason?: string) => {
     setFeedback(null);
     const { error } = await client
       .from('delivery_runs')
-      .update({ status: nextStatus })
+      .update({
+        status: nextStatus,
+        ...(failureReason ? { failure_reason: failureReason } : {}),
+        ...(nextStatus === 'COMPLETED' ? { completed_at: new Date().toISOString() } : {}),
+      })
       .eq('id', runId);
     if (error) {
       setFeedback(error.message);
@@ -302,13 +306,24 @@ export function DeliveryWorkspacePage() {
 
                 <div className="flex flex-wrap gap-2">
                   {run.status === 'ASSIGNED' ? (
-                    <button
-                      type="button"
-                      onClick={() => void updateRunStatus(run.id, 'ACCEPTED')}
-                      className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
-                    >
-                      Accept Run
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void updateRunStatus(run.id, 'ACCEPTED')}
+                        className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                      >
+                        Accept Run
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void updateRunStatus(run.id, 'CANCELLED', 'Rejected by delivery partner')
+                        }
+                        className="rounded-xl bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700"
+                      >
+                        Reject
+                      </button>
+                    </>
                   ) : null}
                   {run.status === 'ACCEPTED' ? (
                     <button
@@ -320,13 +335,24 @@ export function DeliveryWorkspacePage() {
                     </button>
                   ) : null}
                   {run.status === 'IN_TRANSIT' ? (
-                    <button
-                      type="button"
-                      onClick={() => void updateRunStatus(run.id, 'COMPLETED')}
-                      className="rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
-                    >
-                      Complete Run
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void updateRunStatus(run.id, 'COMPLETED')}
+                        className="rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
+                      >
+                        Complete Run
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void updateRunStatus(run.id, 'FAILED', 'Customer unavailable at doorstep')
+                        }
+                        className="rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800"
+                      >
+                        Report Failed
+                      </button>
+                    </>
                   ) : null}
                   <button
                     type="button"

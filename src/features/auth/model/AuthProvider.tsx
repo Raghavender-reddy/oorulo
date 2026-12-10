@@ -9,6 +9,11 @@ import {
   type ReactNode,
 } from 'react';
 import { UserProfileSchema, type UserProfile } from '@/entities/user';
+import {
+  checkHasPermission,
+  computePermissionsFromRoles,
+  type OoruLoPermission,
+} from '@/shared/lib/permissions';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
 export type WorkspaceMode =
@@ -53,6 +58,7 @@ export interface UserCapabilities {
   readonly canAccessSupport: boolean;
   readonly canAccessFinance: boolean;
   readonly roles: readonly OoruLoRoleCode[];
+  readonly permissions: readonly OoruLoPermission[];
   readonly authorizedWorkspaces: readonly WorkspaceMode[];
   readonly hasMultipleRoles: boolean;
   readonly adminTownIds: readonly string[];
@@ -69,6 +75,7 @@ const DEFAULT_CAPABILITIES: UserCapabilities = {
   canAccessSupport: false,
   canAccessFinance: false,
   roles: ['CUSTOMER'],
+  permissions: ['CATALOG_READ'],
   authorizedWorkspaces: ['buyer'],
   hasMultipleRoles: false,
   adminTownIds: [],
@@ -80,6 +87,7 @@ export function computeCapabilitiesFromContext(params: {
   readonly adminTownIds: readonly string[];
   readonly ownedShopCount: number;
   readonly roleCodes: readonly string[];
+  readonly dbPermissionCodes?: readonly string[];
 }): UserCapabilities {
   const roleSet = new Set<OoruLoRoleCode>(['CUSTOMER']);
   for (const code of params.roleCodes) {
@@ -117,6 +125,9 @@ export function computeCapabilitiesFromContext(params: {
   if (canAccessFinance) authorizedWorkspaces.push('finance');
   if (isSeller) authorizedWorkspaces.push('seller');
 
+  const roles = Array.from(roleSet);
+  const permissions = computePermissionsFromRoles(roles, params.dbPermissionCodes ?? []);
+
   return {
     isBuyer: true,
     isSeller,
@@ -126,7 +137,8 @@ export function computeCapabilitiesFromContext(params: {
     canAccessDelivery,
     canAccessSupport,
     canAccessFinance,
-    roles: Array.from(roleSet),
+    roles,
+    permissions,
     authorizedWorkspaces,
     hasMultipleRoles: authorizedWorkspaces.length > 1,
     adminTownIds: params.adminTownIds,
@@ -196,6 +208,7 @@ export interface AuthContextValue {
   readonly session: Session | null;
   readonly profile: UserProfile | null;
   readonly capabilities: UserCapabilities;
+  readonly hasPermission?: (perm: OoruLoPermission) => boolean;
   readonly activeWorkspace: WorkspaceMode;
   readonly visibleNavPages: VisibleNavPages;
   readonly isWorkspaceModalOpen: boolean;
@@ -248,7 +261,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
           .is('deleted_at', null),
         client
           .from('user_roles')
-          .select('role:roles(code)')
+          .select('role:roles(code, role_permissions(permission:permissions(code)))')
           .eq('user_id', userId)
           .eq('is_active', true),
       ]);
@@ -267,14 +280,30 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
         : [];
       const ownedShopCount = !shopsRes.error ? (shopsRes.count ?? 0) : 0;
       const roleCodes: string[] = [];
+      const dbPermissionCodes: string[] = [];
       if (!userRolesRes.error && Array.isArray(userRolesRes.data)) {
-        for (const row of userRolesRes.data as Array<{ role?: { code?: string } | Array<{ code?: string }> | null }>) {
-          if (Array.isArray(row.role)) {
-            for (const r of row.role) {
-              if (r?.code) roleCodes.push(r.code);
+        type RoleJoinRow = {
+          code?: string;
+          role_permissions?: Array<{
+            permission?: { code?: string } | Array<{ code?: string }> | null;
+          }>;
+        };
+        for (const row of userRolesRes.data as Array<{
+          role?: RoleJoinRow | RoleJoinRow[] | null;
+        }>) {
+          const rolesArr = Array.isArray(row.role) ? row.role : row.role ? [row.role] : [];
+          for (const r of rolesArr) {
+            if (r?.code) roleCodes.push(r.code);
+            for (const rp of r?.role_permissions ?? []) {
+              const permsArr = Array.isArray(rp.permission)
+                ? rp.permission
+                : rp.permission
+                  ? [rp.permission]
+                  : [];
+              for (const p of permsArr) {
+                if (p?.code) dbPermissionCodes.push(p.code);
+              }
             }
-          } else if (row.role?.code) {
-            roleCodes.push(row.role.code);
           }
         }
       }
@@ -284,6 +313,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
         adminTownIds,
         ownedShopCount,
         roleCodes,
+        dbPermissionCodes,
       });
       setCapabilities(nextCaps);
 
@@ -461,6 +491,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       session,
       profile,
       capabilities,
+      hasPermission: (perm: OoruLoPermission) => checkHasPermission(capabilities.permissions, perm),
       activeWorkspace,
       visibleNavPages,
       isWorkspaceModalOpen,
@@ -482,6 +513,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       session,
       profile,
       capabilities,
+      hasPermission: (perm: OoruLoPermission) => checkHasPermission(capabilities.permissions, perm),
       activeWorkspace,
       visibleNavPages,
       isWorkspaceModalOpen,

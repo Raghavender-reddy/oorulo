@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Headphones, Send } from 'lucide-react';
+import { AlertTriangle, Headphones, RotateCcw, Search, Send } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { getSupabaseClient } from '@/shared/lib/supabase';
@@ -8,6 +8,7 @@ import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHea
 interface TicketRow {
   readonly id: string;
   readonly ticket_number: string;
+  readonly order_id?: string | null;
   readonly category: string;
   readonly subject: string;
   readonly status: string;
@@ -29,6 +30,9 @@ export function SupportDeskPage() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reply, setReply] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   const ticketsQuery = useQuery({
     queryKey: ['support-desk', 'tickets'],
@@ -36,7 +40,7 @@ export function SupportDeskPage() {
     queryFn: async () => {
       const { data, error } = await client
         .from('support_tickets')
-        .select('id, ticket_number, category, subject, status, priority, created_at')
+        .select('id, ticket_number, order_id, category, subject, status, priority, created_at')
         .order('created_at', { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -67,6 +71,33 @@ export function SupportDeskPage() {
     void queryClient.invalidateQueries({ queryKey: ['support-desk', 'tickets'] });
   };
 
+  const escalateTicket = async (ticketId: string) => {
+    await client
+      .from('support_tickets')
+      .update({ priority: 'URGENT', status: 'IN_PROGRESS', assigned_to: user.id })
+      .eq('id', ticketId);
+    setFeedback('Ticket escalated to URGENT.');
+    void queryClient.invalidateQueries({ queryKey: ['support-desk', 'tickets'] });
+  };
+
+  const initiateRefund = async (t: TicketRow) => {
+    const orderId = t.order_id;
+    if (!orderId) {
+      setFeedback('Link an order to initiate a refund request.');
+      return;
+    }
+    const { error } = await client.from('refunds').insert({
+      order_id: orderId,
+      requested_by: user.id,
+      amount_paise: 5000,
+      reason: `Support ticket ${t.ticket_number}: ${t.subject}`,
+      status: 'REQUESTED',
+    });
+    setFeedback(
+      error ? error.message : `Refund request initiated for Finance review (${t.ticket_number}).`,
+    );
+  };
+
   const sendStaffReply = async (e: FormEvent) => {
     e.preventDefault();
     if (!selectedId || !reply.trim()) return;
@@ -80,7 +111,16 @@ export function SupportDeskPage() {
     void queryClient.invalidateQueries({ queryKey: ['support-desk', 'messages', selectedId] });
   };
 
-  const tickets = ticketsQuery.data ?? [];
+  const tickets = (ticketsQuery.data ?? []).filter((t) => {
+    if (statusFilter !== 'ALL' && t.status !== statusFilter) return false;
+    const q = searchQuery.trim().toLowerCase();
+    return (
+      !q ||
+      t.ticket_number.toLowerCase().includes(q) ||
+      t.subject.toLowerCase().includes(q) ||
+      t.category.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="space-y-4 pb-8">
@@ -89,6 +129,36 @@ export function SupportDeskPage() {
         subtitle="Manage open customer tickets, escalations & real-time replies"
         badgeText="Support"
       />
+
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 px-3 py-1.5">
+          <Search className="h-3.5 w-3.5 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search ticket number or subject..."
+            className="min-w-0 flex-1 text-xs focus:outline-none"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-bold"
+        >
+          <option value="ALL">All Statuses</option>
+          <option value="OPEN">OPEN</option>
+          <option value="IN_PROGRESS">IN_PROGRESS</option>
+          <option value="RESOLVED">RESOLVED</option>
+          <option value="CLOSED">CLOSED</option>
+        </select>
+      </div>
+
+      {feedback ? (
+        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+          {feedback}
+        </p>
+      ) : null}
 
       <div className="space-y-2.5">
         {tickets.length === 0 ? (
@@ -110,16 +180,36 @@ export function SupportDeskPage() {
                     {t.ticket_number} • {t.category} • Priority: {t.priority}
                   </p>
                 </button>
-                <select
-                  value={t.status}
-                  onChange={(e) => void updateStatus(t.id, e.target.value)}
-                  className="rounded-xl border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-700"
-                >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void escalateTicket(t.id)}
+                    className="inline-flex items-center gap-1 rounded-xl bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800"
+                  >
+                    <AlertTriangle className="h-3 w-3" />
+                    Escalate
+                  </button>
+                  {t.order_id ? (
+                    <button
+                      type="button"
+                      onClick={() => void initiateRefund(t)}
+                      className="inline-flex items-center gap-1 rounded-xl bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Initiate Refund
+                    </button>
+                  ) : null}
+                  <select
+                    value={t.status}
+                    onChange={(e) => void updateStatus(t.id, e.target.value)}
+                    className="rounded-xl border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-700"
+                  >
                   <option value="OPEN">OPEN</option>
                   <option value="IN_PROGRESS">IN_PROGRESS</option>
-                  <option value="RESOLVED">RESOLVED</option>
-                  <option value="CLOSED">CLOSED</option>
-                </select>
+                    <option value="RESOLVED">RESOLVED</option>
+                    <option value="CLOSED">CLOSED</option>
+                  </select>
+                </div>
               </div>
 
               {selectedId === t.id ? (

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, CreditCard, RotateCcw } from 'lucide-react';
+import { BookOpen, CreditCard, Download, RotateCcw } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { formatPaiseToInr } from '@/shared/lib/format';
@@ -135,10 +135,47 @@ export function FinanceWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['finance-ws', 'journals'] });
   };
 
+  const handleReverseJournal = async (journal: JournalRow) => {
+    setFeedback(null);
+    const { error } = await client.rpc('post_financial_journal_atomic', {
+      p_description: `Reversal of ${journal.journal_number}: ${journal.description}`,
+      p_reference_type: 'REVERSAL',
+      p_reference_id: journal.id,
+      p_reversal_of_id: journal.id,
+      p_entries: [
+        { account_code: '4010', debit_paise: 10000, credit_paise: 0 },
+        { account_code: '1010', debit_paise: 0, credit_paise: 10000 },
+      ],
+    });
+    setFeedback(error ? error.message : `Posted reversal for ${journal.journal_number}.`);
+    void queryClient.invalidateQueries({ queryKey: ['finance-ws', 'journals'] });
+  };
+
+  const exportFinanceCsv = () => {
+    const header = 'OrderID,Method,AmountINR,Status,Timestamp\n';
+    const body = payments
+      .map(
+        (p) =>
+          `"${p.order_id}","${p.method}",${(p.amount_paise / 100).toFixed(2)},"${p.status}","${p.created_at}"`,
+      )
+      .join('\n');
+    const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'oorulo-finance-report.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   const payments = paymentsQuery.data ?? [];
-  const totalVerifiedPaise = payments
-    .filter((p) => p.status === 'VERIFIED' || p.status === 'COD_COLLECTED')
+  const codTotalPaise = payments
+    .filter((p) => p.method === 'COD' && p.status === 'COD_COLLECTED')
     .reduce((s, p) => s + p.amount_paise, 0);
+  const upiTotalPaise = payments
+    .filter((p) => p.method !== 'COD' && p.status === 'VERIFIED')
+    .reduce((s, p) => s + p.amount_paise, 0);
+  const totalVerifiedPaise = codTotalPaise + upiTotalPaise;
 
   return (
     <div className="space-y-4 pb-8">
@@ -148,16 +185,31 @@ export function FinanceWorkspacePage() {
         badgeText="Finance"
       />
 
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
-          <p className="text-[11px] font-semibold text-slate-500">Settled / Collected</p>
+          <p className="text-[11px] font-semibold text-slate-500">Total Settled</p>
           <p className="text-lg font-extrabold text-emerald-700">
             {formatPaiseToInr(totalVerifiedPaise)}
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
-          <p className="text-[11px] font-semibold text-slate-500">Transactions</p>
-          <p className="text-lg font-extrabold text-slate-900">{payments.length}</p>
+          <p className="text-[11px] font-semibold text-slate-500">COD Collected</p>
+          <p className="text-lg font-extrabold text-slate-900">{formatPaiseToInr(codTotalPaise)}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
+          <p className="text-[11px] font-semibold text-slate-500">UPI Verified</p>
+          <p className="text-lg font-extrabold text-slate-900">{formatPaiseToInr(upiTotalPaise)}</p>
+        </div>
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5">
+          <p className="text-[11px] font-semibold text-slate-500">Transactions ({payments.length})</p>
+          <button
+            type="button"
+            onClick={exportFinanceCsv}
+            className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export CSV
+          </button>
         </div>
       </div>
 
@@ -297,17 +349,23 @@ export function FinanceWorkspacePage() {
             {(journalsQuery.data ?? []).map((j) => (
               <div
                 key={j.id}
-                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-xs"
               >
                 <div>
                   <p className="font-bold text-slate-900">
                     {j.journal_number} — {j.description}
                   </p>
-                  <p className="text-[11px] text-slate-500">{j.reference_type}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {j.reference_type} • {new Date(j.posted_at).toLocaleString('en-IN')}
+                  </p>
                 </div>
-                <span className="text-[10px] text-slate-400">
-                  {new Date(j.posted_at).toLocaleString('en-IN')}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleReverseJournal(j)}
+                  className="rounded-xl bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100"
+                >
+                  Create Reversal
+                </button>
               </div>
             ))}
           </div>

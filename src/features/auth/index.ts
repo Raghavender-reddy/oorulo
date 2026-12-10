@@ -13,3 +13,5 @@ export type {
 } from './model/AuthProvider';
 export { AuthModal } from './ui/AuthModal';
 export { WorkspaceSwitcherModal } from './ui/WorkspaceSwitcherModal';
+export { checkHasPermission, computePermissionsFromRoles } from '@/shared/lib/permissions';
+export type { OoruLoPermission } from '@/shared/lib/permissions';

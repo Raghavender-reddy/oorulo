@@ -11,9 +11,11 @@ import {
   Store,
   User,
 } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth, type WorkspaceMode } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
+import { getSupabaseClient } from '@/shared/lib/supabase';
 import { KitListRow, KitPrimaryButton, KitSecondaryButton } from '@/shared/ui/uiKit';
 
 export function ProfilePage() {
@@ -27,9 +29,33 @@ export function ProfilePage() {
     openAuthModal,
     openWorkspaceModal,
     applyWorkspacePreferences,
+    refreshProfile,
     signOut,
   } = useAuth();
   const { activeTown, setSwitcherOpen } = useTownContext();
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [editName, setEditName] = useState(profile?.full_name ?? '');
+  const [editPhone, setEditPhone] = useState(profile?.phone ?? '');
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
+
+  const handleSaveProfile = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || !editName.trim()) return;
+    const { error } = await getSupabaseClient()
+      .from('profiles')
+      .update({
+        full_name: editName.trim(),
+        phone: editPhone.trim() || null,
+      })
+      .eq('id', user.id);
+    if (error) {
+      setProfileMsg(error.message);
+      return;
+    }
+    await refreshProfile();
+    setEditingProfile(false);
+    setProfileMsg('Profile updated.');
+  };
 
   const handleQuickSwitch = (mode: WorkspaceMode) => {
     const nextPages = {
@@ -74,31 +100,73 @@ export function ProfilePage() {
         </div>
       ) : (
         <>
-          <div className="flex items-center gap-3.5 rounded-3xl border border-slate-200 bg-white p-4 shadow-2xs">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#53B175] text-lg font-extrabold text-white">
-              {(profile?.full_name ?? user.email ?? 'U').slice(0, 1).toUpperCase()}
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="truncate text-base font-extrabold text-[#181725]">
-                {profile?.full_name ?? 'OoruLo Member'}
-              </h1>
-              <p className="truncate text-xs text-[#7C7C7C]">{user.email}</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <span className="rounded-full bg-[#53B175]/12 px-2 py-0.5 text-[10px] font-bold text-[#3f915d]">
-                  Customer
-                </span>
-                {capabilities.isAdmin ? (
-                  <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white">
-                    Town Admin
-                  </span>
-                ) : null}
-                {capabilities.isSeller ? (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                    Seller Partner
-                  </span>
-                ) : null}
+          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#53B175] text-lg font-extrabold text-white">
+                {(profile?.full_name ?? user.email ?? 'U').slice(0, 1).toUpperCase()}
               </div>
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-base font-extrabold text-[#181725]">
+                  {profile?.full_name ?? 'OoruLo Member'}
+                </h1>
+                <p className="truncate text-xs text-[#7C7C7C]">
+                  {user.email} {profile?.phone ? `• ${profile.phone}` : ''}
+                </p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {capabilities.roles.map((r) => (
+                    <span
+                      key={r}
+                      className="rounded-full bg-[#53B175]/12 px-2 py-0.5 text-[10px] font-bold text-[#3f915d]"
+                    >
+                      {r}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditName(profile?.full_name ?? '');
+                  setEditPhone(profile?.phone ?? '');
+                  setEditingProfile((v) => !v);
+                }}
+                className="shrink-0 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                {editingProfile ? 'Cancel' : 'Edit'}
+              </button>
             </div>
+
+            {profileMsg ? (
+              <p className="rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+                {profileMsg}
+              </p>
+            ) : null}
+
+            {editingProfile ? (
+              <form onSubmit={(e) => void handleSaveProfile(e)} className="grid grid-cols-1 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-3">
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder="Full Name"
+                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                />
+                <input
+                  type="tel"
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  placeholder="Phone Number"
+                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#53B175] px-4 py-2 text-xs font-bold text-white hover:bg-[#429a63]"
+                >
+                  Save Profile
+                </button>
+              </form>
+            ) : null}
           </div>
 
           {/* Multi-role workspace & visible page chooser */}

@@ -91,18 +91,49 @@ INSERT INTO public.roles (code, name, description) VALUES
   ('CUSTOMER', 'Customer', 'Standard OoruLo shopper')
 ON CONFLICT (code) DO NOTHING;
 
--- Seed core permissions
+-- Seed canonical OoruLo permissions
 INSERT INTO public.permissions (code, module, description) VALUES
-  ('admin.manage', 'admin', 'Manage platform settings, users, and roles'),
-  ('services.configure', 'services', 'Enable/disable services and operating hours'),
-  ('catalog.write', 'catalog', 'Create and update products, variants, barcodes, and images'),
-  ('inventory.write', 'inventory', 'Receive, adjust, and manage stock batches'),
-  ('warehouse.operate', 'warehouse', 'Pick, pack, verify, and hand over orders'),
-  ('delivery.assign', 'delivery', 'Assign and consolidate delivery runs'),
-  ('delivery.execute', 'delivery', 'Accept runs, update stops, and stream delivery location'),
-  ('support.manage', 'support', 'View and reply to customer support tickets'),
-  ('finance.manage', 'finance', 'View transactions, approve refunds, and post journals')
+  ('CATALOG_READ', 'catalog', 'View products, variants, and catalog entries'),
+  ('CATALOG_CREATE', 'catalog', 'Add products, variants, barcodes, and images'),
+  ('CATALOG_EDIT', 'catalog', 'Update product pricing, descriptions, and visibility'),
+  ('INVENTORY_READ', 'inventory', 'View warehouse stock and movements'),
+  ('INVENTORY_ADJUST', 'inventory', 'Receive, adjust, reduce, and manage stock batches'),
+  ('WAREHOUSE_PICK', 'warehouse', 'Pick and verify order items in warehouse'),
+  ('WAREHOUSE_PACK', 'warehouse', 'Pack and hand over verified orders'),
+  ('WAREHOUSE_RECEIVE', 'warehouse', 'Receive incoming stock shipments in warehouse'),
+  ('DELIVERY_ASSIGN', 'delivery', 'Assign and consolidate delivery runs'),
+  ('DELIVERY_EXECUTE', 'delivery', 'Accept runs, update stops, and stream delivery location'),
+  ('SUPPORT_MANAGE', 'support', 'View and reply to customer support tickets'),
+  ('REFUND_INITIATE', 'support', 'Initiate customer refund requests'),
+  ('REFUND_APPROVE', 'finance', 'Approve or reject refund requests'),
+  ('FINANCE_READ', 'finance', 'View payments, COD records, and financial journals'),
+  ('FINANCE_JOURNAL', 'finance', 'Post balanced double-entry journals and reversals'),
+  ('SERVICE_CONFIGURE', 'admin', 'Enable/disable services, coupons, and town hours'),
+  ('ROLE_MANAGE', 'admin', 'Assign and revoke user roles'),
+  ('ORDER_READ_ALL', 'operations', 'View all operational orders and fulfillment states'),
+  ('AUDIT_READ', 'admin', 'Inspect audit logs'),
+  ('PLATFORM_CONFIG', 'admin', 'Modify platform-level system settings')
 ON CONFLICT (code) DO NOTHING;
+
+-- Map roles to canonical permissions
+INSERT INTO public.role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM public.roles r
+JOIN public.permissions p ON (
+  r.code = 'SUPER_ADMIN'
+  OR (r.code = 'ADMIN' AND p.code <> 'PLATFORM_CONFIG')
+  OR (r.code = 'OPERATIONS_MANAGER' AND p.code IN ('CATALOG_READ','INVENTORY_READ','WAREHOUSE_PICK','WAREHOUSE_PACK','WAREHOUSE_RECEIVE','DELIVERY_ASSIGN','SUPPORT_MANAGE','SERVICE_CONFIGURE','ORDER_READ_ALL'))
+  OR (r.code = 'CATALOG_MANAGER' AND p.code IN ('CATALOG_READ','CATALOG_CREATE','CATALOG_EDIT','INVENTORY_READ'))
+  OR (r.code = 'INVENTORY_MANAGER' AND p.code IN ('CATALOG_READ','CATALOG_CREATE','CATALOG_EDIT','INVENTORY_READ','INVENTORY_ADJUST','WAREHOUSE_RECEIVE'))
+  OR (r.code = 'WAREHOUSE_MANAGER' AND p.code IN ('CATALOG_READ','INVENTORY_READ','INVENTORY_ADJUST','WAREHOUSE_PICK','WAREHOUSE_PACK','WAREHOUSE_RECEIVE','ORDER_READ_ALL'))
+  OR (r.code = 'PICKER_PACKER' AND p.code IN ('INVENTORY_READ','WAREHOUSE_PICK','WAREHOUSE_PACK'))
+  OR (r.code = 'DELIVERY_SUPERVISOR' AND p.code IN ('DELIVERY_ASSIGN','DELIVERY_EXECUTE','ORDER_READ_ALL'))
+  OR (r.code = 'DELIVERY_PARTNER' AND p.code IN ('DELIVERY_EXECUTE'))
+  OR (r.code = 'CUSTOMER_SUPPORT' AND p.code IN ('SUPPORT_MANAGE','REFUND_INITIATE','ORDER_READ_ALL'))
+  OR (r.code = 'FINANCE_MANAGER' AND p.code IN ('FINANCE_READ','FINANCE_JOURNAL','REFUND_APPROVE','ORDER_READ_ALL'))
+  OR (r.code = 'CUSTOMER' AND p.code IN ('CATALOG_READ'))
+)
+ON CONFLICT DO NOTHING;
 
 -- Backfill existing SUPER_ADMIN & town_admins into user_roles
 INSERT INTO public.user_roles (user_id, role_id, town_id)
@@ -534,7 +565,8 @@ CREATE TABLE IF NOT EXISTS public.delivery_runs (
   delivery_partner_id UUID NOT NULL REFERENCES public.delivery_partners(id) ON DELETE RESTRICT,
   town_id UUID REFERENCES public.towns(id) ON DELETE SET NULL,
   run_mode TEXT NOT NULL DEFAULT 'SEPARATE' CHECK (run_mode IN ('SEPARATE', 'CONSOLIDATED')),
-  status TEXT NOT NULL DEFAULT 'ASSIGNED' CHECK (status IN ('ASSIGNED', 'ACCEPTED', 'PICKED_UP', 'IN_TRANSIT', 'COMPLETED', 'CANCELLED')),
+  status TEXT NOT NULL DEFAULT 'ASSIGNED' CHECK (status IN ('ASSIGNED', 'ACCEPTED', 'PICKED_UP', 'IN_TRANSIT', 'COMPLETED', 'FAILED', 'CANCELLED')),
+  failure_reason TEXT,
   started_at TIMESTAMPTZ,
   completed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -1282,6 +1314,38 @@ BEGIN
 END;
 $$;
 
+-- Automatically reflect warehouse inventory availability in linked storefront listings
+CREATE OR REPLACE FUNCTION public.sync_inventory_to_listing()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_listing_id UUID;
+BEGIN
+  SELECT p.legacy_listing_id INTO v_listing_id
+  FROM public.product_variants pv
+  JOIN public.products p ON p.id = pv.product_id
+  WHERE pv.id = NEW.variant_id;
+
+  IF v_listing_id IS NOT NULL THEN
+    UPDATE public.listings
+    SET
+      stock_qty = NEW.available_qty,
+      is_available = (NEW.available_qty > 0),
+      updated_at = now()
+    WHERE id = v_listing_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_sync_inventory_to_listing ON public.inventory;
+CREATE TRIGGER trg_sync_inventory_to_listing
+  AFTER INSERT OR UPDATE ON public.inventory
+  FOR EACH ROW EXECUTE FUNCTION public.sync_inventory_to_listing();
+
 -- ----------------------------------------------------------------------------
 -- 10. ENABLE RLS & STRICT POLICIES
 -- ----------------------------------------------------------------------------
@@ -1358,6 +1422,12 @@ CREATE POLICY "Public read active coupons" ON public.coupons FOR SELECT USING (i
 
 DROP POLICY IF EXISTS "Public read roles" ON public.roles;
 CREATE POLICY "Public read roles" ON public.roles FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "Public read permissions" ON public.permissions;
+CREATE POLICY "Public read permissions" ON public.permissions FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "Public read role_permissions" ON public.role_permissions;
+CREATE POLICY "Public read role_permissions" ON public.role_permissions FOR SELECT TO authenticated USING (true);
 
 -- User own roles & notifications
 DROP POLICY IF EXISTS "Users read own roles" ON public.user_roles;
@@ -1623,6 +1693,6 @@ WHERE u.email LIKE '%@oorulo.local'
   );
 
 -- Grants for authenticated role
-GRANT SELECT ON public.roles, public.permissions, public.services, public.service_configs, public.brands, public.categories, public.products, public.product_variants, public.product_barcodes, public.product_images, public.warehouses, public.inventory, public.coupons TO anon, authenticated;
+GRANT SELECT ON public.roles, public.permissions, public.role_permissions, public.services, public.service_configs, public.brands, public.categories, public.products, public.product_variants, public.product_barcodes, public.product_images, public.warehouses, public.inventory, public.coupons TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_roles, public.services, public.service_configs, public.platform_settings, public.brands, public.categories, public.products, public.product_variants, public.product_barcodes, public.product_images, public.inventory, public.inventory_batches, public.order_pick_tasks, public.order_pick_items, public.packing_tasks, public.handover_records, public.delivery_partners, public.delivery_runs, public.delivery_run_fulfillments, public.delivery_stops, public.delivery_location_updates, public.support_tickets, public.support_messages, public.notifications, public.payments, public.refunds, public.order_fulfillments, public.coupons, public.coupon_redemptions TO authenticated;
 GRANT SELECT ON public.stock_movements, public.audit_logs, public.financial_accounts, public.financial_journals, public.financial_entries TO authenticated;

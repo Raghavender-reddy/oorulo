@@ -2,14 +2,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Boxes,
+  Download,
   History,
   ImagePlus,
   PackagePlus,
   ScanBarcode,
+  Search,
   Upload,
 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { useAuth } from '@/features/auth';
+import { checkHasPermission, useAuth } from '@/features/auth';
 import { BarcodeScannerModal, type BarcodeScanResult } from '@/features/barcode-scanner/ui/BarcodeScannerModal';
 import { storageProvider } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
@@ -36,6 +38,7 @@ interface InventoryRow {
     readonly variant_name: string;
     readonly package_size: string;
     readonly selling_price_paise: number;
+    readonly is_active?: boolean;
     readonly product: { readonly name: string } | null;
   } | null;
 }
@@ -58,6 +61,10 @@ export function InventoryWorkspacePage() {
   const [tab, setTab] = useState<InventoryTab>('stock');
   const [scannerOpen, setScannerOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'oos'>('all');
+
+  const canAdjustStock = checkHasPermission(capabilities.permissions, 'INVENTORY_ADJUST');
 
   // Add Product + Variant form state
   const [barcode, setBarcode] = useState('');
@@ -84,7 +91,7 @@ export function InventoryWorkspacePage() {
       const { data, error } = await client
         .from('inventory')
         .select(
-          'id, variant_id, physical_qty, reserved_qty, damaged_qty, expired_qty, available_qty, min_stock_threshold, variant:product_variants(id, sku, variant_name, package_size, selling_price_paise, product:products(name))',
+          'id, variant_id, physical_qty, reserved_qty, damaged_qty, expired_qty, available_qty, min_stock_threshold, variant:product_variants(id, sku, variant_name, package_size, selling_price_paise, is_active, product:products(name))',
         )
         .order('updated_at', { ascending: false })
         .limit(100);
@@ -307,7 +314,54 @@ export function InventoryWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
   };
 
+  const toggleVariantAvailability = async (variantId: string, currentlyActive: boolean) => {
+    const { error } = await client
+      .from('product_variants')
+      .update({ is_active: !currentlyActive })
+      .eq('id', variantId);
+    setFeedback(error ? error.message : `Variant ${currentlyActive ? 'marked unavailable' : 'restored'}.`);
+    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+  };
+
+  const updateMinThreshold = async (invId: string, currentMin: number) => {
+    const nextMin = currentMin + 5;
+    const { error } = await client
+      .from('inventory')
+      .update({ min_stock_threshold: nextMin })
+      .eq('id', invId);
+    setFeedback(error ? error.message : `Minimum stock threshold updated to ${nextMin}.`);
+    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+  };
+
+  const exportInventoryCsv = () => {
+    const header = 'SKU,Product,Size,Physical,Reserved,Damaged,Expired,Available\n';
+    const body = rows
+      .map(
+        (r) =>
+          `"${r.variant?.sku ?? ''}","${r.variant?.product?.name ?? ''}","${r.variant?.package_size ?? ''}",${r.physical_qty},${r.reserved_qty},${r.damaged_qty},${r.expired_qty},${r.available_qty}`,
+      )
+      .join('\n');
+    const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'oorulo-inventory-report.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   const rows = inventoryQuery.data ?? [];
+  const filteredRows = rows.filter((r) => {
+    const q = searchQuery.trim().toLowerCase();
+    const matchesText =
+      !q ||
+      (r.variant?.sku ?? '').toLowerCase().includes(q) ||
+      (r.variant?.product?.name ?? '').toLowerCase().includes(q);
+    if (!matchesText) return false;
+    if (stockFilter === 'low') return r.available_qty > 0 && r.available_qty <= r.min_stock_threshold;
+    if (stockFilter === 'oos') return r.available_qty === 0;
+    return true;
+  });
   const totalPhysical = rows.reduce((s, r) => s + r.physical_qty, 0);
   const totalAvailable = rows.reduce((s, r) => s + r.available_qty, 0);
   const totalReserved = rows.reduce((s, r) => s + r.reserved_qty, 0);
@@ -408,12 +462,42 @@ export function InventoryWorkspacePage() {
 
       {tab === 'stock' ? (
         <div className="space-y-2.5">
-          {rows.length === 0 ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 px-3 py-1.5">
+              <Search className="h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search SKU or product name..."
+                className="min-w-0 flex-1 text-xs focus:outline-none"
+              />
+            </div>
+            <select
+              value={stockFilter}
+              onChange={(e) => setStockFilter(e.target.value as 'all' | 'low' | 'oos')}
+              className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold"
+            >
+              <option value="all">All Stock</option>
+              <option value="low">Low Stock</option>
+              <option value="oos">Out of Stock</option>
+            </select>
+            <button
+              type="button"
+              onClick={exportInventoryCsv}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </button>
+          </div>
+
+          {filteredRows.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
-              No inventory items yet. Tap <strong>Add Product</strong> or <strong>Scan Barcode</strong> to stock your central warehouse.
+              No matching inventory items. Tap <strong>Add Product</strong> or <strong>Scan Barcode</strong> to stock your central warehouse.
             </div>
           ) : (
-            rows.map((r) => (
+            filteredRows.map((r) => (
               <div
                 key={r.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5"
@@ -423,37 +507,62 @@ export function InventoryWorkspacePage() {
                     {r.variant?.product?.name ?? 'Product'} ({r.variant?.package_size})
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    SKU: {r.variant?.sku} • {formatPaiseToInr(r.variant?.selling_price_paise ?? 0)}
+                    SKU: {r.variant?.sku} • {formatPaiseToInr(r.variant?.selling_price_paise ?? 0)} • Min: {r.min_stock_threshold}
                   </p>
                   <p className="mt-1 text-[11px] font-semibold text-slate-700">
-                    Physical: {r.physical_qty} • Reserved: {r.reserved_qty} •{' '}
+                    Physical: {r.physical_qty} • Reserved: {r.reserved_qty} • Damaged: {r.damaged_qty} • Expired: {r.expired_qty} •{' '}
                     <span className={r.available_qty <= r.min_stock_threshold ? 'text-amber-600' : 'text-emerald-700'}>
                       Available: {r.available_qty}
                     </span>
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
+                  {canAdjustStock ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void handleAdjust(r.variant_id, 'INWARD', 10, 'Quick inward +10')}
+                        className="rounded-xl bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100"
+                      >
+                        +10 Inward
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleAdjust(r.variant_id, 'REDUCTION', -1, 'Manual reduction')}
+                        className="rounded-xl bg-slate-100 px-2.5 py-1.5 text-[11px] font-bold text-slate-700"
+                      >
+                        -1
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleAdjust(r.variant_id, 'DAMAGED', 1, 'Damaged stock')}
+                        className="inline-flex items-center gap-1 rounded-xl bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-700"
+                      >
+                        <AlertTriangle className="h-3 w-3" />
+                        Damaged
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleAdjust(r.variant_id, 'EXPIRED', 1, 'Expired stock')}
+                        className="rounded-xl bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700"
+                      >
+                        Expired
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void updateMinThreshold(r.id, r.min_stock_threshold)}
+                        className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700"
+                      >
+                        Min +5
+                      </button>
+                    </>
+                  ) : null}
                   <button
                     type="button"
-                    onClick={() => void handleAdjust(r.variant_id, 'INWARD', 10, 'Quick inward +10')}
-                    className="rounded-xl bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100"
+                    onClick={() => void toggleVariantAvailability(r.variant_id, r.variant?.is_active ?? true)}
+                    className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-700"
                   >
-                    +10 Inward
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleAdjust(r.variant_id, 'REDUCTION', -1, 'Manual reduction')}
-                    className="rounded-xl bg-slate-100 px-2.5 py-1.5 text-[11px] font-bold text-slate-700"
-                  >
-                    -1
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleAdjust(r.variant_id, 'DAMAGED', 1, 'Damaged stock')}
-                    className="inline-flex items-center gap-1 rounded-xl bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-700"
-                  >
-                    <AlertTriangle className="h-3 w-3" />
-                    Damaged
+                    {r.variant?.is_active === false ? 'Restore' : 'Mark OOS'}
                   </button>
                 </div>
               </div>

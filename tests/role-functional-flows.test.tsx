@@ -9,6 +9,7 @@ import {
   type UserCapabilities,
 } from '@/features/auth';
 import { SupportPage } from '@/pages/SupportPage/ui/SupportPage';
+import { ProfilePage } from '@/pages/ProfilePage/ui/ProfilePage';
 import { AdminWorkspacePage } from '@/pages/workspaces/AdminWorkspacePage';
 import { DeliveryWorkspacePage } from '@/pages/workspaces/DeliveryWorkspacePage';
 import { FinanceWorkspacePage } from '@/pages/workspaces/FinanceWorkspacePage';
@@ -233,10 +234,19 @@ beforeEach(() => {
       { id: 'ful-1', service_slug: 'grocery', delivery_mode: 'CONSOLIDATED', fulfillment_status: 'PACKED' },
       { id: 'ful-2', service_slug: 'vegetables_fruits', delivery_mode: 'CONSOLIDATED', fulfillment_status: 'PACKED' },
     ],
+    user_roles: [
+      {
+        id: 'ur-1',
+        user_id: 'usr-2',
+        is_active: true,
+        role: { code: 'INVENTORY_MANAGER', name: 'Inventory Manager' },
+      },
+    ],
     support_tickets: [
       {
         id: 'tkt-1',
         ticket_number: 'TKT-001',
+        order_id: 'ord-12345678',
         category: 'ORDER_ISSUE',
         subject: 'Missing tomato bag',
         status: 'OPEN',
@@ -265,7 +275,15 @@ beforeEach(() => {
         created_at: new Date().toISOString(),
       },
     ],
-    financial_journals: [],
+    financial_journals: [
+      {
+        id: 'jrn-1',
+        journal_number: 'JRN-1001',
+        description: 'COD Clearing Entry',
+        reference_type: 'ORDER_SETTLEMENT',
+        posted_at: new Date().toISOString(),
+      },
+    ],
   };
 });
 
@@ -466,6 +484,67 @@ describe('Each OoruLo Role — Logged-In Functional Execution', () => {
               { account_code: '4010', debit_paise: 0, credit_paise: 10000 },
             ],
           }),
+        }),
+      );
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: /Create Reversal/i }));
+    await waitFor(() => {
+      expect(rpcCalls).toContainEqual(
+        expect.objectContaining({
+          fn: 'post_financial_journal_atomic',
+          args: expect.objectContaining({ p_reversal_of_id: 'jrn-1' }),
+        }),
+      );
+    });
+  });
+
+  it('enforces granular permissions: CATALOG_MANAGER creates catalog without INVENTORY_ADJUST; ADMIN revokes roles; SUPER_ADMIN configures radius', async () => {
+    loginAs(['CATALOG_MANAGER']);
+    const { unmount } = renderWithQuery(<InventoryWorkspacePage />);
+    expect(await screen.findByText(/Nandini Milk/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /\+10 Inward/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Add Product/i })).toBeInTheDocument();
+    unmount();
+
+    loginAs(['ADMIN']);
+    const { unmount: unmountAdmin } = renderWithQuery(<AdminWorkspacePage />);
+    fireEvent.click(screen.getByRole('button', { name: /Users & Roles/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }));
+    await waitFor(() => {
+      expect(tableOps).toContainEqual(expect.objectContaining({ table: 'user_roles', op: 'update' }));
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Platform Config/i }));
+    expect(screen.getByRole('button', { name: /Save Radius/i })).toBeDisabled();
+    unmountAdmin();
+
+    loginAs(['SUPER_ADMIN']);
+    renderWithQuery(<AdminWorkspacePage />);
+    fireEvent.click(screen.getByRole('button', { name: /Platform Config/i }));
+    expect(screen.getByRole('button', { name: /Save Radius/i })).not.toBeDisabled();
+  });
+
+  it('completes Workflow E (Support escalate + refund initiate) and CUSTOMER Profile edit', async () => {
+    loginAs(['CUSTOMER_SUPPORT']);
+    const { unmount } = renderWithQuery(<SupportDeskPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /Escalate/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Initiate Refund/i }));
+    await waitFor(() => {
+      expect(tableOps).toContainEqual(expect.objectContaining({ table: 'refunds', op: 'insert' }));
+    });
+    unmount();
+
+    loginAs(['CUSTOMER']);
+    renderWithQuery(<ProfilePage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByPlaceholderText('Full Name'), { target: { value: 'Updated Customer' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Profile/i }));
+    await waitFor(() => {
+      expect(tableOps).toContainEqual(
+        expect.objectContaining({
+          table: 'profiles',
+          op: 'update',
+          payload: expect.objectContaining({ full_name: 'Updated Customer' }),
         }),
       );
     });
