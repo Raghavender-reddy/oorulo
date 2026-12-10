@@ -52,7 +52,9 @@ export function parseBulkProductCsv(csvText: string): BulkCsvProductRow[] {
 
   const rows: BulkCsvProductRow[] = [];
   for (let i = 1; i < lines.length; i++) {
-    const cols = lines[i].split(',').map((c) => c.trim());
+    const line = lines[i];
+    if (!line) continue;
+    const cols = line.split(',').map((c) => c.trim());
     if (cols.length < 6 || !cols[0] || !cols[1]) continue;
     const mrpPaise = Math.max(0, Math.round(Number(cols[4]) * 100));
     const sellingPricePaise = Math.max(0, Math.round(Number(cols[5]) * 100));
