@@ -110,25 +110,7 @@ export async function lookupBarcodeAcrossSources(
     // Continue to external sources if query fails offline
   }
 
-  // 2. Try Supabase Edge Function (if deployed, includes server-side UPCitemdb)
-  try {
-    const { data: edgeData, error: edgeErr } = await client.functions.invoke('barcode-lookup', {
-      body: { barcode: cleanBarcode },
-    });
-    if (!edgeErr && edgeData?.found && edgeData?.draft) {
-      return {
-        source: (edgeData.source as BarcodeLookupOutcome['source']) ?? 'OPEN_FOOD_FACTS',
-        found: true,
-        requiresReview: true,
-        barcode: cleanBarcode,
-        draft: edgeData.draft as ExternalProductDraft,
-      };
-    }
-  } catch {
-    // Edge Function optional; fall through to direct CORS Open*Facts APIs
-  }
-
-  // 3. Direct parallel CORS lookup across Open Food Facts, Open Beauty Facts & Open Products Facts
+  // 2. Direct parallel CORS lookup across Open Food Facts, Open Beauty Facts & Open Products Facts
   const results = await Promise.allSettled([
     fetchOpenFactsProduct('https://world.openfoodfacts.org', 'OPEN_FOOD_FACTS', cleanBarcode),
     fetchOpenFactsProduct('https://world.openbeautyfacts.org', 'OPEN_BEAUTY_FACTS', cleanBarcode),
@@ -145,6 +127,24 @@ export async function lookupBarcodeAcrossSources(
         draft: r.value,
       };
     }
+  }
+
+  // 3. Optional Supabase Edge Function fallback (if deployed, handles server-side UPCitemdb)
+  try {
+    const { data: edgeData, error: edgeErr } = await client.functions.invoke('barcode-lookup', {
+      body: { barcode: cleanBarcode },
+    });
+    if (!edgeErr && edgeData?.found && edgeData?.draft) {
+      return {
+        source: (edgeData.source as BarcodeLookupOutcome['source']) ?? 'UPC_ITEM_DB',
+        found: true,
+        requiresReview: true,
+        barcode: cleanBarcode,
+        draft: edgeData.draft as ExternalProductDraft,
+      };
+    }
+  } catch {
+    // Edge Function optional; fall through cleanly
   }
 
   return { source: 'NONE', found: false, requiresReview: true, barcode: cleanBarcode };
@@ -191,11 +191,15 @@ export async function searchWebProducts(query: string): Promise<ExternalProductD
     for (const h of json.hits ?? []) {
       const name = (h.product_name || h.generic_name || '').trim();
       if (!name) continue;
-      const brandStr = Array.isArray(h.brands) ? h.brands.join(', ') : (h.brands ?? '');
+      const rawBrands = Array.isArray(h.brands) ? h.brands : (h.brands ?? '').split(',');
+      const brandStr = rawBrands
+        .map((b) => b.trim().replace(/^[a-z]{2}:/i, ''))
+        .filter(Boolean)
+        .join(', ');
       list.push({
         barcode: h.code || undefined,
         name,
-        brandName: brandStr.trim(),
+        brandName: brandStr,
         packageSize: (h.quantity || '1 unit').trim(),
         description: '',
         imageUrl: h.image_front_small_url || h.image_front_url || h.image_url || null,

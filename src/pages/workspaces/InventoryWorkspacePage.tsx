@@ -145,16 +145,12 @@ export function InventoryWorkspacePage() {
   const applyExternalDraft = (draft: ExternalProductDraft, fallbackBarcode?: string) => {
     const resolvedBarcode = (draft.barcode ?? fallbackBarcode ?? '').trim();
     setProductName(draft.name);
-    if (draft.packageSize) {
-      setPackageSize(draft.packageSize);
-    }
+    setPackageSize(draft.packageSize || '1 unit');
     if (resolvedBarcode) {
       setBarcode(resolvedBarcode);
     }
-    if (draft.imageUrl) {
-      setImageUrl(draft.imageUrl);
-    }
-    setSku((prev) => prev.trim() || suggestSkuFromName(draft.name, resolvedBarcode));
+    setImageUrl(draft.imageUrl);
+    setSku(suggestSkuFromName(draft.name, resolvedBarcode));
     const sourceLabel = draft.source.replace(/_/g, ' ');
     setFeedback(
       `Loaded "${draft.name}" from ${sourceLabel}. Review SKU, MRP, Selling Price, and Stock before saving.`,
