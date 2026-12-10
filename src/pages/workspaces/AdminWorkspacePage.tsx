@@ -649,7 +649,8 @@ export function AdminWorkspacePage() {
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-              <h2 className="text-sm font-extrabold text-slate-900">Categories (Create / Enable / Delete)</h2>
+              <h2 className="text-sm font-extrabold text-slate-900">Categories</h2>
+              <p className="text-[11px] text-slate-500">Create, enable/disable, or delete categories.</p>
               <form onSubmit={createCategory} className="flex gap-2">
                 <input
                   type="text"
@@ -694,7 +695,8 @@ export function AdminWorkspacePage() {
             </div>
 
             <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-              <h2 className="text-sm font-extrabold text-slate-900">Brands (Create / Enable / Delete)</h2>
+              <h2 className="text-sm font-extrabold text-slate-900">Brands</h2>
+              <p className="text-[11px] text-slate-500">Create, enable/disable, or delete brands.</p>
               <form onSubmit={createBrand} className="flex gap-2">
                 <input
                   type="text"
