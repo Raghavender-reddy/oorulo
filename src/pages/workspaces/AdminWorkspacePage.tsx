@@ -647,21 +647,21 @@ export function AdminWorkspacePage() {
               Configure the default <code>ST_DWithin</code> delivery radius (10 km = 10000 m).{' '}
               {capabilities.roles.includes('SUPER_ADMIN')
                 ? 'Super Admin config enabled.'
-                : 'System config edits require SUPER_ADMIN or ADMIN role.'}
+                : 'System config edits require SUPER_ADMIN role.'}
             </p>
             <div className="flex gap-2">
               <input
                 type="number"
                 min="1000"
                 step="500"
-                disabled={!capabilities.isAdmin}
+                disabled={!capabilities.roles.includes('SUPER_ADMIN')}
                 value={serviceRadiusMeters}
                 onChange={(e) => setServiceRadiusMeters(e.target.value)}
                 className="rounded-xl border border-slate-200 px-3 py-2 text-xs disabled:bg-slate-100"
               />
               <button
                 type="submit"
-                disabled={!capabilities.isAdmin}
+                disabled={!capabilities.roles.includes('SUPER_ADMIN')}
                 className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
               >
                 Save Radius (m)

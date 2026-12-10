@@ -80,38 +80,57 @@ function makeQb(table: string) {
   return builder;
 }
 
+const mockSupabaseClient = {
+  auth: {
+    getSession: async () => ({
+      data: { session: { user: { id: 'u-qa-1' } } },
+      error: null,
+    }),
+  },
+  from: (table: string) => makeQb(table),
+  rpc: async (fn: string, args: Record<string, unknown>) => {
+    rpcCalls.push({ fn, args });
+    if (fn === 'cleanup_qa_simulation_data') {
+      return { data: { products: 2, coupons: 1 }, error: null };
+    }
+    return { data: true, error: null };
+  },
+  functions: {
+    invoke: async () => ({ data: null, error: new Error('Not deployed') }),
+  },
+  channel: () => {
+    const ch = {
+      subscribe: (cb: (status: string) => void) => {
+        cb('SUBSCRIBED');
+        return ch;
+      },
+    };
+    return ch;
+  },
+  removeChannel: async () => 'ok',
+};
+
 vi.mock('@/shared/lib/supabase', () => ({
   isSupabaseConfigured: () => true,
-  getSupabaseClient: () => ({
-    auth: {
-      getSession: async () => ({
-        data: { session: { user: { id: 'u-qa-1' } } },
-        error: null,
-      }),
-    },
-    from: (table: string) => makeQb(table),
-    rpc: async (fn: string, args: Record<string, unknown>) => {
-      rpcCalls.push({ fn, args });
-      if (fn === 'cleanup_qa_simulation_data') {
-        return { data: { products: 2, coupons: 1 }, error: null };
-      }
-      return { data: true, error: null };
-    },
-    functions: {
-      invoke: async () => ({ data: null, error: new Error('Not deployed') }),
-    },
-    channel: () => {
-      const ch = {
-        subscribe: (cb: (status: string) => void) => {
-          cb('SUBSCRIBED');
-          return ch;
-        },
-      };
-      return ch;
-    },
-    removeChannel: async () => 'ok',
-  }),
+  getSupabaseClient: () => mockSupabaseClient,
 }));
+
+vi.mock('leaflet', () => {
+  const mapObj = {
+    setView: () => mapObj,
+    on: () => mapObj,
+    invalidateSize: () => {},
+    remove: () => {},
+  };
+  const layerObj = { addTo: () => layerObj, setLatLng: () => {} };
+  return {
+    default: {
+      map: () => mapObj,
+      tileLayer: () => layerObj,
+      circleMarker: () => layerObj,
+    },
+  };
+});
 
 let currentCaps: UserCapabilities = computeCapabilitiesFromContext({
   profileRole: 'SUPER_ADMIN',

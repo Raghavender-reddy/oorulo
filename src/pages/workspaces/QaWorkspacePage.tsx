@@ -102,19 +102,26 @@ export function QaWorkspacePage() {
 
   // Load persisted scenario disable flags from Supabase when online
   useEffect(() => {
-    if (!user || !canAccessQa || !isSupabaseConfigured()) return;
+    if (!user?.id || !canAccessQa || !isSupabaseConfigured()) return;
+    let active = true;
     void client
       .from('qa_scenario_configs')
       .select('scenario_id, is_enabled')
       .then(({ data }) => {
-        if (!data) return;
+        if (!active || !data) return;
         const map: Record<string, boolean> = {};
         for (const r of data as Array<{ scenario_id: string; is_enabled: boolean }>) {
           if (!r.is_enabled) map[r.scenario_id] = true;
         }
-        setDisabledIds((prev) => ({ ...prev, ...map }));
+        if (Object.keys(map).length > 0) {
+          setDisabledIds((prev) => ({ ...prev, ...map }));
+        }
       });
-  }, [user, canAccessQa, client]);
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, canAccessQa]);
 
   const historyQuery = useQuery({
     queryKey: ['qa-ws', 'history'],
