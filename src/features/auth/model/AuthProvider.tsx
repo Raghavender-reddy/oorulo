@@ -177,7 +177,10 @@ function readStoredPrefs(userId: string): StoredWorkspacePrefs | null {
 }
 
 export function computeDefaultVisiblePages(
-  caps: Pick<UserCapabilities, 'isSeller' | 'isAdmin'>,
+  caps: Pick<
+    UserCapabilities,
+    'isBuyer' | 'isSeller' | 'isAdmin' | 'hasMultipleRoles' | 'adminTownIds' | 'ownedShopCount'
+  >,
 ): VisibleNavPages {
   return {
     orders: true,
