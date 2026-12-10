@@ -1,0 +1,231 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  computeCapabilitiesFromContext,
+  type OoruLoRoleCode,
+  type UserCapabilities,
+} from '@/features/auth';
+import { BarcodeScannerModal } from '@/features/barcode-scanner/ui/BarcodeScannerModal';
+import { LegalPage } from '@/pages/LegalPage/ui/LegalPage';
+import { NotificationsPage } from '@/pages/NotificationsPage/ui/NotificationsPage';
+import { SupportPage } from '@/pages/SupportPage/ui/SupportPage';
+import { AdminWorkspacePage } from '@/pages/workspaces/AdminWorkspacePage';
+import { DeliveryWorkspacePage } from '@/pages/workspaces/DeliveryWorkspacePage';
+import { FinanceWorkspacePage } from '@/pages/workspaces/FinanceWorkspacePage';
+import { InventoryWorkspacePage } from '@/pages/workspaces/InventoryWorkspacePage';
+import { SupportDeskPage } from '@/pages/workspaces/SupportDeskPage';
+import { WarehouseWorkspacePage } from '@/pages/workspaces/WarehouseWorkspacePage';
+
+let mockCapabilities: UserCapabilities = computeCapabilitiesFromContext({
+  profileRole: 'BUYER',
+  adminTownIds: [],
+  ownedShopCount: 0,
+  roleCodes: ['CUSTOMER'],
+});
+
+let mockUser: { id: string; email: string } | null = {
+  id: 'u-test-1',
+  email: 'staff@oorulo.in',
+};
+
+const mockOpenAuthModal = vi.fn();
+const mockOpenWorkspaceModal = vi.fn();
+
+vi.mock('@/features/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/auth')>();
+  return {
+    ...actual,
+    useAuth: () => ({
+      user: mockUser,
+      session: null,
+      profile: {
+        id: mockUser?.id ?? 'u-test-1',
+        full_name: 'Test Staff',
+        phone: '9876543210',
+        email: mockUser?.email ?? 'staff@oorulo.in',
+        role: 'BUYER',
+        preferred_town_id: null,
+      },
+      capabilities: mockCapabilities,
+      activeWorkspace: 'buyer',
+      visibleNavPages: {
+        orders: true,
+        saved: true,
+        map: true,
+        seller: false,
+        admin: false,
+      },
+      isWorkspaceModalOpen: false,
+      isLoading: false,
+      isAuthModalOpen: false,
+      authModalDefaultMode: 'signin',
+      openAuthModal: mockOpenAuthModal,
+      closeAuthModal: vi.fn(),
+      openWorkspaceModal: mockOpenWorkspaceModal,
+      closeWorkspaceModal: vi.fn(),
+      applyWorkspacePreferences: vi.fn(),
+      signInWithPassword: vi.fn(),
+      signUpWithPassword: vi.fn(),
+      signOut: vi.fn(),
+      refreshProfile: vi.fn(),
+      updatePreferredTown: vi.fn(),
+    }),
+  };
+});
+
+vi.mock('@/features/town-discovery', () => ({
+  useTownContext: () => ({
+    activeTown: { id: 't-1', name: 'Anand', slug: 'anand' },
+    launchedTowns: [{ id: 't-1', name: 'Anand', slug: 'anand' }],
+    setSwitcherOpen: vi.fn(),
+  }),
+}));
+
+function renderWithProviders(ui: React.ReactElement) {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function setRole(roles: OoruLoRoleCode[], profileRole = 'BUYER') {
+  mockUser = { id: 'u-test-1', email: 'staff@oorulo.in' };
+  mockCapabilities = computeCapabilitiesFromContext({
+    profileRole,
+    adminTownIds: [],
+    ownedShopCount: 0,
+    roleCodes: roles,
+  });
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe('OoruLo Screens — Role-Based Access & Functionality', () => {
+  it('blocks standard CUSTOMER from all 6 staff workspaces', () => {
+    setRole(['CUSTOMER']);
+
+    const workspaces = [
+      { ui: <AdminWorkspacePage />, title: 'OoruLo Admin Workspace' },
+      { ui: <InventoryWorkspacePage />, title: 'OoruLo Inventory Workspace' },
+      { ui: <WarehouseWorkspacePage />, title: 'OoruLo Warehouse Operations' },
+      { ui: <DeliveryWorkspacePage />, title: 'OoruLo Delivery Fleet Workspace' },
+      { ui: <SupportDeskPage />, title: 'OoruLo Customer Support Desk' },
+      { ui: <FinanceWorkspacePage />, title: 'OoruLo Finance & Reconciliation' },
+    ];
+
+    for (const ws of workspaces) {
+      const { unmount } = renderWithProviders(ws.ui);
+      expect(screen.getByText(ws.title)).toBeInTheDocument();
+      expect(
+        screen.getByText(/does not currently hold the required role/i),
+      ).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('allows ADMIN / OPERATIONS_MANAGER into AdminWorkspacePage and switches tabs', () => {
+    setRole(['ADMIN']);
+    renderWithProviders(<AdminWorkspacePage />);
+    expect(screen.getByText('Enabled Services')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Users & Roles/i }));
+    expect(screen.getByText(/Assign Staff \/ Multi-Role Access/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Coupons/i }));
+    expect(screen.getByRole('button', { name: /Create Coupon/i })).toBeInTheDocument();
+  });
+
+  it('allows INVENTORY_MANAGER & CATALOG_MANAGER into InventoryWorkspacePage and switches tabs', () => {
+    setRole(['INVENTORY_MANAGER']);
+    renderWithProviders(<InventoryWorkspacePage />);
+    expect(screen.getByText('Variants')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Add Product/i }));
+    expect(screen.getByText(/Create Product & Variant/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Bulk CSV/i }));
+    expect(screen.getByText(/Bulk CSV Product Upload/i)).toBeInTheDocument();
+
+    // Verify Finance is still blocked for INVENTORY_MANAGER
+    cleanup();
+    renderWithProviders(<FinanceWorkspacePage />);
+    expect(
+      screen.getByText(/does not currently hold the required role/i),
+    ).toBeInTheDocument();
+  });
+
+  it('allows WAREHOUSE_MANAGER & PICKER_PACKER into WarehouseWorkspacePage', () => {
+    setRole(['PICKER_PACKER']);
+    renderWithProviders(<WarehouseWorkspacePage />);
+    expect(screen.getByText('Warehouse Operations')).toBeInTheDocument();
+    expect(
+      screen.getByText(/No active pick & pack tasks in queue right now/i),
+    ).toBeInTheDocument();
+  });
+
+  it('allows DELIVERY_PARTNER & DELIVERY_SUPERVISOR into DeliveryWorkspacePage', () => {
+    setRole(['DELIVERY_PARTNER']);
+    renderWithProviders(<DeliveryWorkspacePage />);
+    expect(screen.getByText('Delivery Fleet Workspace')).toBeInTheDocument();
+    expect(screen.getByText(/No delivery runs assigned yet/i)).toBeInTheDocument();
+  });
+
+  it('allows CUSTOMER_SUPPORT into SupportDeskPage', () => {
+    setRole(['CUSTOMER_SUPPORT']);
+    renderWithProviders(<SupportDeskPage />);
+    expect(screen.getByText('Customer Support Desk')).toBeInTheDocument();
+  });
+
+  it('allows FINANCE_MANAGER into FinanceWorkspacePage and switches tabs', () => {
+    setRole(['FINANCE_MANAGER']);
+    renderWithProviders(<FinanceWorkspacePage />);
+    expect(screen.getByText('Settled / Collected')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Journals/i }));
+    expect(screen.getByRole('button', { name: /Post Balanced Journal/i })).toBeInTheDocument();
+  });
+
+  it('renders Customer Support, Notifications, and Terms & Privacy screens', () => {
+    setRole(['CUSTOMER']);
+
+    renderWithProviders(<SupportPage />);
+    expect(screen.getByText('Customer Support')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Submit Ticket/i })).toBeInTheDocument();
+    cleanup();
+
+    renderWithProviders(<NotificationsPage />);
+    expect(screen.getByText('Notifications')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Enable Push/i })).toBeInTheDocument();
+    cleanup();
+
+    renderWithProviders(<LegalPage />);
+    expect(screen.getByText(/OoruLo Terms & Privacy/i)).toBeInTheDocument();
+  });
+
+  it('supports manual barcode entry in BarcodeScannerModal', () => {
+    const onDetected = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <BarcodeScannerModal isOpen={true} onClose={onClose} onDetected={onDetected} />,
+    );
+
+    const input = screen.getByPlaceholderText(/Enter 8-13 digit barcode/i);
+    fireEvent.change(input, { target: { value: '8901234567890' } });
+    fireEvent.click(screen.getByRole('button', { name: /Use Barcode/i }));
+
+    expect(onDetected).toHaveBeenCalledWith({
+      code: '8901234567890',
+      format: 'EAN_13',
+    });
+    expect(onClose).toHaveBeenCalled();
+  });
+});
