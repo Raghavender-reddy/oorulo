@@ -2,8 +2,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   Cog,
+  FolderTree,
+  Package,
   Plus,
   ShieldCheck,
+  Sliders,
   Tag,
   Users,
 } from 'lucide-react';
@@ -15,7 +18,7 @@ import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
-type AdminTab = 'overview' | 'services' | 'roles' | 'coupons' | 'audit';
+type AdminTab = 'overview' | 'services' | 'catalog' | 'orders' | 'roles' | 'coupons' | 'platform' | 'audit';
 
 interface ServiceRow {
   readonly id: string;
@@ -70,6 +73,51 @@ export function AdminWorkspacePage() {
   const [couponCode, setCouponCode] = useState('');
   const [couponTitle, setCouponTitle] = useState('');
   const [couponValue, setCouponValue] = useState('50');
+  const [brandName, setBrandName] = useState('');
+  const [categoryName, setCategoryName] = useState('');
+  const [serviceRadiusMeters, setServiceRadiusMeters] = useState('10000');
+
+  const ordersQuery = useQuery({
+    queryKey: ['admin-ws', 'orders'],
+    enabled: Boolean(user && capabilities.isAdmin && tab === 'orders'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('orders')
+        .select('id, order_number, status, payment_method, payment_status, total_paise, created_at')
+        .order('created_at', { ascending: false })
+        .limit(40);
+      if (error) throw error;
+      return (data ?? []) as Array<{
+        id: string;
+        order_number: string;
+        status: string;
+        payment_method: string;
+        payment_status: string;
+        total_paise: number;
+        created_at: string;
+      }>;
+    },
+  });
+
+  const brandsQuery = useQuery({
+    queryKey: ['admin-ws', 'brands'],
+    enabled: Boolean(user && capabilities.isAdmin && tab === 'catalog'),
+    queryFn: async () => {
+      const { data, error } = await client.from('brands').select('id, name, slug, is_active').order('name');
+      if (error) throw error;
+      return (data ?? []) as Array<{ id: string; name: string; slug: string; is_active: boolean }>;
+    },
+  });
+
+  const categoriesQuery = useQuery({
+    queryKey: ['admin-ws', 'categories'],
+    enabled: Boolean(user && capabilities.isAdmin && tab === 'catalog'),
+    queryFn: async () => {
+      const { data, error } = await client.from('categories').select('id, name, slug, is_active').order('sort_order');
+      if (error) throw error;
+      return (data ?? []) as Array<{ id: string; name: string; slug: string; is_active: boolean }>;
+    },
+  });
 
   const servicesQuery = useQuery({
     queryKey: ['admin-ws', 'services'],
@@ -212,11 +260,53 @@ export function AdminWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'coupons'] });
   };
 
+  const createBrand = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!brandName.trim()) return;
+    const slug = brandName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const { error } = await client.from('brands').insert({ name: brandName.trim(), slug, is_active: true });
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setBrandName('');
+    setFeedback('Brand added.');
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'brands'] });
+  };
+
+  const createCategory = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!categoryName.trim()) return;
+    const slug = categoryName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const { error } = await client.from('categories').insert({ name: categoryName.trim(), slug, is_active: true });
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setCategoryName('');
+    setFeedback('Category added.');
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'categories'] });
+  };
+
+  const saveRadiusConfig = async (e: FormEvent) => {
+    e.preventDefault();
+    const radius = Math.max(1000, Number.parseInt(serviceRadiusMeters, 10) || 10000);
+    const { error } = await client.from('platform_settings').upsert({
+      key: 'default_serviceability_radius_meters',
+      value: radius,
+      updated_by: user.id,
+    });
+    setFeedback(error ? error.message : `Default PostGIS serviceability radius updated to ${radius}m.`);
+  };
+
   const tabs: ReadonlyArray<{ id: AdminTab; label: string; icon: typeof ShieldCheck }> = [
     { id: 'overview', label: 'Overview', icon: ShieldCheck },
     { id: 'services', label: 'Services', icon: Cog },
+    { id: 'catalog', label: 'Catalog', icon: FolderTree },
+    { id: 'orders', label: 'Orders', icon: Package },
     { id: 'roles', label: 'Users & Roles', icon: Users },
     { id: 'coupons', label: 'Coupons', icon: Tag },
+    { id: 'platform', label: 'Platform Config', icon: Sliders },
     { id: 'audit', label: 'Audit Logs', icon: Activity },
   ];
 
@@ -308,6 +398,105 @@ export function AdminWorkspacePage() {
             </div>
           ))}
         </div>
+      ) : null}
+
+      {tab === 'catalog' ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+            <h2 className="text-sm font-extrabold text-slate-900">Categories</h2>
+            <form onSubmit={createCategory} className="flex gap-2">
+              <input
+                type="text"
+                required
+                value={categoryName}
+                onChange={(e) => setCategoryName(e.target.value)}
+                placeholder="New category name"
+                className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <button type="submit" className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white">
+                Add
+              </button>
+            </form>
+            <div className="space-y-1.5 text-xs">
+              {(categoriesQuery.data ?? []).map((c) => (
+                <div key={c.id} className="flex justify-between rounded-xl bg-slate-50 px-3 py-2">
+                  <span className="font-bold text-slate-800">{c.name}</span>
+                  <span className="text-[10px] text-slate-500">{c.slug}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+            <h2 className="text-sm font-extrabold text-slate-900">Brands</h2>
+            <form onSubmit={createBrand} className="flex gap-2">
+              <input
+                type="text"
+                required
+                value={brandName}
+                onChange={(e) => setBrandName(e.target.value)}
+                placeholder="New brand name"
+                className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <button type="submit" className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white">
+                Add
+              </button>
+            </form>
+            <div className="space-y-1.5 text-xs">
+              {(brandsQuery.data ?? []).map((b) => (
+                <div key={b.id} className="flex justify-between rounded-xl bg-slate-50 px-3 py-2">
+                  <span className="font-bold text-slate-800">{b.name}</span>
+                  <span className="text-[10px] text-slate-500">{b.slug}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {tab === 'orders' ? (
+        <div className="space-y-2">
+          {(ordersQuery.data ?? []).map((o) => (
+            <div
+              key={o.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
+            >
+              <div>
+                <p className="font-extrabold text-slate-900">
+                  #{o.order_number} • {formatPaiseToInr(o.total_paise)}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {o.payment_method} ({o.payment_status}) • {new Date(o.created_at).toLocaleString('en-IN')}
+                </p>
+              </div>
+              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                {o.status}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {tab === 'platform' ? (
+        <form onSubmit={saveRadiusConfig} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <h2 className="text-sm font-extrabold text-slate-900">PostGIS Serviceability &amp; Platform Config</h2>
+          <p className="text-[11px] text-slate-500">
+            Configure the default <code>ST_DWithin</code> delivery radius (10 km = 10000 m).
+          </p>
+          <div className="flex gap-2">
+            <input
+              type="number"
+              min="1000"
+              step="500"
+              value={serviceRadiusMeters}
+              onChange={(e) => setServiceRadiusMeters(e.target.value)}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <button type="submit" className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white">
+              Save Radius (m)
+            </button>
+          </div>
+        </form>
       ) : null}
 
       {tab === 'roles' ? (

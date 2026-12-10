@@ -1541,6 +1541,45 @@ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
+-- Fix GoTrue nullable string fields on SQL-seeded demo accounts in 004_seed_makthal_and_towns.sql
+-- so Supabase Auth signInWithPassword never fails with "Database error querying schema".
+UPDATE auth.users
+SET
+  confirmation_token = COALESCE(confirmation_token, ''),
+  recovery_token = COALESCE(recovery_token, ''),
+  email_change_token_new = COALESCE(email_change_token_new, ''),
+  email_change = COALESCE(email_change, ''),
+  phone_change = COALESCE(phone_change, ''),
+  phone_change_token = COALESCE(phone_change_token, ''),
+  email_change_token_current = COALESCE(email_change_token_current, ''),
+  reauthentication_token = COALESCE(reauthentication_token, '')
+WHERE email LIKE '%@oorulo.local';
+
+INSERT INTO auth.identities (
+  id,
+  user_id,
+  identity_data,
+  provider,
+  provider_id,
+  last_sign_in_at,
+  created_at,
+  updated_at
+)
+SELECT
+  gen_random_uuid(),
+  u.id,
+  jsonb_build_object('sub', u.id::text, 'email', u.email),
+  'email',
+  u.id::text,
+  now(),
+  now(),
+  now()
+FROM auth.users u
+WHERE u.email LIKE '%@oorulo.local'
+  AND NOT EXISTS (
+    SELECT 1 FROM auth.identities i WHERE i.user_id = u.id AND i.provider = 'email'
+  );
+
 -- Grants for authenticated role
 GRANT SELECT ON public.roles, public.permissions, public.services, public.service_configs, public.brands, public.categories, public.products, public.product_variants, public.product_barcodes, public.product_images, public.warehouses, public.inventory, public.coupons TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_roles, public.service_configs, public.platform_settings, public.products, public.product_variants, public.product_barcodes, public.product_images, public.inventory, public.inventory_batches, public.order_pick_tasks, public.order_pick_items, public.packing_tasks, public.handover_records, public.delivery_partners, public.delivery_runs, public.delivery_run_fulfillments, public.delivery_stops, public.delivery_location_updates, public.support_tickets, public.support_messages, public.notifications, public.payments, public.refunds, public.order_fulfillments, public.coupons, public.coupon_redemptions TO authenticated;

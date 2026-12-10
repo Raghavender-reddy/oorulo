@@ -3,14 +3,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  computeCapabilitiesFromContext,
-  type OoruLoRoleCode,
-  type UserCapabilities,
-} from '@/features/auth';
+import { computeCapabilitiesFromContext, type OoruLoRoleCode, type UserCapabilities } from '@/features/auth';
 import { BarcodeScannerModal } from '@/features/barcode-scanner/ui/BarcodeScannerModal';
+import { useCartStore } from '@/features/cart';
 import { LegalPage } from '@/pages/LegalPage/ui/LegalPage';
 import { NotificationsPage } from '@/pages/NotificationsPage/ui/NotificationsPage';
+import { LiveOrderTrackingCard } from '@/pages/OrdersPage/ui/LiveOrderTrackingCard';
 import { SupportPage } from '@/pages/SupportPage/ui/SupportPage';
 import { AdminWorkspacePage } from '@/pages/workspaces/AdminWorkspacePage';
 import { DeliveryWorkspacePage } from '@/pages/workspaces/DeliveryWorkspacePage';
@@ -18,6 +16,7 @@ import { FinanceWorkspacePage } from '@/pages/workspaces/FinanceWorkspacePage';
 import { InventoryWorkspacePage } from '@/pages/workspaces/InventoryWorkspacePage';
 import { SupportDeskPage } from '@/pages/workspaces/SupportDeskPage';
 import { WarehouseWorkspacePage } from '@/pages/workspaces/WarehouseWorkspacePage';
+import { CartDrawer } from '@/widgets/CartDrawer';
 
 let mockCapabilities: UserCapabilities = computeCapabilitiesFromContext({
   profileRole: 'BUYER',
@@ -80,6 +79,7 @@ vi.mock('@/features/town-discovery', () => ({
   useTownContext: () => ({
     activeTown: { id: 't-1', name: 'Anand', slug: 'anand' },
     launchedTowns: [{ id: 't-1', name: 'Anand', slug: 'anand' }],
+    userCoords: null,
     setSwitcherOpen: vi.fn(),
   }),
 }));
@@ -133,10 +133,17 @@ describe('OoruLo Screens — Role-Based Access & Functionality', () => {
     }
   });
 
-  it('allows ADMIN / OPERATIONS_MANAGER into AdminWorkspacePage and switches tabs', () => {
+  it('allows ADMIN / OPERATIONS_MANAGER into AdminWorkspacePage and switches all tabs', () => {
     setRole(['ADMIN']);
     renderWithProviders(<AdminWorkspacePage />);
     expect(screen.getByText('Enabled Services')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Catalog/i }));
+    expect(screen.getByText('Categories')).toBeInTheDocument();
+    expect(screen.getByText('Brands')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Platform Config/i }));
+    expect(screen.getByRole('button', { name: /Save Radius/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Users & Roles/i }));
     expect(screen.getByText(/Assign Staff \/ Multi-Role Access/i)).toBeInTheDocument();
@@ -164,20 +171,29 @@ describe('OoruLo Screens — Role-Based Access & Functionality', () => {
     ).toBeInTheDocument();
   });
 
-  it('allows WAREHOUSE_MANAGER & PICKER_PACKER into WarehouseWorkspacePage', () => {
+  it('allows WAREHOUSE_MANAGER & PICKER_PACKER into WarehouseWorkspacePage tabs', () => {
     setRole(['PICKER_PACKER']);
     renderWithProviders(<WarehouseWorkspacePage />);
     expect(screen.getByText('Warehouse Operations')).toBeInTheDocument();
     expect(
       screen.getByText(/No active pick & pack tasks in queue right now/i),
     ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Goods Receiving/i }));
+    expect(screen.getByRole('button', { name: /Confirm Goods Receipt/i })).toBeInTheDocument();
   });
 
-  it('allows DELIVERY_PARTNER & DELIVERY_SUPERVISOR into DeliveryWorkspacePage', () => {
+  it('allows DELIVERY_PARTNER vs DELIVERY_SUPERVISOR scoped controls in DeliveryWorkspacePage', () => {
     setRole(['DELIVERY_PARTNER']);
-    renderWithProviders(<DeliveryWorkspacePage />);
+    const { unmount } = renderWithProviders(<DeliveryWorkspacePage />);
     expect(screen.getByText('Delivery Fleet Workspace')).toBeInTheDocument();
-    expect(screen.getByText(/No delivery runs assigned yet/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Dispatch & Consolidate/i })).not.toBeInTheDocument();
+    unmount();
+
+    setRole(['DELIVERY_SUPERVISOR']);
+    renderWithProviders(<DeliveryWorkspacePage />);
+    fireEvent.click(screen.getByRole('button', { name: /Dispatch & Consolidate/i }));
+    expect(screen.getByRole('button', { name: /Assign Delivery Run/i })).toBeInTheDocument();
   });
 
   it('allows CUSTOMER_SUPPORT into SupportDeskPage', () => {
@@ -228,5 +244,48 @@ describe('OoruLo Screens — Role-Based Access & Functionality', () => {
       format: 'EAN_13',
     });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('validates promo coupons in CartDrawer and updates Bill Summary', async () => {
+    useCartStore.getState().clearCart();
+    useCartStore.getState().clearCoupon();
+    useCartStore.getState().addItem(
+      {
+        id: 'template-oorulo',
+        townId: 't-1',
+        name: 'OoruLo Mart',
+        slug: 'oorulo-mart',
+        minOrderPaise: 9900,
+        deliveryFeePaise: 0,
+        freeDeliveryAbovePaise: 19900,
+        phoneWhatsapp: '919999999999',
+        upiId: 'oorulo@upi',
+      },
+      {
+        listingId: 'template-rice',
+        serviceSlug: 'grocery',
+        title: 'Sona Masoori Rice',
+        listingType: 'PRODUCT',
+        pricePaise: 25000,
+        unitLabel: '5 kg',
+        stockQty: 10,
+        imageUrl: null,
+      },
+      1,
+    );
+    useCartStore.getState().setDrawerOpen(true);
+
+    renderWithProviders(<CartDrawer />);
+    const promoInput = screen.getByPlaceholderText(/Coupon code/i);
+    fireEvent.change(promoInput, { target: { value: 'OORU50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    expect(await screen.findByText(/OORU50 applied!/i)).toBeInTheDocument();
+    expect(screen.getByText(/Savings of ₹50/i)).toBeInTheDocument();
+  });
+
+  it('shows honest GPS waiting state in LiveOrderTrackingCard when telemetry is unavailable', () => {
+    renderWithProviders(<LiveOrderTrackingCard townName="Anand" />);
+    expect(screen.getByText(/Waiting for live rider GPS signal/i)).toBeInTheDocument();
   });
 });

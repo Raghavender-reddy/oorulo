@@ -9,18 +9,27 @@ import {
   ShoppingBag,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { computeCartTotals, useCartStore } from '@/features/cart';
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+  computeCartTotals,
+  computeMultiCategoryCartSummary,
+  useCartStore,
+} from '@/features/cart';
 import { CheckoutModal } from '@/features/checkout';
 import { useTownContext } from '@/features/town-discovery';
 import { listingRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
 export function CartDrawer() {
   const {
     shop,
     items,
+    couponCode,
+    couponDiscountPaise,
+    applyCoupon,
+    clearCoupon,
     isDrawerOpen,
     setDrawerOpen,
     updateQty,
@@ -30,7 +39,9 @@ export function CartDrawer() {
   } = useCartStore();
   const { activeTown } = useTownContext();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [couponApplied, setCouponApplied] = useState(true);
+  const [promoInput, setPromoInput] = useState(couponCode ?? '');
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [recheckNotices, setRecheckNotices] = useState<string[]>([]);
   const [isRechecking, setRechecking] = useState(false);
 
@@ -59,19 +70,65 @@ export function CartDrawer() {
   }, [isDrawerOpen, shop?.id, items.length, reconcileWithListings]);
 
   const totals = computeCartTotals(items, shop);
+  const multiSummary = computeMultiCategoryCartSummary(items, shop, couponDiscountPaise);
   const hasUnavailableItem = items.some((item) => item.unavailable);
   const townName = activeTown?.name ?? 'Green Park Colony';
-  const couponEligible = totals.subtotalPaise >= 19900;
-  const couponDiscountPaise = couponApplied && couponEligible ? 5000 : 0;
   const handlingChargePaise = items.length > 0 ? 200 : 0;
   const storeDiscountPaise = Math.round((totals.subtotalPaise * 0.14) / 100) * 100;
   const finalPayablePaise = Math.max(
     0,
-    totals.totalPaise + handlingChargePaise - couponDiscountPaise,
+    multiSummary.totalPaise + handlingChargePaise,
   );
   const freeDeliveryThreshold = shop?.freeDeliveryAbovePaise || 19900;
   const freeDeliveryUnlocked = totals.deliveryFeePaise === 0;
   const remainingForFreePaise = Math.max(0, freeDeliveryThreshold - totals.subtotalPaise);
+
+  const handleApplyCouponCode = async (rawCode: string) => {
+    const code = rawCode.trim().toUpperCase();
+    if (!code) return;
+    setCouponError(null);
+    setValidatingCoupon(true);
+
+    if (isSupabaseConfigured()) {
+      try {
+        const { data, error } = await getSupabaseClient().rpc('validate_coupon_atomic', {
+          p_code: code,
+          p_subtotal_paise: totals.subtotalPaise,
+        });
+        if (!error && data && typeof data === 'object') {
+          const res = data as { valid?: boolean; reason?: string; discount_paise?: number };
+          if (res.valid && typeof res.discount_paise === 'number') {
+            applyCoupon(code, res.discount_paise);
+            setPromoInput(code);
+            setValidatingCoupon(false);
+            return;
+          }
+          if (res.valid === false) {
+            setCouponError(res.reason ?? 'Coupon not applicable');
+            setValidatingCoupon(false);
+            return;
+          }
+        }
+      } catch {
+        // Fallback below if migration 007 RPC is not yet deployed
+      }
+    }
+
+    // Local fallback validation matching seeded coupons
+    if (code === 'OORU10' && totals.subtotalPaise >= 19900) {
+      applyCoupon('OORU10', Math.min(10000, Math.round(totals.subtotalPaise * 0.1)));
+    } else if ((code === 'OORU50' || code === 'OORU100') && totals.subtotalPaise >= 19900) {
+      applyCoupon(code, 5000);
+    } else {
+      setCouponError('Invalid code or minimum order ₹199 not met (try OORU50 / OORU10)');
+    }
+    setValidatingCoupon(false);
+  };
+
+  const handleCouponSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void handleApplyCouponCode(promoInput);
+  };
 
   return (
     <>
@@ -228,42 +285,68 @@ export function CartDrawer() {
                     })}
                   </div>
 
-                  {/* Ticket Coupon Card */}
-                  <div className="flex items-center justify-between gap-2 rounded-2xl border border-dashed border-emerald-200 bg-white px-3.5 py-3 shadow-2xs">
-                    <div className="flex min-w-0 items-start gap-2.5">
-                      <BadgeCheck
-                        className="mt-0.5 h-5 w-5 shrink-0 text-[#16a34a]"
-                        aria-hidden="true"
-                      />
-                      <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-slate-900">
-                          {couponApplied && couponEligible
-                            ? 'OORU100 applied! • '
-                            : 'Apply OORU100 • '}
-                          <span className="text-[#16a34a]">
-                            {couponApplied && couponEligible
-                              ? 'Savings of ₹50'
-                              : 'Save ₹50 above ₹199'}
-                          </span>
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          Flat ₹50 OFF on orders above ₹199
-                        </p>
+                  {/* Promo Coupon Validation Card */}
+                  <div className="space-y-2.5 rounded-2xl border border-dashed border-emerald-200 bg-white px-3.5 py-3 shadow-2xs">
+                    {couponCode && multiSummary.discountPaise > 0 ? (
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          <BadgeCheck
+                            className="mt-0.5 h-5 w-5 shrink-0 text-[#16a34a]"
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-extrabold text-slate-900">
+                              {couponCode} applied! •{' '}
+                              <span className="text-[#16a34a]">
+                                Savings of {formatPaiseToInr(multiSummary.discountPaise)}
+                              </span>
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              Validated against OoruLo coupon rules
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={clearCoupon}
+                          className="shrink-0 border-l border-dashed border-slate-200 pl-3 text-xs font-bold text-rose-600 hover:underline"
+                        >
+                          Remove
+                        </button>
                       </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setCouponApplied((v) => !v)}
-                      className="shrink-0 border-l border-dashed border-slate-200 pl-3 text-xs font-bold text-[#144d29] hover:underline"
-                    >
-                      {couponApplied ? 'Remove' : 'Apply'}
-                    </button>
+                    ) : (
+                      <form onSubmit={handleCouponSubmit} className="space-y-2">
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={promoInput}
+                            onChange={(e) => setPromoInput(e.target.value)}
+                            placeholder="Coupon code (try OORU50 or OORU10)"
+                            className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs uppercase text-slate-900 focus:border-emerald-600 focus:outline-none"
+                          />
+                          <button
+                            type="submit"
+                            disabled={validatingCoupon}
+                            className="rounded-xl bg-[#144d29] px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                          >
+                            {validatingCoupon ? '...' : 'Apply'}
+                          </button>
+                        </div>
+                        {couponError ? (
+                          <p className="text-[11px] font-medium text-rose-600">{couponError}</p>
+                        ) : null}
+                      </form>
+                    )}
                   </div>
 
                   {/* Bill Summary Card */}
                   <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
                     <h3 className="text-sm font-extrabold text-slate-900">Bill Summary</h3>
+                    {multiSummary.fulfillmentGroups.length > 1 ? (
+                      <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                        Multi-category order ({multiSummary.fulfillmentGroups.length} fulfillment groups)
+                      </p>
+                    ) : null}
                     <div className="mt-3 space-y-2 text-xs text-slate-600">
                       <div className="flex justify-between">
                         <span>Item Total</span>
@@ -280,11 +363,19 @@ export function CartDrawer() {
                           -{formatPaiseToInr(storeDiscountPaise)}
                         </span>
                       </div>
-                      {couponDiscountPaise > 0 ? (
+                      {multiSummary.taxPaise > 0 ? (
+                        <div className="flex justify-between">
+                          <span>Estimated GST / Tax</span>
+                          <span className="font-semibold text-slate-900">
+                            {formatPaiseToInr(multiSummary.taxPaise)}
+                          </span>
+                        </div>
+                      ) : null}
+                      {multiSummary.discountPaise > 0 ? (
                         <div className="flex justify-between">
                           <span>Coupon Discount</span>
                           <span className="font-bold text-[#16a34a]">
-                            -{formatPaiseToInr(couponDiscountPaise)}
+                            -{formatPaiseToInr(multiSummary.discountPaise)}
                           </span>
                         </div>
                       ) : null}

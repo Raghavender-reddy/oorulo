@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, MapPin, Navigation, Truck } from 'lucide-react';
-import { useState } from 'react';
+import { CheckCircle2, ClipboardList, MapPin, Navigation, Power, Truck } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
+
+type DeliveryTab = 'runs' | 'dispatch' | 'history';
 
 interface DeliveryStopRow {
   readonly id: string;
@@ -27,8 +29,19 @@ export function DeliveryWorkspacePage() {
   const client = getSupabaseClient();
   const queryClient = useQueryClient();
 
+  const [tab, setTab] = useState<DeliveryTab>('runs');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [sharingGps, setSharingGps] = useState(false);
+  const [isAvailable, setIsAvailable] = useState(true);
+  const [dispatchPartnerId, setDispatchPartnerId] = useState('');
+  const [dispatchMode, setDispatchMode] = useState<'SEPARATE' | 'CONSOLIDATED'>('SEPARATE');
+  const [selectedFulfillments, setSelectedFulfillments] = useState<string[]>([]);
+
+  const isSupervisor =
+    capabilities.roles.includes('SUPER_ADMIN') ||
+    capabilities.roles.includes('ADMIN') ||
+    capabilities.roles.includes('DELIVERY_SUPERVISOR') ||
+    capabilities.roles.includes('OPERATIONS_MANAGER');
 
   const runsQuery = useQuery({
     queryKey: ['delivery-ws', 'runs', user?.id],
@@ -40,15 +53,54 @@ export function DeliveryWorkspacePage() {
           'id, run_number, run_mode, status, stops:delivery_stops(id, stop_sequence, stop_type, label, address, status)',
         )
         .order('created_at', { ascending: false })
-        .limit(25);
+        .limit(30);
       if (error) throw error;
       return (data ?? []) as unknown as DeliveryRunRow[];
+    },
+  });
+
+  const partnersQuery = useQuery({
+    queryKey: ['delivery-ws', 'partners'],
+    enabled: Boolean(user && capabilities.canAccessDelivery && tab === 'dispatch'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('delivery_partners')
+        .select('id, vehicle_type, is_available')
+        .eq('is_active', true);
+      if (error) throw error;
+      return (data ?? []) as Array<{ id: string; vehicle_type: string; is_available: boolean }>;
+    },
+  });
+
+  const fulfillmentsQuery = useQuery({
+    queryKey: ['delivery-ws', 'pending-fulfillments'],
+    enabled: Boolean(user && capabilities.canAccessDelivery && tab === 'dispatch'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('order_fulfillments')
+        .select('id, service_slug, delivery_mode, fulfillment_status')
+        .in('fulfillment_status', ['PENDING', 'CONFIRMED', 'PICKING', 'PACKED'])
+        .limit(30);
+      if (error) throw error;
+      return (data ?? []) as Array<{
+        id: string;
+        service_slug: string;
+        delivery_mode: string;
+        fulfillment_status: string;
+      }>;
     },
   });
 
   if (!user || !capabilities.canAccessDelivery) {
     return <WorkspaceUnauthorized workspaceName="OoruLo Delivery Fleet Workspace" />;
   }
+
+  const toggleAvailability = async () => {
+    const next = !isAvailable;
+    setIsAvailable(next);
+    await client.from('delivery_partners').update({ is_available: next }).eq('user_id', user.id);
+    setFeedback(`Partner status: ${next ? 'Available for runs' : 'Offline'}`);
+  };
 
   const updateRunStatus = async (runId: string, nextStatus: string) => {
     setFeedback(null);
@@ -108,7 +160,27 @@ export function DeliveryWorkspacePage() {
     );
   };
 
+  const handleAssignRun = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!dispatchPartnerId || selectedFulfillments.length === 0) return;
+    const { error } = await client.rpc('assign_delivery_run_atomic', {
+      p_partner_id: dispatchPartnerId,
+      p_fulfillment_ids: selectedFulfillments,
+      p_run_mode: dispatchMode,
+    });
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setSelectedFulfillments([]);
+    setFeedback(`${dispatchMode} delivery run assigned.`);
+    setTab('runs');
+    void queryClient.invalidateQueries({ queryKey: ['delivery-ws', 'runs', user.id] });
+  };
+
   const runs = runsQuery.data ?? [];
+  const activeRuns = runs.filter((r) => r.status !== 'COMPLETED' && r.status !== 'CANCELLED');
+  const completedRuns = runs.filter((r) => r.status === 'COMPLETED');
 
   return (
     <div className="space-y-4 pb-8">
@@ -118,112 +190,230 @@ export function DeliveryWorkspacePage() {
         badgeText="Delivery"
       />
 
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-1.5">
+          <button
+            type="button"
+            onClick={() => setTab('runs')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+              tab === 'runs' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+            }`}
+          >
+            <Truck className="h-3.5 w-3.5" />
+            Active Runs ({activeRuns.length})
+          </button>
+          {isSupervisor ? (
+            <button
+              type="button"
+              onClick={() => setTab('dispatch')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+                tab === 'dispatch' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+              }`}
+            >
+              Dispatch &amp; Consolidate
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setTab('history')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+              tab === 'history' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+            }`}
+          >
+            <ClipboardList className="h-3.5 w-3.5" />
+            History ({completedRuns.length})
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void toggleAvailability()}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold ${
+            isAvailable ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-700'
+          }`}
+        >
+          <Power className="h-3.5 w-3.5" />
+          {isAvailable ? 'Available' : 'Offline'}
+        </button>
+      </div>
+
       {feedback ? (
         <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
           {feedback}
         </p>
       ) : null}
 
-      <div className="space-y-3">
-        {runs.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
-            <Truck className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
-            No delivery runs assigned yet.
-          </div>
-        ) : (
-          runs.map((run) => (
-            <div key={run.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+      {tab === 'runs' ? (
+        <div className="space-y-3">
+          {activeRuns.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+              <Truck className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
+              No delivery runs assigned yet.
+            </div>
+          ) : (
+            activeRuns.map((run) => (
+              <div key={run.id} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-extrabold text-slate-900">
                     {run.run_number}{' '}
                     <span className="ml-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
                       {run.run_mode}
                     </span>
                   </p>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                    {run.status}
+                  </span>
                 </div>
+
+                <div className="space-y-1.5">
+                  {[...(run.stops ?? [])]
+                    .sort((a, b) => a.stop_sequence - b.stop_sequence)
+                    .map((stop) => (
+                      <div
+                        key={stop.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900">
+                            #{stop.stop_sequence} {stop.stop_type}: {stop.label}
+                          </p>
+                          <p className="truncate text-[11px] text-slate-500">
+                            <MapPin className="mr-1 inline h-3 w-3" />
+                            {stop.address}
+                          </p>
+                        </div>
+                        {stop.status === 'COMPLETED' ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Done
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => void completeStop(stop.id)}
+                            className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                          >
+                            Complete
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {run.status === 'ASSIGNED' ? (
+                    <button
+                      type="button"
+                      onClick={() => void updateRunStatus(run.id, 'ACCEPTED')}
+                      className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                    >
+                      Accept Run
+                    </button>
+                  ) : null}
+                  {run.status === 'ACCEPTED' ? (
+                    <button
+                      type="button"
+                      onClick={() => void updateRunStatus(run.id, 'IN_TRANSIT')}
+                      className="rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-bold text-white"
+                    >
+                      Start Transit
+                    </button>
+                  ) : null}
+                  {run.status === 'IN_TRANSIT' ? (
+                    <button
+                      type="button"
+                      onClick={() => void updateRunStatus(run.id, 'COMPLETED')}
+                      className="rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
+                    >
+                      Complete Run
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    disabled={sharingGps}
+                    onClick={() => pingLiveLocation(run.id)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"
+                  >
+                    <Navigation className="h-3.5 w-3.5 text-emerald-600" />
+                    {sharingGps ? 'Syncing GPS...' : 'Send Live GPS'}
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : null}
+
+      {tab === 'dispatch' && isSupervisor ? (
+        <form onSubmit={handleAssignRun} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <h2 className="text-sm font-extrabold text-slate-900">Assign Separate / Consolidated Run</h2>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <select
+              required
+              value={dispatchPartnerId}
+              onChange={(e) => setDispatchPartnerId(e.target.value)}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            >
+              <option value="">Select Available Partner</option>
+              {(partnersQuery.data ?? []).map((p) => (
+                <option key={p.id} value={p.id}>
+                  Partner #{p.id.slice(0, 6)} ({p.vehicle_type})
+                </option>
+              ))}
+            </select>
+            <select
+              value={dispatchMode}
+              onChange={(e) => setDispatchMode(e.target.value as 'SEPARATE' | 'CONSOLIDATED')}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold"
+            >
+              <option value="SEPARATE">SEPARATE (Single Fulfillment)</option>
+              <option value="CONSOLIDATED">CONSOLIDATED (Multi-Stop)</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            {(fulfillmentsQuery.data ?? []).map((f) => (
+              <label key={f.id} className="flex items-center gap-2 rounded-xl border border-slate-100 p-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={selectedFulfillments.includes(f.id)}
+                  onChange={(e) =>
+                    setSelectedFulfillments((prev) =>
+                      e.target.checked ? [...prev, f.id] : prev.filter((id) => id !== f.id),
+                    )
+                  }
+                />
+                <span>
+                  {f.service_slug} • {f.fulfillment_status} (#{f.id.slice(0, 6)})
+                </span>
+              </label>
+            ))}
+          </div>
+          <button type="submit" className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white">
+            Assign Delivery Run
+          </button>
+        </form>
+      ) : null}
+
+      {tab === 'history' ? (
+        <div className="space-y-2">
+          {completedRuns.length === 0 ? (
+            <p className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
+              No completed delivery runs yet.
+            </p>
+          ) : (
+            completedRuns.map((r) => (
+              <div key={r.id} className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-xs">
+                <span className="font-bold text-slate-900">
+                  {r.run_number} ({r.run_mode})
+                </span>
                 <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                  {run.status}
+                  COMPLETED
                 </span>
               </div>
-
-              <div className="space-y-1.5">
-                {[...(run.stops ?? [])]
-                  .sort((a, b) => a.stop_sequence - b.stop_sequence)
-                  .map((stop) => (
-                    <div
-                      key={stop.id}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-bold text-slate-900">
-                          #{stop.stop_sequence} {stop.stop_type}: {stop.label}
-                        </p>
-                        <p className="truncate text-[11px] text-slate-500">
-                          <MapPin className="mr-1 inline h-3 w-3" />
-                          {stop.address}
-                        </p>
-                      </div>
-                      {stop.status === 'COMPLETED' ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          Done
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => void completeStop(stop.id)}
-                          className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
-                        >
-                          Complete
-                        </button>
-                      )}
-                    </div>
-                  ))}
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {run.status === 'ASSIGNED' ? (
-                  <button
-                    type="button"
-                    onClick={() => void updateRunStatus(run.id, 'ACCEPTED')}
-                    className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
-                  >
-                    Accept Run
-                  </button>
-                ) : null}
-                {run.status === 'ACCEPTED' ? (
-                  <button
-                    type="button"
-                    onClick={() => void updateRunStatus(run.id, 'IN_TRANSIT')}
-                    className="rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-bold text-white"
-                  >
-                    Start Transit
-                  </button>
-                ) : null}
-                {run.status === 'IN_TRANSIT' ? (
-                  <button
-                    type="button"
-                    onClick={() => void updateRunStatus(run.id, 'COMPLETED')}
-                    className="rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
-                  >
-                    Complete Run
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  disabled={sharingGps}
-                  onClick={() => pingLiveLocation(run.id)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"
-                >
-                  <Navigation className="h-3.5 w-3.5 text-emerald-600" />
-                  {sharingGps ? 'Syncing GPS...' : 'Send Live GPS'}
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+            ))
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

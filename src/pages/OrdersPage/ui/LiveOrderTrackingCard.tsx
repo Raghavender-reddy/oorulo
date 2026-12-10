@@ -8,13 +8,20 @@ import {
   MessageSquare,
   Phone,
   Share2,
-  Star,
   Zap,
 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Order, OrderStatus } from '@/entities/order';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { OoruLoLogo } from '@/shared/ui/OoruLoBrand';
+
+interface LiveCoords {
+  readonly lat: number;
+  readonly lng: number;
+  readonly recordedAt: string;
+}
 
 export interface LiveOrderTrackingCardProps {
   readonly order?: Order | null;
@@ -51,10 +58,91 @@ export function LiveOrderTrackingCard({
   onOpenChat,
 }: LiveOrderTrackingCardProps) {
   const navigate = useNavigate();
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const [liveCoords, setLiveCoords] = useState<LiveCoords | null>(null);
+
   const orderNumber = order?.order_number ?? 'OL123456789';
   const shopName = order?.shop?.name ?? 'Sri Lakshmi Stores';
   const activeStep = getStepIndex(order?.status);
   const totalFormatted = formatPaiseToInr(order?.total_paise ?? 22800);
+
+  // Subscribe to real delivery_location_updates when tracking a real order
+  useEffect(() => {
+    if (!order?.id || order.id.startsWith('demo-') || !isSupabaseConfigured()) {
+      return;
+    }
+
+    const client = getSupabaseClient();
+    let mounted = true;
+
+    void client
+      .from('delivery_location_updates')
+      .select('lat, lng, recorded_at')
+      .order('recorded_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (mounted && data && typeof data.lat === 'number' && typeof data.lng === 'number') {
+          setLiveCoords({ lat: data.lat, lng: data.lng, recordedAt: data.recorded_at });
+        }
+      });
+
+    const channel = client
+      .channel(`tracking-${order.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'delivery_location_updates' },
+        (payload) => {
+          const row = payload.new as { lat?: number; lng?: number; recorded_at?: string };
+          if (typeof row.lat === 'number' && typeof row.lng === 'number') {
+            setLiveCoords({
+              lat: row.lat,
+              lng: row.lng,
+              recordedAt: row.recorded_at ?? new Date().toISOString(),
+            });
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      mounted = false;
+      void client.removeChannel(channel);
+    };
+  }, [order?.id]);
+
+  // Render real Leaflet OpenStreetMap when live coordinates are available
+  useEffect(() => {
+    if (!liveCoords || !mapContainerRef.current) return;
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+
+    void (async () => {
+      const L = (await import('leaflet')).default;
+      await import('leaflet/dist/leaflet.css');
+      if (cancelled || !mapContainerRef.current) return;
+
+      const map = L.map(mapContainerRef.current).setView([liveCoords.lat, liveCoords.lng], 15);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+      }).addTo(map);
+      L.circleMarker([liveCoords.lat, liveCoords.lng], {
+        radius: 8,
+        color: '#144d29',
+        fillColor: '#16a34a',
+        fillOpacity: 1,
+      })
+        .addTo(map)
+        .bindPopup('Delivery Partner (Live GPS)');
+
+      cleanup = () => map.remove();
+    })();
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [liveCoords]);
 
   const previewThumbs = [
     '/images/grocery/item-apple.webp',
@@ -67,35 +155,19 @@ export function LiveOrderTrackingCard({
     <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
       {/* Map Canvas with Floating Header */}
       <div className="relative h-64 w-full overflow-hidden bg-[#eef3ef]">
-        {/* Crisp Street Grid SVG Route */}
-        <svg
-          viewBox="0 0 400 240"
-          className="h-full w-full"
-          aria-label="Live delivery route map"
-        >
-          <rect width="400" height="240" fill="#eef3ef" />
-          <g stroke="#dce4de" strokeWidth="4" fill="none">
-            <path d="M0 45 L400 65" />
-            <path d="M0 110 L400 95" />
-            <path d="M0 175 L400 190" />
-            <path d="M65 0 L85 240" />
-            <path d="M165 0 L145 240" />
-            <path d="M265 0 L285 240" />
-            <path d="M350 0 L330 240" />
-          </g>
-          {/* Green Delivery Route */}
-          <path
-            d="M 110 95 L 185 75 L 295 108 L 280 142 L 175 170 L 135 120 Z"
-            fill="none"
-            stroke="#16a34a"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <circle cx="110" cy="95" r="7" fill="#144d29" />
-          <circle cx="295" cy="108" r="7" fill="#144d29" />
-          <circle cx="175" cy="170" r="8" fill="#16a34a" stroke="#ffffff" strokeWidth="3" />
-        </svg>
+        {liveCoords ? (
+          <div ref={mapContainerRef} className="h-full w-full" aria-label="Live OpenStreetMap tracking" />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center px-6 text-center">
+            <MapPin className="h-8 w-8 text-[#144d29]/60" aria-hidden="true" />
+            <p className="mt-2 text-xs font-extrabold text-slate-800">
+              Waiting for live rider GPS signal
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Realtime OpenStreetMap view activates automatically once the assigned partner starts streaming GPS.
+            </p>
+          </div>
+        )}
 
         {/* Floating Top Pill Header */}
         <div className="absolute top-3 right-3 left-3 rounded-2xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur-xs">
@@ -124,28 +196,21 @@ export function LiveOrderTrackingCard({
           </p>
         </div>
 
-        {/* Store & Home Map Labels */}
-        <span className="absolute top-24 left-4 rounded-lg bg-white px-2.5 py-1 text-[10px] font-extrabold text-slate-900 shadow-sm">
-          {shopName}
-        </span>
-        <span className="absolute top-28 right-4 rounded-lg bg-white px-2.5 py-1 text-[10px] font-extrabold text-slate-900 shadow-sm">
-          Home (Flat 302)
-        </span>
-        <span className="pointer-events-none absolute top-[52%] left-1/2 -translate-x-1/2 text-[10px] font-extrabold tracking-widest text-slate-500/80 uppercase">
-          {townName}
-        </span>
-
         {/* Floating Rider Distance Card */}
-        <div className="absolute right-4 bottom-3 left-4 flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-md">
+        <div className="absolute right-4 bottom-3 left-4 z-10 flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-md">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e6f6ec] text-[#144d29]">
             <Bike className="h-4 w-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <p className="truncate text-xs font-extrabold text-slate-900">
-              Delivery Partner Ramesh is
+              {liveCoords
+                ? `Live GPS updated (${liveCoords.lat.toFixed(4)}, ${liveCoords.lng.toFixed(4)})`
+                : 'Awaiting live rider GPS update'}
             </p>
             <p className="text-[11px] font-medium text-slate-500">
-              1.4 km away • Moving fast
+              {liveCoords
+                ? `Last ping ${new Date(liveCoords.recordedAt).toLocaleTimeString('en-IN')}`
+                : `Fulfillment in ${townName}`}
             </p>
           </div>
         </div>
@@ -156,14 +221,20 @@ export function LiveOrderTrackingCard({
         {/* Green ETA Banner */}
         <div className="flex items-start justify-between gap-2 rounded-2xl bg-[#144d29] px-4 py-3 text-white">
           <div>
-            <p className="text-sm font-extrabold">Arriving in 12 mins • On Time</p>
+            <p className="text-sm font-extrabold">
+              {order?.status === 'DELIVERED'
+                ? 'Delivered'
+                : order?.status === 'OUT_FOR_DELIVERY'
+                  ? 'Out for Delivery'
+                  : 'Order Status Tracking'}
+            </p>
             <p className="mt-0.5 text-[11px] text-emerald-100">
-              Rider is en route • {townName}
+              {liveCoords ? 'Live GPS telemetry active' : 'Status synced via Supabase Realtime'} • {townName}
             </p>
           </div>
           <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-amber-300">
             <Zap className="h-3.5 w-3.5 fill-amber-300" aria-hidden="true" />
-            Fastest Delivery
+            OoruLo Fleet
           </span>
         </div>
 
@@ -213,17 +284,15 @@ export function LiveOrderTrackingCard({
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#e6f6ec] text-sm font-extrabold text-[#144d29]">
-              RK
+              OF
             </div>
             <div>
-              <p className="text-xs font-extrabold text-slate-900">Ramesh Kumar</p>
-              <p className="flex items-center gap-1 text-[11px] font-medium text-slate-600">
-                <span>4.9</span>
-                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                <span>(1,420 orders)</span>
+              <p className="text-xs font-extrabold text-slate-900">OoruLo Delivery Fleet</p>
+              <p className="text-[11px] font-medium text-slate-600">
+                {shopName} • {order?.status ?? 'TRACKING'}
               </p>
               <p className="text-[10px] text-slate-500">
-                TS 09 EX 4821 • <span className="font-bold text-[#16a34a]">Verified Safety</span>
+                Order #{orderNumber}
               </p>
             </div>
           </div>

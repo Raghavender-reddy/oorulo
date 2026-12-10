@@ -1,10 +1,21 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, PackageCheck, ScanBarcode } from 'lucide-react';
-import { useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardList,
+  PackageCheck,
+  PackagePlus,
+  ScanBarcode,
+} from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { BarcodeScannerModal } from '@/features/barcode-scanner/ui/BarcodeScannerModal';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
+
+const CENTRAL_WAREHOUSE_ID = 'e1000000-0000-4000-8000-000000000001';
+
+type WarehouseTab = 'queue' | 'receiving' | 'history';
 
 interface PickTaskRow {
   readonly id: string;
@@ -14,13 +25,25 @@ interface PickTaskRow {
   readonly created_at: string;
 }
 
+interface VariantOption {
+  readonly id: string;
+  readonly sku: string;
+  readonly package_size: string;
+  readonly product: { readonly name: string } | null;
+}
+
 export function WarehouseWorkspacePage() {
   const { user, capabilities } = useAuth();
   const client = getSupabaseClient();
   const queryClient = useQueryClient();
 
+  const [tab, setTab] = useState<WarehouseTab>('queue');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [scannerTaskId, setScannerTaskId] = useState<string | null>(null);
+  const [receiveVariantId, setReceiveVariantId] = useState('');
+  const [receiveQty, setReceiveQty] = useState('10');
+  const [receiveBatch, setReceiveBatch] = useState('RCV-01');
+  const [receiveExpiry, setReceiveExpiry] = useState('');
 
   const tasksQuery = useQuery({
     queryKey: ['warehouse-ws', 'pick-tasks'],
@@ -36,14 +59,25 @@ export function WarehouseWorkspacePage() {
     },
   });
 
+  const variantsQuery = useQuery({
+    queryKey: ['warehouse-ws', 'variants'],
+    enabled: Boolean(user && capabilities.canAccessWarehouse && tab === 'receiving'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('product_variants')
+        .select('id, sku, package_size, product:products(name)')
+        .eq('is_active', true)
+        .limit(60);
+      if (error) throw error;
+      return (data ?? []) as unknown as VariantOption[];
+    },
+  });
+
   if (!user || !capabilities.canAccessWarehouse) {
     return <WorkspaceUnauthorized workspaceName="OoruLo Warehouse Operations" />;
   }
 
-  const transitionTask = async (
-    taskId: string,
-    nextStatus: PickTaskRow['status'],
-  ) => {
+  const transitionTask = async (taskId: string, nextStatus: PickTaskRow['status']) => {
     setFeedback(null);
     const { error } = await client
       .from('order_pick_tasks')
@@ -73,7 +107,34 @@ export function WarehouseWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['warehouse-ws', 'pick-tasks'] });
   };
 
+  const handleReportDamage = async (taskId: string) => {
+    const { error } = await client
+      .from('order_pick_tasks')
+      .update({ notes: 'Damaged item reported during picking' })
+      .eq('id', taskId);
+    setFeedback(error ? error.message : `Damaged item flagged on task #${taskId.slice(0, 6)}.`);
+    void queryClient.invalidateQueries({ queryKey: ['warehouse-ws', 'pick-tasks'] });
+  };
+
+  const handleGoodsReceive = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!receiveVariantId) return;
+    const qty = Math.max(1, Number.parseInt(receiveQty, 10) || 1);
+    const { error } = await client.rpc('adjust_stock_atomic', {
+      p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+      p_variant_id: receiveVariantId,
+      p_movement_type: 'INWARD',
+      p_qty_delta: qty,
+      p_reason: 'Warehouse goods receiving',
+      p_batch_number: receiveBatch.trim() || null,
+      p_expiry_date: receiveExpiry || null,
+    });
+    setFeedback(error ? error.message : `Received +${qty} units into central warehouse.`);
+  };
+
   const tasks = tasksQuery.data ?? [];
+  const activeTasks = tasks.filter((t) => t.status !== 'HANDED_OVER');
+  const handedOverTasks = tasks.filter((t) => t.status === 'HANDED_OVER');
 
   return (
     <div className="space-y-4 pb-8">
@@ -83,82 +144,196 @@ export function WarehouseWorkspacePage() {
         badgeText="Warehouse"
       />
 
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => setTab('queue')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+            tab === 'queue' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          <PackageCheck className="h-3.5 w-3.5" />
+          Pick &amp; Pack Queue ({activeTasks.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('receiving')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+            tab === 'receiving' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          <PackagePlus className="h-3.5 w-3.5" />
+          Goods Receiving
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('history')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+            tab === 'history' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          <ClipboardList className="h-3.5 w-3.5" />
+          Staff History ({handedOverTasks.length})
+        </button>
+      </div>
+
       {feedback ? (
         <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
           {feedback}
         </p>
       ) : null}
 
-      <div className="space-y-2.5">
-        {tasks.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
-            <PackageCheck className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
-            No active pick &amp; pack tasks in queue right now.
-          </div>
-        ) : (
-          tasks.map((t) => (
-            <div
-              key={t.id}
-              className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-extrabold text-slate-900">
-                    Order #{t.order_id.slice(0, 8).toUpperCase()}
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    Created {new Date(t.created_at).toLocaleString('en-IN')}
-                  </p>
+      {tab === 'queue' ? (
+        <div className="space-y-2.5">
+          {activeTasks.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+              <PackageCheck className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
+              No active pick &amp; pack tasks in queue right now.
+            </div>
+          ) : (
+            activeTasks.map((t) => (
+              <div key={t.id} className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-extrabold text-slate-900">
+                      Order #{t.order_id.slice(0, 8).toUpperCase()}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Created {new Date(t.created_at).toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                    {t.status}
+                  </span>
                 </div>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                  {t.status}
+
+                {t.notes ? (
+                  <p className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-800">
+                    {t.notes}
+                  </p>
+                ) : null}
+
+                <div className="flex flex-wrap gap-2">
+                  {t.status === 'PENDING' ? (
+                    <button
+                      type="button"
+                      onClick={() => void transitionTask(t.id, 'PICKING')}
+                      className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                    >
+                      Start Picking
+                    </button>
+                  ) : null}
+                  {t.status === 'PICKING' ? (
+                    <button
+                      type="button"
+                      onClick={() => setScannerTaskId(t.id)}
+                      className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
+                    >
+                      <ScanBarcode className="h-3.5 w-3.5" />
+                      Verify via Barcode
+                    </button>
+                  ) : null}
+                  {t.status === 'VERIFIED' ? (
+                    <button
+                      type="button"
+                      onClick={() => void transitionTask(t.id, 'PACKED')}
+                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Mark Packed
+                    </button>
+                  ) : null}
+                  {t.status === 'PACKED' ? (
+                    <button
+                      type="button"
+                      onClick={() => void transitionTask(t.id, 'HANDED_OVER')}
+                      className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white"
+                    >
+                      Hand Over to Fleet
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => void handleReportDamage(t.id)}
+                    className="inline-flex items-center gap-1 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700"
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    Report Damage
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : null}
+
+      {tab === 'receiving' ? (
+        <form onSubmit={handleGoodsReceive} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <h2 className="text-sm font-extrabold text-slate-900">Goods Receiving &amp; Batch Verification</h2>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <select
+              required
+              value={receiveVariantId}
+              onChange={(e) => setReceiveVariantId(e.target.value)}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            >
+              <option value="">Select Product Variant</option>
+              {(variantsQuery.data ?? []).map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.product?.name ?? v.sku} ({v.package_size})
+                </option>
+              ))}
+            </select>
+            <input
+              type="number"
+              min="1"
+              required
+              value={receiveQty}
+              onChange={(e) => setReceiveQty(e.target.value)}
+              placeholder="Received Qty"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <input
+              type="text"
+              value={receiveBatch}
+              onChange={(e) => setReceiveBatch(e.target.value)}
+              placeholder="Batch Number"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <input
+              type="date"
+              value={receiveExpiry}
+              onChange={(e) => setReceiveExpiry(e.target.value)}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+          </div>
+          <button type="submit" className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white">
+            Confirm Goods Receipt
+          </button>
+        </form>
+      ) : null}
+
+      {tab === 'history' ? (
+        <div className="space-y-2">
+          {handedOverTasks.length === 0 ? (
+            <p className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
+              No completed handovers yet.
+            </p>
+          ) : (
+            handedOverTasks.map((t) => (
+              <div
+                key={t.id}
+                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
+              >
+                <span className="font-bold text-slate-900">Order #{t.order_id.slice(0, 8).toUpperCase()}</span>
+                <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                  HANDED_OVER
                 </span>
               </div>
-
-              <div className="flex flex-wrap gap-2">
-                {t.status === 'PENDING' ? (
-                  <button
-                    type="button"
-                    onClick={() => void transitionTask(t.id, 'PICKING')}
-                    className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
-                  >
-                    Start Picking
-                  </button>
-                ) : null}
-                {t.status === 'PICKING' ? (
-                  <button
-                    type="button"
-                    onClick={() => setScannerTaskId(t.id)}
-                    className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
-                  >
-                    <ScanBarcode className="h-3.5 w-3.5" />
-                    Verify via Barcode
-                  </button>
-                ) : null}
-                {t.status === 'VERIFIED' ? (
-                  <button
-                    type="button"
-                    onClick={() => void transitionTask(t.id, 'PACKED')}
-                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Mark Packed
-                  </button>
-                ) : null}
-                {t.status === 'PACKED' ? (
-                  <button
-                    type="button"
-                    onClick={() => void transitionTask(t.id, 'HANDED_OVER')}
-                    className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white"
-                  >
-                    Hand Over to Fleet
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+            ))
+          )}
+        </div>
+      ) : null}
 
       <BarcodeScannerModal
         isOpen={scannerTaskId !== null}

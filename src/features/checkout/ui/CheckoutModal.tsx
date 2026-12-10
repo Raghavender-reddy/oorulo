@@ -2,13 +2,13 @@ import {
   ArrowLeft,
   ArrowRight,
   BellOff,
+  BellRing,
   CalendarClock,
   Check,
   CheckCircle2,
   ChevronDown,
   Clock,
   Copy,
-  CreditCard,
   DoorOpen,
   ExternalLink,
   Hand,
@@ -31,7 +31,12 @@ import type { BuyerAddress, Order, PaymentMethod } from '@/entities/order';
 import { useAuth } from '@/features/auth';
 import { computeCartTotals, useCartStore } from '@/features/cart';
 import { useTownContext } from '@/features/town-discovery';
-import { analyticsTracker, orderRepository, paymentGateway } from '@/shared/config/container';
+import {
+  analyticsTracker,
+  notificationProvider,
+  orderRepository,
+  paymentGateway,
+} from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
 
 const SERVICE_SLOTS = [
@@ -63,7 +68,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   const navigate = useNavigate();
   const { user, profile, openAuthModal } = useAuth();
   const { userCoords, activeTown } = useTownContext();
-  const { shop, items, clearCart, setDrawerOpen } = useCartStore();
+  const { shop, items, couponDiscountPaise: storeCouponDiscountPaise, clearCart, setDrawerOpen } = useCartStore();
   const totals = computeCartTotals(items, shop);
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI_INTENT');
@@ -87,6 +92,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [flaggedPaid, setFlaggedPaid] = useState(false);
+  const [pushPromptMsg, setPushPromptMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!phoneTouched && profile?.phone) {
@@ -155,7 +161,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   };
 
   const platformFeePaise = 200;
-  const couponDiscountPaise = totals.subtotalPaise >= 19900 ? 5000 : 0;
+  const couponDiscountPaise = Math.min(storeCouponDiscountPaise, totals.subtotalPaise);
   const grandTotalPaise = Math.max(
     0,
     totals.totalPaise + platformFeePaise - couponDiscountPaise,
@@ -179,7 +185,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
         buyer_id: user?.id ?? 'guest',
         status: 'OUT_FOR_DELIVERY',
         payment_method: paymentMethod,
-        payment_status: paymentMethod === 'COD' ? 'UNPAID' : 'PAID',
+        payment_status: 'UNPAID',
         subtotal_paise: totals.subtotalPaise,
         delivery_fee_paise: totals.deliveryFeePaise,
         commission_paise: 0,
@@ -377,8 +383,34 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   onClick={() => void handleFlagPaid()}
                   className="mt-3 w-full rounded-xl border border-[#144d29] bg-white py-2 text-xs font-semibold text-[#144d29] disabled:opacity-60"
                 >
-                  {flaggedPaid ? 'Payment confirmation sent' : 'I have paid via UPI'}
+                  {flaggedPaid
+                    ? 'Submitted — awaiting payment verification'
+                    : 'I initiated payment in my UPI app'}
                 </button>
+                <p className="mt-1.5 text-[10px] text-slate-500">
+                  Opening a UPI app initiates payment; confirmation is finalized upon verification.
+                </p>
+              </div>
+            ) : null}
+
+            {user ? (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-center">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await notificationProvider.registerDeviceToken(user.id);
+                    setPushPromptMsg(
+                      res.ok ? 'Order delivery alerts enabled.' : res.error.message,
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#144d29] hover:underline"
+                >
+                  <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                  Enable Live Order &amp; Delivery Alerts
+                </button>
+                {pushPromptMsg ? (
+                  <p className="mt-1 text-[11px] text-slate-600">{pushPromptMsg}</p>
+                ) : null}
               </div>
             ) : null}
 
@@ -689,18 +721,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
             </div>
 
             <p className="mt-3 text-[11px] font-bold text-slate-600">Other Payment Methods</p>
-            <div className="mt-1.5 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('UPI_QR')}
-                className="flex items-center gap-2 rounded-xl border border-slate-200 p-2.5 text-left hover:bg-slate-50"
-              >
-                <CreditCard className="h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
-                <div>
-                  <p className="text-xs font-bold text-slate-900">Cards</p>
-                  <p className="text-[10px] text-slate-500">Credit/Debit</p>
-                </div>
-              </button>
+            <div className="mt-1.5 grid grid-cols-1 gap-2">
               <button
                 type="button"
                 onClick={() => setPaymentMethod('COD')}
@@ -713,7 +734,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 <Wallet className="h-4 w-4 shrink-0 text-slate-700" aria-hidden="true" />
                 <div>
                   <p className="text-xs font-bold text-slate-900">Cash on Delivery</p>
-                  <p className="text-[10px] text-slate-500">Pay on Delivery</p>
+                  <p className="text-[10px] text-slate-500">Pay via cash or UPI at your doorstep</p>
                 </div>
               </button>
             </div>
