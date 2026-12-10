@@ -76,6 +76,10 @@ export function AdminWorkspacePage() {
   const [couponValue, setCouponValue] = useState('50');
   const [brandName, setBrandName] = useState('');
   const [categoryName, setCategoryName] = useState('');
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [editingProdId, setEditingProdId] = useState<string | null>(null);
+  const [editProdName, setEditProdName] = useState('');
+  const [editProdPriceInr, setEditProdPriceInr] = useState('');
   const [serviceRadiusMeters, setServiceRadiusMeters] = useState('10000');
 
   const ordersQuery = useQuery({
@@ -117,6 +121,36 @@ export function AdminWorkspacePage() {
       const { data, error } = await client.from('categories').select('id, name, slug, is_active').order('sort_order');
       if (error) throw error;
       return (data ?? []) as Array<{ id: string; name: string; slug: string; is_active: boolean }>;
+    },
+  });
+
+  const productsQuery = useQuery({
+    queryKey: ['admin-ws', 'products'],
+    enabled: Boolean(user && capabilities.isAdmin && tab === 'catalog'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('products')
+        .select(
+          'id, name, slug, is_active, legacy_listing_id, category:categories(name), variants:product_variants(id, sku, package_size, selling_price_paise, is_active)',
+        )
+        .order('created_at', { ascending: false })
+        .limit(80);
+      if (error) throw error;
+      return (data ?? []) as Array<{
+        id: string;
+        name: string;
+        slug: string;
+        is_active: boolean;
+        legacy_listing_id: string | null;
+        category?: { name?: string } | Array<{ name?: string }> | null;
+        variants?: Array<{
+          id: string;
+          sku: string;
+          package_size: string;
+          selling_price_paise: number;
+          is_active: boolean;
+        }>;
+      }>;
     },
   });
 
@@ -351,6 +385,93 @@ export function AdminWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'categories'] });
   };
 
+  const toggleCategoryActive = async (id: string, currentlyActive: boolean) => {
+    const { error } = await client.from('categories').update({ is_active: !currentlyActive }).eq('id', id);
+    setFeedback(error ? error.message : `Category ${currentlyActive ? 'disabled' : 'enabled'}.`);
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'categories'] });
+  };
+
+  const deleteCategory = async (id: string) => {
+    const { error } = await client.from('categories').delete().eq('id', id);
+    setFeedback(error ? error.message : 'Category deleted.');
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'categories'] });
+  };
+
+  const toggleBrandActive = async (id: string, currentlyActive: boolean) => {
+    const { error } = await client.from('brands').update({ is_active: !currentlyActive }).eq('id', id);
+    setFeedback(error ? error.message : `Brand ${currentlyActive ? 'disabled' : 'enabled'}.`);
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'brands'] });
+  };
+
+  const deleteBrand = async (id: string) => {
+    const { error } = await client.from('brands').delete().eq('id', id);
+    setFeedback(error ? error.message : 'Brand deleted.');
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'brands'] });
+  };
+
+  const toggleProductActive = async (
+    prodId: string,
+    currentlyActive: boolean,
+    legacyListingId: string | null,
+  ) => {
+    const next = !currentlyActive;
+    const { error } = await client.from('products').update({ is_active: next }).eq('id', prodId);
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    await client.from('product_variants').update({ is_active: next }).eq('product_id', prodId);
+    if (legacyListingId) {
+      await client.from('listings').update({ is_available: next }).eq('id', legacyListingId);
+    }
+    setFeedback(`Product ${next ? 'enabled' : 'disabled'} across catalog & storefront.`);
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
+  };
+
+  const saveProductEdit = async (
+    prodId: string,
+    firstVariantId: string | undefined,
+    legacyListingId: string | null,
+  ) => {
+    if (!editProdName.trim()) return;
+    const pricePaise = Math.max(0, Math.round(Number(editProdPriceInr) * 100));
+    const { error } = await client
+      .from('products')
+      .update({ name: editProdName.trim() })
+      .eq('id', prodId);
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    if (firstVariantId && Number.isFinite(pricePaise)) {
+      await client
+        .from('product_variants')
+        .update({ selling_price_paise: pricePaise })
+        .eq('id', firstVariantId);
+    }
+    if (legacyListingId) {
+      await client
+        .from('listings')
+        .update({
+          title: editProdName.trim(),
+          ...(Number.isFinite(pricePaise) ? { price_paise: pricePaise } : {}),
+        })
+        .eq('id', legacyListingId);
+    }
+    setEditingProdId(null);
+    setFeedback('Product updated across catalog & storefront.');
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
+  };
+
+  const deleteProduct = async (prodId: string, legacyListingId: string | null) => {
+    if (legacyListingId) {
+      await client.from('listings').delete().eq('id', legacyListingId);
+    }
+    const { error } = await client.from('products').delete().eq('id', prodId);
+    setFeedback(error ? error.message : 'Product deleted from catalog.');
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
+  };
+
   const saveRadiusConfig = async (e: FormEvent) => {
     e.preventDefault();
     const radius = Math.max(1000, Number.parseInt(serviceRadiusMeters, 10) || 10000);
@@ -525,54 +646,233 @@ export function AdminWorkspacePage() {
       ) : null}
 
       {tab === 'catalog' ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-            <h2 className="text-sm font-extrabold text-slate-900">Categories</h2>
-            <form onSubmit={createCategory} className="flex gap-2">
-              <input
-                type="text"
-                required
-                value={categoryName}
-                onChange={(e) => setCategoryName(e.target.value)}
-                placeholder="New category name"
-                className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
-              />
-              <button type="submit" className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white">
-                Add
-              </button>
-            </form>
-            <div className="space-y-1.5 text-xs">
-              {(categoriesQuery.data ?? []).map((c) => (
-                <div key={c.id} className="flex justify-between rounded-xl bg-slate-50 px-3 py-2">
-                  <span className="font-bold text-slate-800">{c.name}</span>
-                  <span className="text-[10px] text-slate-500">{c.slug}</span>
-                </div>
-              ))}
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+              <h2 className="text-sm font-extrabold text-slate-900">Categories (Create / Enable / Delete)</h2>
+              <form onSubmit={createCategory} className="flex gap-2">
+                <input
+                  type="text"
+                  required
+                  value={categoryName}
+                  onChange={(e) => setCategoryName(e.target.value)}
+                  placeholder="New category name"
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                />
+                <button type="submit" className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white">
+                  Add
+                </button>
+              </form>
+              <div className="space-y-1.5 text-xs">
+                {(categoriesQuery.data ?? []).map((c) => (
+                  <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-slate-800">{c.name}</p>
+                      <p className="text-[10px] text-slate-500">{c.slug}</p>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => void toggleCategoryActive(c.id, c.is_active)}
+                        className={`rounded-lg px-2 py-1 text-[10px] font-bold ${
+                          c.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {c.is_active ? 'Enabled' : 'Disabled'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void deleteCategory(c.id)}
+                        className="rounded-lg bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+              <h2 className="text-sm font-extrabold text-slate-900">Brands (Create / Enable / Delete)</h2>
+              <form onSubmit={createBrand} className="flex gap-2">
+                <input
+                  type="text"
+                  required
+                  value={brandName}
+                  onChange={(e) => setBrandName(e.target.value)}
+                  placeholder="New brand name"
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                />
+                <button type="submit" className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white">
+                  Add
+                </button>
+              </form>
+              <div className="space-y-1.5 text-xs">
+                {(brandsQuery.data ?? []).map((b) => (
+                  <div key={b.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-slate-800">{b.name}</p>
+                      <p className="text-[10px] text-slate-500">{b.slug}</p>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => void toggleBrandActive(b.id, b.is_active)}
+                        className={`rounded-lg px-2 py-1 text-[10px] font-bold ${
+                          b.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {b.is_active ? 'Enabled' : 'Disabled'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void deleteBrand(b.id)}
+                        className="rounded-lg bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-            <h2 className="text-sm font-extrabold text-slate-900">Brands</h2>
-            <form onSubmit={createBrand} className="flex gap-2">
-              <input
-                type="text"
-                required
-                value={brandName}
-                onChange={(e) => setBrandName(e.target.value)}
-                placeholder="New brand name"
-                className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
-              />
-              <button type="submit" className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white">
-                Add
-              </button>
-            </form>
-            <div className="space-y-1.5 text-xs">
-              {(brandsQuery.data ?? []).map((b) => (
-                <div key={b.id} className="flex justify-between rounded-xl bg-slate-50 px-3 py-2">
-                  <span className="font-bold text-slate-800">{b.name}</span>
-                  <span className="text-[10px] text-slate-500">{b.slug}</span>
-                </div>
-              ))}
+          <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900">
+                  All Products &amp; Items ({(productsQuery.data ?? []).length})
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Edit name/price, enable or disable storefront visibility, or delete catalog items.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={catalogSearch}
+                  onChange={(e) => setCatalogSearch(e.target.value)}
+                  placeholder="Search products or SKU..."
+                  className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+                />
+                <Link
+                  to="/inventory"
+                  className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                >
+                  + Add in Inventory
+                </Link>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {(productsQuery.data ?? [])
+                .filter((p) => {
+                  const q = catalogSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    p.name.toLowerCase().includes(q) ||
+                    (p.variants ?? []).some((v) => v.sku.toLowerCase().includes(q))
+                  );
+                })
+                .map((p) => {
+                  const firstVar = p.variants?.[0];
+                  const catObj = Array.isArray(p.category) ? p.category[0] : p.category;
+                  const isEditing = editingProdId === p.id;
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        {isEditing ? (
+                          <div className="flex flex-wrap gap-2">
+                            <input
+                              type="text"
+                              value={editProdName}
+                              onChange={(e) => setEditProdName(e.target.value)}
+                              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                            />
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={editProdPriceInr}
+                              onChange={(e) => setEditProdPriceInr(e.target.value)}
+                              placeholder="Price ₹"
+                              className="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void saveProductEdit(p.id, firstVar?.id, p.legacy_listing_id)
+                              }
+                              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingProdId(null)}
+                              className="rounded-lg bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <p className="font-extrabold text-slate-900">
+                              {p.name}{' '}
+                              {firstVar ? (
+                                <span className="font-normal text-slate-500">
+                                  ({firstVar.package_size} • {firstVar.sku})
+                                </span>
+                              ) : null}
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              {catObj?.name ?? 'Grocery Essentials'} •{' '}
+                              {firstVar ? formatPaiseToInr(firstVar.selling_price_paise) : '—'}
+                            </p>
+                          </>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProdId(p.id);
+                            setEditProdName(p.name);
+                            setEditProdPriceInr(
+                              firstVar ? String((firstVar.selling_price_paise ?? 0) / 100) : '0',
+                            );
+                          }}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void toggleProductActive(p.id, p.is_active, p.legacy_listing_id)
+                          }
+                          className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
+                            p.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
+                          }`}
+                        >
+                          {p.is_active ? 'Enabled' : 'Disabled'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void deleteProduct(p.id, p.legacy_listing_id)}
+                          className="rounded-lg bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
             </div>
           </div>
         </div>

@@ -468,4 +468,49 @@ describe('OoruLo Automated QA, Geo Accuracy & Cross-Role Wiring', () => {
       );
     });
   });
+
+  it('supports Admin Catalog CRUD (categories & products enable/disable/edit/delete)', async () => {
+    mockTables.categories = [
+      { id: 'cat-1', name: 'Dairy', slug: 'dairy', is_active: true },
+    ];
+    mockTables.brands = [
+      { id: 'br-1', name: 'Nandini', slug: 'nandini', is_active: true },
+    ];
+    mockTables.products = [
+      {
+        id: 'prod-1',
+        name: 'Nandini Milk',
+        slug: 'nandini-milk',
+        is_active: true,
+        legacy_listing_id: 'list-1',
+        category: { name: 'Dairy' },
+        variants: [
+          {
+            id: 'var-1',
+            sku: 'MILK-500',
+            package_size: '500 ml',
+            selling_price_paise: 2700,
+            is_active: true,
+          },
+        ],
+      },
+    ];
+
+    setQaRole(['SUPER_ADMIN'], 'SUPER_ADMIN');
+    renderWrapped(<AdminWorkspacePage />);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Catalog$/i }));
+    expect(await screen.findByText(/All Products & Items \(1\)/i)).toBeInTheDocument();
+
+    const enabledBtns = screen.getAllByRole('button', { name: /^Enabled$/i });
+    fireEvent.click(enabledBtns[0]!);
+    await waitFor(() => {
+      expect(tableOps).toContainEqual(
+        expect.objectContaining({ table: 'categories', op: 'update', payload: { is_active: false } }),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Edit$/i }));
+    expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument();
+  });
 });

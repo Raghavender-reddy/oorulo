@@ -24,6 +24,7 @@ import {
 } from '@/shared/lib/barcodeLookup';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { parseBulkProductCsv } from '@/shared/lib/inventory';
+import { MART_CATEGORIES } from '@/shared/lib/martCategories';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
@@ -92,6 +93,7 @@ export function InventoryWorkspacePage() {
   const [barcode, setBarcode] = useState('');
   const [barcodeFormat, setBarcodeFormat] = useState<BarcodeScanResult['format']>('EAN_13');
   const [productName, setProductName] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('Grocery Essentials');
   const [sku, setSku] = useState('');
   const [variantName, setVariantName] = useState('Standard');
   const [packageSize, setPackageSize] = useState('500 g');
@@ -109,6 +111,19 @@ export function InventoryWorkspacePage() {
   const [csvText, setCsvText] = useState(
     'name,sku,variant_name,package_size,mrp_inr,selling_inr,barcode,initial_stock\nSona Masoori Rice,RICE-5KG,5 kg Bag,5 kg,320,289,8901234567890,25',
   );
+
+  const categoriesQuery = useQuery({
+    queryKey: ['inventory-ws', 'categories'],
+    enabled: Boolean(user && capabilities.canAccessInventory),
+    queryFn: async () => {
+      const { data } = await client
+        .from('categories')
+        .select('id, name, slug, is_active')
+        .eq('is_active', true)
+        .order('sort_order');
+      return (data ?? []) as Array<{ id: string; name: string; slug: string; is_active: boolean }>;
+    },
+  });
 
   const inventoryQuery = useQuery({
     queryKey: ['inventory-ws', 'stock'],
@@ -251,12 +266,17 @@ export function InventoryWorkspacePage() {
     if (!productName.trim() || !sku.trim()) return;
     setFeedback(null);
 
+    const matchedDbCategory = (categoriesQuery.data ?? []).find(
+      (c) => c.name.toLowerCase() === selectedCategory.trim().toLowerCase(),
+    );
+
     const slug = `${productName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
     const { data: prod, error: prodErr } = await client
       .from('products')
       .insert({
         name: productName.trim(),
         slug,
+        category_id: matchedDbCategory?.id ?? null,
         created_by: user.id,
         is_active: true,
       })
@@ -321,7 +341,7 @@ export function InventoryWorkspacePage() {
       p_product_id: prod.id,
       p_variant_id: variant.id,
       p_town_id: activeTown?.id ?? null,
-      p_category: 'Grocery Essentials',
+      p_category: selectedCategory,
       p_price_paise: Math.max(0, Math.round(Number(priceInr) * 100)),
       p_mrp_paise: Math.max(0, Math.round(Number(mrpInr) * 100)),
       p_image_url: imageUrl,
@@ -759,6 +779,23 @@ export function InventoryWorkspacePage() {
               placeholder="Product Name (e.g. Nandini Fresh Milk)"
               className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
             />
+            <select
+              aria-label="Product Category"
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+            >
+              {Array.from(
+                new Set([
+                  ...MART_CATEGORIES.map((c) => c.label),
+                  ...(categoriesQuery.data ?? []).map((c) => c.name),
+                ]),
+              ).map((catLabel) => (
+                <option key={catLabel} value={catLabel}>
+                  Category: {catLabel}
+                </option>
+              ))}
+            </select>
             <input
               type="text"
               value={packageSize}
