@@ -1,0 +1,38 @@
+name: Deploy Supabase Migrations & Edge Functions
+
+on:
+  workflow_dispatch:
+
+jobs:
+  supabase-deploy:
+    name: Apply Migrations & Deploy Edge Functions
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: gckhnwecjsjkauynplll
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Link Supabase project
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Sync pre-existing migrations 001-006 & push 007
+        run: |
+          for v in 001 002 003 004 005 006; do
+            supabase migration repair --status applied "$v" || true
+          done
+          supabase db push --include-all
+
+      - name: Deploy Edge Functions
+        run: |
+          supabase functions deploy r2-presigned-upload --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt=false
+          supabase functions deploy barcode-lookup --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt=false
+          supabase functions deploy fcm-dispatch --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt=false
+          supabase functions deploy payment-webhook --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt

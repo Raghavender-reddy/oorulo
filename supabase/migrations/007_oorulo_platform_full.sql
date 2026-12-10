@@ -1692,6 +1692,43 @@ WHERE u.email LIKE '%@oorulo.local'
     SELECT 1 FROM auth.identities i WHERE i.user_id = u.id AND i.provider = 'email'
   );
 
+-- Assign SUPER_ADMIN to primary platform owner if present
+INSERT INTO public.user_roles (user_id, role_id, town_id, is_active)
+SELECT u.id, r.id, NULL, true
+FROM auth.users u
+JOIN public.roles r ON r.code = 'SUPER_ADMIN'
+WHERE u.email = 'raghavreddy324@gmail.com'
+ON CONFLICT DO NOTHING;
+
+-- Assign distinct operational roles to seeded @oorulo.local demo accounts for E2E verification
+INSERT INTO public.user_roles (user_id, role_id, town_id, is_active)
+SELECT u.id, r.id, NULL, true
+FROM auth.users u
+JOIN public.roles r ON r.code IN ('CATALOG_MANAGER', 'INVENTORY_MANAGER', 'WAREHOUSE_MANAGER')
+WHERE u.email = 'ramesh.kirana@oorulo.local'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO public.user_roles (user_id, role_id, town_id, is_active)
+SELECT u.id, r.id, NULL, true
+FROM auth.users u
+JOIN public.roles r ON r.code IN ('DELIVERY_PARTNER', 'DELIVERY_SUPERVISOR', 'CUSTOMER_SUPPORT')
+WHERE u.email = 'sneha.services@oorulo.local'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO public.user_roles (user_id, role_id, town_id, is_active)
+SELECT u.id, r.id, NULL, true
+FROM auth.users u
+JOIN public.roles r ON r.code IN ('FINANCE_MANAGER', 'ADMIN')
+WHERE u.email = 'kiran.anand@oorulo.local'
+ON CONFLICT DO NOTHING;
+
+-- Ensure seeded delivery partner profile exists for sneha.services@oorulo.local
+INSERT INTO public.delivery_partners (user_id, town_id, vehicle_type, vehicle_number, is_available, is_active)
+SELECT u.id, 'a1000000-0000-4000-8000-000000000002', 'BIKE', 'GJ 23 OL 1001', true, true
+FROM auth.users u
+WHERE u.email = 'sneha.services@oorulo.local'
+ON CONFLICT (user_id) DO NOTHING;
+
 -- Grants for authenticated role
 GRANT SELECT ON public.roles, public.permissions, public.role_permissions, public.services, public.service_configs, public.brands, public.categories, public.products, public.product_variants, public.product_barcodes, public.product_images, public.warehouses, public.inventory, public.coupons TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_roles, public.services, public.service_configs, public.platform_settings, public.brands, public.categories, public.products, public.product_variants, public.product_barcodes, public.product_images, public.inventory, public.inventory_batches, public.order_pick_tasks, public.order_pick_items, public.packing_tasks, public.handover_records, public.delivery_partners, public.delivery_runs, public.delivery_run_fulfillments, public.delivery_stops, public.delivery_location_updates, public.support_tickets, public.support_messages, public.notifications, public.payments, public.refunds, public.order_fulfillments, public.coupons, public.coupon_redemptions TO authenticated;
