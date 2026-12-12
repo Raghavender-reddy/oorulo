@@ -251,8 +251,8 @@ BEGIN
       RAISE EXCEPTION 'Delivery address is outside our % km service area', round(v_radius_meters / 1000.0, 1)
         USING ERRCODE = 'P0005';
     END IF;
-  ELSIF v_town.center_location IS NOT NULL THEN
-    IF NOT ST_DWithin(v_town.center_location, v_delivery_geog, v_radius_meters) THEN
+  ELSIF v_town.center IS NOT NULL THEN
+    IF NOT ST_DWithin(v_town.center, v_delivery_geog, v_radius_meters) THEN
       RAISE EXCEPTION 'Delivery address is outside our % km service area', round(v_radius_meters / 1000.0, 1)
         USING ERRCODE = 'P0005';
     END IF;
@@ -720,10 +720,10 @@ AS $$
     p.legacy_listing_id AS listing_id,
     p.name AS title,
     COALESCE(c.name, 'Grocery Essentials') AS category,
-    COALESCE(pv.package_size || ' ' || pv.unit, '1 unit') AS unit_label,
+    COALESCE(pv.package_size || ' ' || pv.unit_of_measure, '1 unit') AS unit_label,
     pv.mrp_paise,
     pv.selling_price_paise,
-    (SELECT pi.image_url FROM public.product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1) AS image_url,
+    (SELECT pi.public_url FROM public.product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1) AS image_url,
     COALESCE(SUM(i.available_qty), 0) > 0 AS in_stock,
     LEAST(COALESCE(SUM(i.available_qty), 0), 50)::int AS available_qty
   FROM public.products p
@@ -732,9 +732,8 @@ AS $$
   LEFT JOIN public.inventory i ON i.variant_id = pv.id
   LEFT JOIN public.warehouses w ON w.id = i.warehouse_id AND w.is_operational = true
   WHERE p.is_active = true
-    AND p.is_visible = true
     AND (p_town_id IS NULL OR w.town_id IS NULL OR w.town_id = p_town_id OR w.is_central = true)
-  GROUP BY p.id, pv.id, p.legacy_listing_id, p.name, c.name, pv.package_size, pv.unit, pv.mrp_paise, pv.selling_price_paise
+  GROUP BY p.id, pv.id, p.legacy_listing_id, p.name, c.name, pv.package_size, pv.unit_of_measure, pv.mrp_paise, pv.selling_price_paise
   ORDER BY p.name ASC;
 $$;
 

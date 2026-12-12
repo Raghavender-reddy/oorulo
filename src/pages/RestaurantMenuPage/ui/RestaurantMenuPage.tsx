@@ -88,7 +88,7 @@ export function RestaurantMenuPage() {
   });
 
   const templateRestaurant =
-    TEMPLATE_RESTAURANTS.find((r) => r.slug === restaurantSlug) ?? TEMPLATE_RESTAURANTS[0];
+    TEMPLATE_RESTAURANTS.find((r) => r.slug === restaurantSlug) ?? TEMPLATE_RESTAURANTS[0]!;
 
   const liveShop = liveRestaurantQuery.data?.shop ?? null;
   const restaurant = liveShop

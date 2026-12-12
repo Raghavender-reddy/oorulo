@@ -137,8 +137,12 @@ export function computeCartTotals(
     };
   }
 
-  // Flat Rs 20 (2000 paise) charged once per order even across 2-leg Grocery + Food carts
-  const deliveryFeePaise = config.deliveryFeePaise;
+  // Flat Rs 20 (2000 paise) charged once per order even across 2-leg Grocery + Food carts,
+  // but a shop's free-delivery threshold still waives it.
+  const deliveryFeePaise =
+    shop.freeDeliveryAbovePaise > 0 && subtotalPaise >= shop.freeDeliveryAbovePaise
+      ? 0
+      : config.deliveryFeePaise;
   const minOrderPaise = config.minOrderPaise;
 
   return {
@@ -170,15 +174,33 @@ export const useCartStore = create<CartStoreState>()(
 
         // Allow mixing OoruLo Grocery Warehouse + Partner Restaurant Food in the same cart.
         // Only prompt if adding food from a different restaurant than an existing food leg.
-        if (state.items.length > 0 && incomingService === 'food') {
-          const existingFood = state.items.find(
-            (i) => (i.serviceSlug ?? 'grocery') === 'food' && (i.shopId ?? state.shop?.id) !== incomingShopId,
-          );
-          if (existingFood) {
-            return {
-              status: 'shop_conflict',
-              existingShopName: existingFood.shopName ?? state.shop?.name ?? 'another restaurant',
-            };
+        // Non-food (grocery/retail/service) items must still all come from a single shop.
+        if (state.items.length > 0) {
+          if (incomingService === 'food') {
+            const existingFood = state.items.find(
+              (i) => (i.serviceSlug ?? 'grocery') === 'food' && (i.shopId ?? state.shop?.id) !== incomingShopId,
+            );
+            if (existingFood) {
+              return {
+                status: 'shop_conflict',
+                existingShopName: existingFood.shopName ?? state.shop?.name ?? 'another restaurant',
+              };
+            }
+          } else {
+            const existingOtherShop = state.items.find((i) => {
+              const itemService =
+                i.serviceSlug ?? (i.listingType === 'SERVICE' ? 'home_services' : 'grocery');
+              if (itemService === 'food') {
+                return false;
+              }
+              return (i.shopId ?? state.shop?.id) !== incomingShopId;
+            });
+            if (existingOtherShop) {
+              return {
+                status: 'shop_conflict',
+                existingShopName: existingOtherShop.shopName ?? state.shop?.name ?? 'another shop',
+              };
+            }
           }
         }
 

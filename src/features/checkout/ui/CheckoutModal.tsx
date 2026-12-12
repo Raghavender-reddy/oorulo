@@ -116,9 +116,6 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
       setCodEnabled(cfg.codEnabled);
       setUpiEnabled(cfg.upiEnabled);
     })();
-        // Preserve defaults if offline
-      }
-    })();
     return () => {
       active = false;
     };
@@ -298,8 +295,8 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
       p_primary_shop_id: shop.id,
       p_payment_method: paymentMethod,
       p_delivery_address: deliveryAddress,
-      p_delivery_lat: userCoords?.lat ?? activeTown?.center_lat ?? 16.4937,
-      p_delivery_lng: userCoords?.lng ?? activeTown?.center_lng ?? 77.5236,
+      p_delivery_lat: userCoords?.lat ?? activeTown?.lat ?? 16.4937,
+      p_delivery_lng: userCoords?.lng ?? activeTown?.lng ?? 77.5236,
       p_buyer_phone: resolvedPhone,
       p_items: items.map((item) => ({
         listing_id: item.listingId,
