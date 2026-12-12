@@ -33,6 +33,34 @@ Deno.serve(async (req) => {
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
+    // Authorize: only staff roles may notify other users; customers may only test/send to themselves
+    if (targetUserId !== userData.user.id) {
+      const { data: callerRoles, error: roleErr } = await adminClient
+        .from('user_roles')
+        .select('role_code')
+        .eq('user_id', userData.user.id)
+        .eq('is_active', true);
+
+      const staffAllowed = new Set([
+        'SUPER_ADMIN',
+        'ADMIN',
+        'OPERATIONS_MANAGER',
+        'WAREHOUSE_MANAGER',
+        'DELIVERY_SUPERVISOR',
+        'CUSTOMER_SUPPORT',
+        'FINANCE_MANAGER',
+      ]);
+
+      const hasStaffRole =
+        !roleErr &&
+        Array.isArray(callerRoles) &&
+        callerRoles.some((r) => staffAllowed.has(String(r.role_code)));
+
+      if (!hasStaffRole) {
+        return jsonResponse({ error: 'Forbidden: staff role required to dispatch notifications' }, 403);
+      }
+    }
+
     // 1. Insert in-app notification row (Realtime delivers immediately)
     const { data: notifRow } = await adminClient
       .from('notifications')

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Listing, ListingType } from '@/entities/listing';
+import { DEFAULT_PLATFORM_CONFIG, type PlatformConfig } from '@/shared/lib/platformConfig';
 
 export interface CartShopMeta {
   readonly id: string;
@@ -19,6 +20,8 @@ export interface CartItem {
   readonly variantId?: string;
   readonly sku?: string;
   readonly serviceSlug?: string;
+  readonly shopId?: string;
+  readonly shopName?: string;
   readonly taxBps?: number;
   readonly title: string;
   readonly listingType: ListingType;
@@ -110,6 +113,7 @@ export function computeMultiCategoryCartSummary(
 export function computeCartTotals(
   items: readonly CartItem[],
   shop: CartShopMeta | null,
+  config: Pick<PlatformConfig, 'deliveryFeePaise' | 'minOrderPaise'> = DEFAULT_PLATFORM_CONFIG,
 ): {
   readonly itemCount: number;
   readonly subtotalPaise: number;
@@ -133,17 +137,16 @@ export function computeCartTotals(
     };
   }
 
-  let deliveryFeePaise = shop.deliveryFeePaise;
-  if (shop.freeDeliveryAbovePaise > 0 && subtotalPaise >= shop.freeDeliveryAbovePaise) {
-    deliveryFeePaise = 0;
-  }
+  // Flat Rs 20 (2000 paise) charged once per order even across 2-leg Grocery + Food carts
+  const deliveryFeePaise = config.deliveryFeePaise;
+  const minOrderPaise = config.minOrderPaise;
 
   return {
     itemCount,
     subtotalPaise,
     deliveryFeePaise,
     totalPaise: subtotalPaise + deliveryFeePaise,
-    minOrderMet: subtotalPaise >= shop.minOrderPaise,
+    minOrderMet: subtotalPaise >= minOrderPaise,
     hasServiceItem,
   };
 }
@@ -162,8 +165,21 @@ export const useCartStore = create<CartStoreState>()(
       clearCoupon: () => set({ couponCode: null, couponDiscountPaise: 0 }),
       addItem: (shop, item, qty = 1) => {
         const state = get();
-        if (state.shop && state.shop.id !== shop.id && state.items.length > 0) {
-          return { status: 'shop_conflict', existingShopName: state.shop.name };
+        const incomingService = item.serviceSlug ?? (item.listingType === 'SERVICE' ? 'home_services' : 'grocery');
+        const incomingShopId = item.shopId ?? shop.id;
+
+        // Allow mixing OoruLo Grocery Warehouse + Partner Restaurant Food in the same cart.
+        // Only prompt if adding food from a different restaurant than an existing food leg.
+        if (state.items.length > 0 && incomingService === 'food') {
+          const existingFood = state.items.find(
+            (i) => (i.serviceSlug ?? 'grocery') === 'food' && (i.shopId ?? state.shop?.id) !== incomingShopId,
+          );
+          if (existingFood) {
+            return {
+              status: 'shop_conflict',
+              existingShopName: existingFood.shopName ?? state.shop?.name ?? 'another restaurant',
+            };
+          }
         }
 
         const existing = state.items.find((i) => i.listingId === item.listingId);
@@ -172,11 +188,19 @@ export const useCartStore = create<CartStoreState>()(
           return { status: 'stock_limit', maxQty: item.stockQty };
         }
 
+        const enrichedItem: CartItem = {
+          ...item,
+          serviceSlug: incomingService,
+          shopId: incomingShopId,
+          shopName: item.shopName ?? shop.name,
+          qty,
+        };
+
         const nextItems = existing
           ? state.items.map((i) => (i.listingId === item.listingId ? { ...i, qty: nextQty } : i))
-          : [...state.items, { ...item, qty }];
+          : [...state.items, enrichedItem];
 
-        set({ shop, items: nextItems });
+        set({ shop: state.shop ?? shop, items: nextItems });
         return { status: 'added' };
       },
       replaceCartWithItem: (shop, item, qty = 1) => {

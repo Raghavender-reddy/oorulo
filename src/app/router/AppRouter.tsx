@@ -188,7 +188,8 @@ function BottomNavBar() {
 
 export function AppRouter() {
   const location = useLocation();
-  const { user, isLoading: isAuthLoading } = useAuth();
+  const { user, capabilities, isLoading: isAuthLoading } = useAuth();
+  const isSuperAdmin = capabilities.roles.includes('SUPER_ADMIN');
 
   let welcomeEntered = false;
   try {
@@ -241,7 +242,10 @@ export function AppRouter() {
             <Route path="/seller" element={<SellerDashboardPage />} />
             <Route path="/town-admin" element={<TownAdminPage />} />
             <Route path="/admin" element={<AdminWorkspacePage />} />
-            <Route path="/qa" element={<QaWorkspacePage />} />
+            <Route
+              path="/qa"
+              element={isSuperAdmin ? <QaWorkspacePage /> : <Navigate to="/" replace />}
+            />
             <Route path="/inventory" element={<InventoryWorkspacePage />} />
             <Route path="/warehouse" element={<WarehouseWorkspacePage />} />
             <Route path="/delivery" element={<DeliveryWorkspacePage />} />
@@ -253,7 +257,10 @@ export function AppRouter() {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/welcome" element={<WelcomePage />} />
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/ui-kit" element={<UiKitPage />} />
+            <Route
+              path="/ui-kit"
+              element={import.meta.env.DEV || isSuperAdmin ? <UiKitPage /> : <Navigate to="/" replace />}
+            />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </SafeAreaShell>

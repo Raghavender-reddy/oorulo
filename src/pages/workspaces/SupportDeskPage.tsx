@@ -33,6 +33,8 @@ export function SupportDeskPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [refundTicketId, setRefundTicketId] = useState<string | null>(null);
+  const [refundAmountInr, setRefundAmountInr] = useState('');
 
   const ticketsQuery = useQuery({
     queryKey: ['support-desk', 'tickets'],
@@ -86,13 +88,48 @@ export function SupportDeskPage() {
       setFeedback('Link an order to initiate a refund request.');
       return;
     }
+    const amountPaise = Math.round(Number(refundAmountInr || '0') * 100);
+    if (!Number.isFinite(amountPaise) || amountPaise <= 0) {
+      setFeedback('Enter a valid refund amount in Rs (> 0).');
+      return;
+    }
+
+    const { data: orderRow, error: orderErr } = await client
+      .from('orders')
+      .select('total_paise, payment_method, status, payment_status')
+      .eq('id', orderId)
+      .maybeSingle();
+
+    if (orderErr || !orderRow) {
+      setFeedback(orderErr?.message ?? 'Linked order not found.');
+      return;
+    }
+
+    if (
+      orderRow.payment_method === 'COD' &&
+      orderRow.status !== 'DELIVERED' &&
+      orderRow.payment_status !== 'PAID'
+    ) {
+      setFeedback('COD orders cannot be refunded before delivery & cash collection.');
+      return;
+    }
+
+    if (amountPaise > Number(orderRow.total_paise)) {
+      setFeedback('Refund amount cannot exceed the order total.');
+      return;
+    }
+
     const { error } = await client.from('refunds').insert({
       order_id: orderId,
       requested_by: user.id,
-      amount_paise: 5000,
+      amount_paise: amountPaise,
       reason: `Support ticket ${t.ticket_number}: ${t.subject}`,
       status: 'REQUESTED',
     });
+    if (!error) {
+      setRefundTicketId(null);
+      setRefundAmountInr('');
+    }
     setFeedback(
       error ? error.message : `Refund request initiated for Finance review (${t.ticket_number}).`,
     );
@@ -190,14 +227,45 @@ export function SupportDeskPage() {
                     Escalate
                   </button>
                   {t.order_id ? (
-                    <button
-                      type="button"
-                      onClick={() => void initiateRefund(t)}
-                      className="inline-flex items-center gap-1 rounded-xl bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      Initiate Refund
-                    </button>
+                    refundTicketId === t.id ? (
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          placeholder="Rs"
+                          value={refundAmountInr}
+                          onChange={(e) => setRefundAmountInr(e.target.value)}
+                          className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void initiateRefund(t)}
+                          className="rounded-lg bg-sky-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                        >
+                          Submit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRefundTicketId(null)}
+                          className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRefundTicketId(t.id);
+                          setRefundAmountInr('');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xl bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Initiate Refund
+                      </button>
+                    )
                   ) : null}
                   <select
                     value={t.status}

@@ -26,7 +26,11 @@ Deno.serve(async (req) => {
     const webhookSecret = Deno.env.get('PAYMENT_WEBHOOK_SECRET');
     const signature = req.headers.get('x-webhook-signature') ?? '';
 
-    if (webhookSecret && !(await verifyHmacSignature(webhookSecret, rawBody, signature))) {
+    if (!webhookSecret) {
+      return jsonResponse({ error: 'Payment webhook gateway is not configured' }, 503);
+    }
+
+    if (!(await verifyHmacSignature(webhookSecret, rawBody, signature))) {
       return jsonResponse({ error: 'Invalid webhook signature' }, 401);
     }
 
@@ -65,8 +69,15 @@ Deno.serve(async (req) => {
         .eq('order_id', orderId);
       await adminClient
         .from('orders')
-        .update({ payment_status: 'VERIFIED_BY_SELLER' })
+        .update({ payment_status: 'PAID' })
         .eq('id', orderId);
+      await adminClient.from('payment_transactions').insert({
+        order_id: orderId,
+        method: 'GATEWAY',
+        amount_paise: Number(payload.amount_paise ?? 0),
+        status: 'COMPLETED',
+        reference_note: String(payload.external_ref ?? eventId),
+      });
     } else if (paymentStatus === 'FAILED') {
       await adminClient
         .from('payments')

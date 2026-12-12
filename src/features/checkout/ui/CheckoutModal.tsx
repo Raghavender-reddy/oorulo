@@ -38,6 +38,12 @@ import {
   paymentGateway,
 } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import {
+  DEFAULT_PLATFORM_CONFIG,
+  fetchPlatformConfig,
+  isWithinServiceHoursIst,
+  type PlatformConfig,
+} from '@/shared/lib/platformConfig';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
 const SERVICE_SLOTS = [
@@ -67,10 +73,11 @@ export interface CheckoutModalProps {
 
 export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   const navigate = useNavigate();
-  const { user, profile, openAuthModal } = useAuth();
+  const { user, profile, capabilities, openAuthModal } = useAuth();
   const { userCoords, activeTown } = useTownContext();
   const { shop, items, couponDiscountPaise: storeCouponDiscountPaise, clearCart, setDrawerOpen } = useCartStore();
-  const totals = computeCartTotals(items, shop);
+  const [platformConfig, setPlatformConfig] = useState<PlatformConfig>(DEFAULT_PLATFORM_CONFIG);
+  const totals = computeCartTotals(items, shop, platformConfig);
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI_INTENT');
   const [selectedUpiApp, setSelectedUpiApp] = useState<'gpay' | 'phonepe' | 'paytm'>('gpay');
@@ -103,21 +110,12 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     }
     let active = true;
     void (async () => {
-      try {
-        const { data } = await getSupabaseClient()
-          .from('platform_settings')
-          .select('key, value')
-          .in('key', ['cod_enabled', 'upi_enabled']);
-        if (!active || !data) return;
-        for (const row of data as Array<{ key: string; value: unknown }>) {
-          if (row.key === 'cod_enabled' && typeof row.value === 'boolean') {
-            setCodEnabled(row.value);
-          }
-          if (row.key === 'upi_enabled' && typeof row.value === 'boolean') {
-            setUpiEnabled(row.value);
-          }
-        }
-      } catch {
+      const cfg = await fetchPlatformConfig();
+      if (!active) return;
+      setPlatformConfig(cfg);
+      setCodEnabled(cfg.codEnabled);
+      setUpiEnabled(cfg.upiEnabled);
+    })();
         // Preserve defaults if offline
       }
     })();
@@ -200,11 +198,10 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     }
   };
 
-  const platformFeePaise = 200;
   const couponDiscountPaise = Math.min(storeCouponDiscountPaise, totals.subtotalPaise);
   const grandTotalPaise = Math.max(
     0,
-    totals.totalPaise + platformFeePaise - couponDiscountPaise,
+    totals.totalPaise - couponDiscountPaise,
   );
   const hasTemplateItems =
     Boolean(shop?.id.startsWith('template-')) ||
@@ -216,8 +213,28 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
       return;
     }
 
+    if (!isWithinServiceHoursIst(platformConfig) && !capabilities.roles.includes('SUPER_ADMIN')) {
+      setErrorMsg(
+        `OoruLo accepts orders daily between ${platformConfig.serviceStartIst} and ${platformConfig.serviceEndIst} IST.`,
+      );
+      return;
+    }
+
+    if (!totals.minOrderMet) {
+      setErrorMsg(
+        `Minimum order value is ${formatPaiseToInr(platformConfig.minOrderPaise)}. Add ${formatPaiseToInr(platformConfig.minOrderPaise - totals.subtotalPaise)} more.`,
+      );
+      return;
+    }
+
     if (paymentMethod === 'COD' && !codEnabled) {
       setErrorMsg('Cash on Delivery is currently disabled. Select UPI to complete this order.');
+      return;
+    }
+    if (paymentMethod === 'COD' && grandTotalPaise > platformConfig.codMaxPaise) {
+      setErrorMsg(
+        `Cash on Delivery is capped at ${formatPaiseToInr(platformConfig.codMaxPaise)}. Select UPI for larger orders.`,
+      );
       return;
     }
     if (paymentMethod !== 'COD' && !upiEnabled) {
@@ -225,14 +242,19 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
       return;
     }
 
-    if (hasTemplateItems || !user) {
+    if (!user && !hasTemplateItems) {
+      openAuthModal('signin');
+      return;
+    }
+
+    if (hasTemplateItems) {
       const demoOrder: Order = {
         id: `demo-${Date.now()}`,
         order_number: `OL${Math.floor(100000000 + Math.random() * 899999999)}`,
         town_id: shop.townId,
         shop_id: shop.id,
         buyer_id: user?.id ?? 'guest',
-        status: 'OUT_FOR_DELIVERY',
+        status: 'PENDING',
         payment_method: paymentMethod,
         payment_status: 'UNPAID',
         subtotal_paise: totals.subtotalPaise,
@@ -247,7 +269,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
           qty: item.qty,
           line_total_paise: item.pricePaise * item.qty,
         })),
-        delivery_address: deliveryAddress || `Flat 302, ${activeTown?.name ?? 'Green Park Colony'}`,
+        delivery_address: deliveryAddress || `Flat 302, ${activeTown?.name ?? 'Makthal'}`,
         buyer_phone: buyerPhone || '9876543210',
         service_slot: deliveryMode === 'schedule' ? serviceSlot : undefined,
         notes: instruction,
@@ -271,6 +293,93 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     setSubmitting(true);
 
     const resolvedPhone = buyerPhone || profile?.phone || '';
+    const v2Payload = {
+      p_town_id: shop.townId,
+      p_primary_shop_id: shop.id,
+      p_payment_method: paymentMethod,
+      p_delivery_address: deliveryAddress,
+      p_delivery_lat: userCoords?.lat ?? activeTown?.center_lat ?? 16.4937,
+      p_delivery_lng: userCoords?.lng ?? activeTown?.center_lng ?? 77.5236,
+      p_buyer_phone: resolvedPhone,
+      p_items: items.map((item) => ({
+        listing_id: item.listingId,
+        qty: item.qty,
+        variant_id: item.variantId ?? null,
+        service_slug: item.serviceSlug ?? 'grocery',
+        shop_id: item.shopId ?? shop.id,
+      })),
+      p_notes: instruction || null,
+    };
+
+    const { data: v2Data, error: v2Error } = await getSupabaseClient().rpc(
+      'create_order_atomic_v2',
+      v2Payload,
+    );
+
+    if (!v2Error && v2Data) {
+      const created = v2Data as { id: string; order_number: string; total_paise: number; delivery_fee_paise: number; subtotal_paise: number };
+      setSubmitting(false);
+      if (saveAddressChecked && user?.id) {
+        void orderRepository.saveAddress(user.id, {
+          label: addressLabel,
+          addressLine: deliveryAddress,
+          phone: resolvedPhone,
+          isDefault: savedAddresses.length === 0,
+        });
+      }
+      const orderObj: Order = {
+        id: created.id,
+        order_number: created.order_number,
+        town_id: shop.townId,
+        shop_id: shop.id,
+        buyer_id: user!.id,
+        status: 'PENDING',
+        payment_method: paymentMethod,
+        payment_status: 'UNPAID',
+        subtotal_paise: created.subtotal_paise,
+        delivery_fee_paise: created.delivery_fee_paise,
+        commission_paise: 0,
+        total_paise: created.total_paise,
+        items: items.map((item) => ({
+          listing_id: item.listingId,
+          listing_type: item.listingType,
+          title_snapshot: item.title,
+          unit_price_paise: item.pricePaise,
+          qty: item.qty,
+          line_total_paise: item.pricePaise * item.qty,
+        })),
+        delivery_address: deliveryAddress,
+        buyer_phone: resolvedPhone,
+        notes: instruction || undefined,
+        created_at: new Date().toISOString(),
+        shop: {
+          id: shop.id,
+          name: shop.name,
+          slug: shop.slug,
+          phone_whatsapp: shop.phoneWhatsapp,
+          upi_id: shop.upiId,
+          address_line: activeTown?.name ?? 'Main Bazaar Road',
+        },
+      };
+      setPlacedOrder(orderObj);
+      clearCart();
+      setDrawerOpen(false);
+      void analyticsTracker.track('order_placed', {
+        userId: user!.id,
+        townId: shop.townId,
+        entityId: created.id,
+        metadata: { total_paise: created.total_paise, payment_method: paymentMethod },
+      });
+      return;
+    }
+
+    // Fallback to v1 RPC if migration 009 has not been executed yet
+    if (v2Error && v2Error.code !== 'PGRST202') {
+      setSubmitting(false);
+      setErrorMsg(v2Error.message);
+      return;
+    }
+
     const res = await orderRepository.createOrderAtomic({
       townId: shop.townId,
       shopId: shop.id,
@@ -305,7 +414,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     clearCart();
     setDrawerOpen(false);
     void analyticsTracker.track('order_placed', {
-      userId: user.id,
+      userId: user!.id,
       townId: shop.townId,
       entityId: res.value.id,
       metadata: { total_paise: res.value.total_paise, payment_method: paymentMethod },
@@ -808,21 +917,9 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span>Delivery Fee</span>
+                <span>Delivery Fee (Flat)</span>
                 <span className="font-bold text-[#16a34a]">
-                  {totals.deliveryFeePaise === 0 ? (
-                    <>
-                      <span className="mr-1 text-slate-400 line-through">₹19</span>FREE
-                    </>
-                  ) : (
-                    formatPaiseToInr(totals.deliveryFeePaise)
-                  )}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Platform Fee</span>
-                <span className="font-semibold text-slate-900">
-                  {formatPaiseToInr(platformFeePaise)}
+                  {formatPaiseToInr(totals.deliveryFeePaise)}
                 </span>
               </div>
               {couponDiscountPaise > 0 ? (

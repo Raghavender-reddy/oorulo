@@ -223,6 +223,7 @@ export interface AuthContextValue {
   readonly closeWorkspaceModal: () => void;
   readonly applyWorkspacePreferences: (mode: WorkspaceMode, pages: VisibleNavPages) => void;
   readonly signInWithPassword: (email: string, password: string) => Promise<string | null>;
+  readonly signInWithGoogle: () => Promise<string | null>;
   readonly signUpWithPassword: (params: {
     readonly email: string;
     readonly password: string;
@@ -424,6 +425,19 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     [client],
   );
 
+  const signInWithGoogle = useCallback(async (): Promise<string | null> => {
+    const { error } = await client.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+      },
+    });
+    if (error) {
+      return error.message;
+    }
+    return null;
+  }, [client]);
+
   const signUpWithPassword = useCallback(
     async (params: {
       readonly email: string;
@@ -506,6 +520,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       closeWorkspaceModal,
       applyWorkspacePreferences,
       signInWithPassword,
+      signInWithGoogle,
       signUpWithPassword,
       signOut,
       refreshProfile,
@@ -527,6 +542,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       closeWorkspaceModal,
       applyWorkspacePreferences,
       signInWithPassword,
+      signInWithGoogle,
       signUpWithPassword,
       signOut,
       refreshProfile,

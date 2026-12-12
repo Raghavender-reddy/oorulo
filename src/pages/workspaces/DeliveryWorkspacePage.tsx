@@ -36,6 +36,10 @@ export function DeliveryWorkspacePage() {
   const [dispatchPartnerId, setDispatchPartnerId] = useState('');
   const [dispatchMode, setDispatchMode] = useState<'SEPARATE' | 'CONSOLIDATED'>('SEPARATE');
   const [selectedFulfillments, setSelectedFulfillments] = useState<string[]>([]);
+  const [collectionRunId, setCollectionRunId] = useState<string | null>(null);
+  const [collectionMethod, setCollectionMethod] = useState<'COD_CASH' | 'UPI_DOOR' | 'PREPAID'>('COD_CASH');
+  const [collectionAmountInr, setCollectionAmountInr] = useState('');
+  const [collectionNotes, setCollectionNotes] = useState('');
 
   const isSupervisor =
     capabilities.roles.includes('SUPER_ADMIN') ||
@@ -351,10 +355,13 @@ export function DeliveryWorkspacePage() {
                     <>
                       <button
                         type="button"
-                        onClick={() => void updateRunStatus(run.id, 'COMPLETED')}
+                        onClick={() => {
+                          setCollectionRunId(run.id);
+                          setCollectionNotes('');
+                        }}
                         className="rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
                       >
-                        Complete Run
+                        Confirm Door Payment &amp; Complete
                       </button>
                       <button
                         type="button"
@@ -377,6 +384,89 @@ export function DeliveryWorkspacePage() {
                     {sharingGps ? 'Syncing GPS...' : 'Send Live GPS'}
                   </button>
                 </div>
+
+                {collectionRunId === run.id ? (
+                  <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
+                    <p className="font-bold text-emerald-900">Confirm Door Payment Collection (R-DEL-02 / R-PAY-01)</p>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(['COD_CASH', 'UPI_DOOR', 'PREPAID'] as const).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setCollectionMethod(m)}
+                          className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold ${
+                            collectionMethod === m
+                              ? 'border-emerald-700 bg-emerald-700 text-white'
+                              : 'border-slate-200 bg-white text-slate-700'
+                          }`}
+                        >
+                          {m === 'COD_CASH' ? 'COD Cash' : m === 'UPI_DOOR' ? 'UPI at Door' : 'Prepaid'}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        placeholder="Amount collected (Rs)"
+                        value={collectionAmountInr}
+                        onChange={(e) => setCollectionAmountInr(e.target.value)}
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                      <input
+                        type="text"
+                        placeholder="UPI ref / note (optional)"
+                        value={collectionNotes}
+                        onChange={(e) => setCollectionNotes(e.target.value)}
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void (async () => {
+                            const amountPaise = Math.max(0, Math.round(Number(collectionAmountInr || '0') * 100));
+                            const { data: runLegs } = await client
+                              .from('delivery_run_fulfillments')
+                              .select('fulfillment_id')
+                              .eq('run_id', run.id)
+                              .eq('is_active', true);
+
+                            for (const leg of (runLegs ?? []) as Array<{ fulfillment_id: string }>) {
+                              await client.rpc('confirm_delivery_collection', {
+                                p_fulfillment_id: leg.fulfillment_id,
+                                p_collected_method: collectionMethod,
+                                p_collected_paise: amountPaise,
+                                p_notes: collectionNotes || null,
+                              });
+                            }
+                            await client.rpc('complete_delivery_run_atomic', {
+                              p_run_id: run.id,
+                              p_status: 'COMPLETED',
+                              p_failure_reason: collectionNotes || null,
+                            });
+                            setCollectionRunId(null);
+                            setCollectionAmountInr('');
+                            setFeedback(`Run ${run.run_number} delivered (${collectionMethod} confirmed).`);
+                            void queryClient.invalidateQueries({ queryKey: ['delivery-ws', 'runs', user.id] });
+                          })()
+                        }
+                        className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
+                      >
+                        Confirm &amp; Mark Delivered
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCollectionRunId(null)}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ))
           )}

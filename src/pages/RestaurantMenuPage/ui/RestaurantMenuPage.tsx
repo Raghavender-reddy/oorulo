@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ArrowRight,
@@ -24,6 +25,31 @@ import {
   TEMPLATE_RESTAURANT_MENU_ITEMS,
   restaurantMenuToNearbyListings,
 } from '@/shared/lib/martCategories';
+import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
+
+interface DbShopRow {
+  readonly id: string;
+  readonly town_id: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly address_line: string;
+  readonly phone_whatsapp: string;
+  readonly upi_id: string | null;
+  readonly is_open: boolean;
+}
+
+interface DbMenuListingRow {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly category: string;
+  readonly price_paise: number;
+  readonly mrp_paise: number | null;
+  readonly unit_label: string;
+  readonly stock_qty: number;
+  readonly image_url: string | null;
+  readonly is_available: boolean;
+}
 
 export function RestaurantMenuPage() {
   const { restaurantSlug } = useParams<{ restaurantSlug: string }>();
@@ -36,9 +62,46 @@ export function RestaurantMenuPage() {
   const [searchMenu, setSearchMenu] = useState('');
   const [conflictPrompt, setConflictPrompt] = useState<ShopConflictPrompt | null>(null);
 
-  const restaurant =
-    TEMPLATE_RESTAURANTS.find((r) => r.slug === restaurantSlug) ?? TEMPLATE_RESTAURANTS[0];
   const resolvedTown = activeTown ?? launchedTowns[0] ?? null;
+
+  const liveRestaurantQuery = useQuery({
+    queryKey: ['restaurant-menu', restaurantSlug, resolvedTown?.id],
+    enabled: Boolean(restaurantSlug && isSupabaseConfigured()),
+    queryFn: async () => {
+      const client = getSupabaseClient();
+      const { data: shopRow } = await client
+        .from('shops')
+        .select('id, town_id, name, slug, address_line, phone_whatsapp, upi_id, is_open')
+        .eq('slug', restaurantSlug!)
+        .eq('kind', 'RESTAURANT')
+        .maybeSingle();
+      if (!shopRow) return null;
+      const typedShop = shopRow as DbShopRow;
+      const { data: menuRows } = await client
+        .from('listings')
+        .select('id, title, description, category, price_paise, mrp_paise, unit_label, stock_qty, image_url, is_available')
+        .eq('shop_id', typedShop.id)
+        .eq('is_available', true)
+        .order('title', { ascending: true });
+      return { shop: typedShop, menu: (menuRows ?? []) as DbMenuListingRow[] };
+    },
+  });
+
+  const templateRestaurant =
+    TEMPLATE_RESTAURANTS.find((r) => r.slug === restaurantSlug) ?? TEMPLATE_RESTAURANTS[0];
+
+  const liveShop = liveRestaurantQuery.data?.shop ?? null;
+  const restaurant = liveShop
+    ? {
+        slug: liveShop.slug,
+        name: liveShop.name,
+        cuisine: 'Partner Restaurant • Freshly Prepared',
+        rating: 4.5,
+        etaMins: 25,
+        addressLine: liveShop.address_line,
+        offerText: liveShop.is_open ? 'Accepting Orders' : 'Currently Closed',
+      }
+    : templateRestaurant;
 
   if (!restaurant || !resolvedTown) {
     return (
@@ -48,7 +111,21 @@ export function RestaurantMenuPage() {
     );
   }
 
-  const menuListings = restaurantMenuToNearbyListings(restaurant, resolvedTown);
+  const menuListings =
+    liveRestaurantQuery.data && liveRestaurantQuery.data.menu.length > 0
+      ? liveRestaurantQuery.data.menu.map((m) => ({
+          id: m.id,
+          title: m.title,
+          description: m.description ?? '',
+          category: m.category,
+          price_paise: m.price_paise,
+          mrp_paise: m.mrp_paise,
+          unit_label: m.unit_label ?? '1 plate',
+          stock_qty: m.stock_qty > 0 ? m.stock_qty : 20,
+          image_url: m.image_url,
+        }))
+      : restaurantMenuToNearbyListings(templateRestaurant, resolvedTown);
+
   const rawMenu = TEMPLATE_RESTAURANT_MENU_ITEMS.filter(
     (m) => m.restaurantSlug === restaurant.slug,
   );
@@ -71,15 +148,15 @@ export function RestaurantMenuPage() {
   });
 
   const shopMeta: CartShopMeta = {
-    id: `template-rest-${restaurant.slug}`,
-    townId: resolvedTown.id,
+    id: liveShop?.id ?? `template-rest-${restaurant.slug}`,
+    townId: liveShop?.town_id ?? resolvedTown.id,
     name: restaurant.name,
     slug: restaurant.slug,
-    minOrderPaise: 9900,
+    minOrderPaise: 20000,
     deliveryFeePaise: 2000,
-    freeDeliveryAbovePaise: 19900,
-    phoneWhatsapp: '919876543210',
-    upiId: null,
+    freeDeliveryAbovePaise: 0,
+    phoneWhatsapp: liveShop?.phone_whatsapp ?? '919876543210',
+    upiId: liveShop?.upi_id ?? null,
   };
 
   return (
@@ -217,6 +294,9 @@ export function RestaurantMenuPage() {
                   shop={shopMeta}
                   item={{
                     listingId: dish.id,
+                    serviceSlug: 'food',
+                    shopId: shopMeta.id,
+                    shopName: shopMeta.name,
                     title: dish.title,
                     listingType: 'PRODUCT',
                     pricePaise: dish.price_paise,
@@ -230,6 +310,9 @@ export function RestaurantMenuPage() {
                       pendingShop: shopMeta,
                       pendingItem: {
                         listingId: dish.id,
+                        serviceSlug: 'food',
+                        shopId: shopMeta.id,
+                        shopName: shopMeta.name,
                         title: dish.title,
                         listingType: 'PRODUCT',
                         pricePaise: dish.price_paise,

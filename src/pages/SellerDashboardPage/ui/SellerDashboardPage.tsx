@@ -40,11 +40,12 @@ import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
+// Partner restaurants can accept/reject and mark preparing; fleet riders handle OUT_FOR_DELIVERY & DELIVERED.
 const NEXT_SELLER_STATUSES: Record<OrderStatus, readonly OrderStatus[]> = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
-  CONFIRMED: ['PREPARING', 'OUT_FOR_DELIVERY', 'CANCELLED'],
-  PREPARING: ['OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'],
-  OUT_FOR_DELIVERY: ['DELIVERED', 'CANCELLED'],
+  CONFIRMED: ['PREPARING', 'CANCELLED'],
+  PREPARING: [],
+  OUT_FOR_DELIVERY: [],
   DELIVERED: [],
   CANCELLED: [],
 };

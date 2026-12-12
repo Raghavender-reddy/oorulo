@@ -72,6 +72,28 @@ export function OrdersPage() {
     },
   });
 
+  const orderIds = (ordersQuery.data ?? []).map((o) => o.id);
+  const fulfillmentsQuery = useQuery({
+    queryKey: ['orders', 'fulfillments', user?.id, orderIds.join(',')],
+    enabled: Boolean(user && isSupabaseConfigured() && orderIds.length > 0),
+    queryFn: async () => {
+      const { data, error } = await getSupabaseClient()
+        .from('order_fulfillments')
+        .select('id, order_id, leg_type, service_slug, fulfillment_status, sla_expires_at, collected_method')
+        .in('order_id', orderIds);
+      if (error) return [];
+      return (data ?? []) as Array<{
+        id: string;
+        order_id: string;
+        leg_type?: string;
+        service_slug: string;
+        fulfillment_status: string;
+        sla_expires_at?: string | null;
+        collected_method?: string | null;
+      }>;
+    },
+  });
+
   // Live Realtime updates for buyer orders
   useEffect(() => {
     if (!user || !isSupabaseConfigured()) {
@@ -307,6 +329,25 @@ export function OrdersPage() {
                     <p className="mt-0.5 text-xs font-medium text-slate-600">
                       {shopName} • {new Date(order.created_at).toLocaleString()}
                     </p>
+                    {(() => {
+                      const legs = (fulfillmentsQuery.data ?? []).filter((f) => f.order_id === order.id);
+                      if (legs.length === 0) return null;
+                      return (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {legs.map((leg) => (
+                            <span
+                              key={leg.id}
+                              className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700"
+                            >
+                              {leg.leg_type === 'RESTAURANT_FOOD' || leg.service_slug === 'food'
+                                ? 'Restaurant Leg'
+                                : 'Grocery Warehouse'}
+                              : {leg.fulfillment_status.replace(/_/g, ' ')}
+                            </span>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="text-right">

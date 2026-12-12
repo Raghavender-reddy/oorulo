@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, CreditCard, Download, RotateCcw } from 'lucide-react';
+import { Banknote, BookOpen, CreditCard, Download, RotateCcw } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { formatPaiseToInr } from '@/shared/lib/format';
@@ -7,7 +7,7 @@ import { isBalancedJournal } from '@/shared/lib/inventory';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
-type FinanceTab = 'payments' | 'refunds' | 'journals';
+type FinanceTab = 'payments' | 'settlements' | 'refunds' | 'journals';
 
 interface PaymentRow {
   readonly id: string;
@@ -21,10 +21,22 @@ interface PaymentRow {
 interface RefundRow {
   readonly id: string;
   readonly order_id: string;
+  readonly requested_by?: string;
   readonly amount_paise: number;
   readonly reason: string;
   readonly status: string;
   readonly created_at: string;
+}
+
+interface SettlementRow {
+  readonly id: string;
+  readonly delivery_partner_id: string;
+  readonly settlement_date: string;
+  readonly expected_cash_paise: number;
+  readonly handed_over_paise: number;
+  readonly shortfall_paise: number;
+  readonly status: string;
+  readonly notes?: string | null;
 }
 
 interface JournalRow {
@@ -44,6 +56,7 @@ export function FinanceWorkspacePage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [journalDesc, setJournalDesc] = useState('');
   const [journalAmountInr, setJournalAmountInr] = useState('100');
+  const [handedOverInrMap, setHandedOverInrMap] = useState<Record<string, string>>({});
 
   const paymentsQuery = useQuery({
     queryKey: ['finance-ws', 'payments'],
@@ -59,13 +72,27 @@ export function FinanceWorkspacePage() {
     },
   });
 
+  const settlementsQuery = useQuery({
+    queryKey: ['finance-ws', 'settlements'],
+    enabled: Boolean(user && capabilities.canAccessFinance && tab === 'settlements'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('rider_cash_settlements')
+        .select('id, delivery_partner_id, settlement_date, expected_cash_paise, handed_over_paise, shortfall_paise, status, notes')
+        .order('settlement_date', { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return (data ?? []) as SettlementRow[];
+    },
+  });
+
   const refundsQuery = useQuery({
     queryKey: ['finance-ws', 'refunds'],
     enabled: Boolean(user && capabilities.canAccessFinance && tab === 'refunds'),
     queryFn: async () => {
       const { data, error } = await client
         .from('refunds')
-        .select('id, order_id, amount_paise, reason, status, created_at')
+        .select('id, order_id, requested_by, amount_paise, reason, status, created_at')
         .order('created_at', { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -213,7 +240,7 @@ export function FinanceWorkspacePage() {
         </div>
       </div>
 
-      <div className="flex gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
         <button
           type="button"
           onClick={() => setTab('payments')}
@@ -223,6 +250,16 @@ export function FinanceWorkspacePage() {
         >
           <CreditCard className="h-3.5 w-3.5" />
           Payments &amp; COD
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('settlements')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+            tab === 'settlements' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          <Banknote className="h-3.5 w-3.5" />
+          Rider Cash Settlement
         </button>
         <button
           type="button"
@@ -279,39 +316,113 @@ export function FinanceWorkspacePage() {
         </div>
       ) : null}
 
-      {tab === 'refunds' ? (
+      {tab === 'settlements' ? (
         <div className="space-y-2">
-          {(refundsQuery.data ?? []).map((r) => (
-            <div
-              key={r.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
-            >
-              <div>
-                <p className="font-extrabold text-slate-900">
-                  {formatPaiseToInr(r.amount_paise)} — {r.status}
-                </p>
-                <p className="text-[11px] text-slate-500">{r.reason}</p>
-              </div>
-              {r.status === 'REQUESTED' ? (
-                <div className="flex gap-1.5">
+          {(settlementsQuery.data ?? []).length === 0 ? (
+            <p className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
+              No daily rider cash settlements recorded yet.
+            </p>
+          ) : (
+            (settlementsQuery.data ?? []).map((s) => (
+              <div
+                key={s.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
+              >
+                <div>
+                  <p className="font-extrabold text-slate-900">
+                    {s.settlement_date} • Partner #{s.delivery_partner_id.slice(0, 8)}
+                  </p>
+                  <p className="text-[11px] text-slate-600">
+                    Expected: {formatPaiseToInr(s.expected_cash_paise)} • Handed over:{' '}
+                    {formatPaiseToInr(s.handed_over_paise)} •{' '}
+                    <span className={s.shortfall_paise > 0 ? 'font-bold text-rose-600' : 'font-bold text-emerald-700'}>
+                      Shortfall: {formatPaiseToInr(Math.max(0, s.shortfall_paise))}
+                    </span>
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="Cash Rs"
+                    value={handedOverInrMap[s.id] ?? String(Math.round(s.expected_cash_paise / 100))}
+                    onChange={(e) =>
+                      setHandedOverInrMap((prev) => ({ ...prev, [s.id]: e.target.value }))
+                    }
+                    className="w-24 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                  />
                   <button
                     type="button"
-                    onClick={() => void handleRefundDecision(r.id, 'APPROVED')}
+                    onClick={() =>
+                      void (async () => {
+                        const rawInr =
+                          handedOverInrMap[s.id] ?? String(Math.round(s.expected_cash_paise / 100));
+                        const handedPaise = Math.max(0, Math.round(Number(rawInr || '0') * 100));
+                        const { error } = await client.rpc('reconcile_rider_settlement', {
+                          p_settlement_id: s.id,
+                          p_handed_over_paise: handedPaise,
+                          p_notes: null,
+                        });
+                        setFeedback(
+                          error ? error.message : `Settlement reconciled for ${s.settlement_date}.`,
+                        );
+                        void queryClient.invalidateQueries({ queryKey: ['finance-ws', 'settlements'] });
+                      })()
+                    }
                     className="rounded-xl bg-emerald-600 px-3 py-1.5 font-bold text-white"
                   >
-                    Approve
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleRefundDecision(r.id, 'REJECTED')}
-                    className="rounded-xl bg-slate-200 px-3 py-1.5 font-bold text-slate-700"
-                  >
-                    Reject
+                    Reconcile
                   </button>
                 </div>
-              ) : null}
-            </div>
-          ))}
+              </div>
+            ))
+          )}
+        </div>
+      ) : null}
+
+      {tab === 'refunds' ? (
+        <div className="space-y-2">
+          {(refundsQuery.data ?? []).map((r) => {
+            const isSelfRequested = r.requested_by === user.id;
+            return (
+              <div
+                key={r.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
+              >
+                <div>
+                  <p className="font-extrabold text-slate-900">
+                    {formatPaiseToInr(r.amount_paise)} — {r.status}
+                  </p>
+                  <p className="text-[11px] text-slate-500">{r.reason}</p>
+                </div>
+                {r.status === 'REQUESTED' ? (
+                  <div className="flex items-center gap-1.5">
+                    {isSelfRequested ? (
+                      <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
+                        SoD: Another Finance reviewer must approve
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleRefundDecision(r.id, 'APPROVED')}
+                        className="rounded-xl bg-emerald-600 px-3 py-1.5 font-bold text-white"
+                      >
+                        Approve
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleRefundDecision(r.id, 'REJECTED')}
+                      className="rounded-xl bg-slate-200 px-3 py-1.5 font-bold text-slate-700"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       ) : null}
 
