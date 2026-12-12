@@ -32,6 +32,61 @@ interface VariantOption {
   readonly product: { readonly name: string } | null;
 }
 
+interface PickItemRow {
+  readonly id: string;
+  readonly pick_task_id: string;
+  readonly variant_id: string | null;
+  readonly item_title: string;
+  readonly expected_qty: number;
+  readonly picked_qty: number;
+  readonly is_damaged: boolean;
+}
+
+interface BatchSuggestion {
+  readonly batch_id: string;
+  readonly batch_number: string;
+  readonly expiry_date: string | null;
+  readonly remaining_qty: number;
+  readonly take_qty: number;
+}
+
+function PickItemLine({ item }: { readonly item: PickItemRow }) {
+  const client = getSupabaseClient();
+  const batchesQuery = useQuery({
+    queryKey: ['warehouse-ws', 'fefo', item.variant_id, item.expected_qty],
+    enabled: Boolean(item.variant_id),
+    queryFn: async () => {
+      const { data, error } = await client.rpc('get_pick_batches', {
+        p_variant_id: item.variant_id,
+        p_qty: item.expected_qty,
+      });
+      if (error) throw error;
+      return (data ?? []) as BatchSuggestion[];
+    },
+  });
+
+  const firstBatch = (batchesQuery.data ?? []).find((b) => b.take_qty > 0);
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5">
+      <p className="text-[11px] font-semibold text-slate-700">
+        {item.item_title} × {item.expected_qty}
+        {item.is_damaged ? <span className="ml-1 text-rose-600">• shortage reported</span> : null}
+      </p>
+      {firstBatch ? (
+        <p className="text-[10px] font-bold text-emerald-700">
+          FEFO: {firstBatch.batch_number} ({firstBatch.expiry_date ?? 'no expiry'}) · take{' '}
+          {firstBatch.take_qty}
+        </p>
+      ) : batchesQuery.isLoading ? (
+        <p className="text-[10px] text-slate-400">Checking batches…</p>
+      ) : (
+        <p className="text-[10px] font-semibold text-amber-600">No batch available</p>
+      )}
+    </div>
+  );
+}
+
 export function WarehouseWorkspacePage() {
   const { user, capabilities } = useAuth();
   const client = getSupabaseClient();
@@ -70,6 +125,19 @@ export function WarehouseWorkspacePage() {
         .limit(60);
       if (error) throw error;
       return (data ?? []) as unknown as VariantOption[];
+    },
+  });
+
+  const pickItemsQuery = useQuery({
+    queryKey: ['warehouse-ws', 'pick-items'],
+    enabled: Boolean(user && capabilities.canAccessWarehouse),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('order_pick_items')
+        .select('id, pick_task_id, variant_id, item_title, expected_qty, picked_qty, is_damaged')
+        .limit(300);
+      if (error) throw error;
+      return (data ?? []) as PickItemRow[];
     },
   });
 
@@ -131,6 +199,36 @@ export function WarehouseWorkspacePage() {
       .eq('id', taskId);
     setFeedback(error ? error.message : `Damaged item flagged on task #${taskId.slice(0, 6)}.`);
     void queryClient.invalidateQueries({ queryKey: ['warehouse-ws', 'pick-tasks'] });
+  };
+
+  const reportShortage = async (task: PickTaskRow, item: PickItemRow) => {
+    const { error: itemError } = await client
+      .from('order_pick_items')
+      .update({ is_damaged: true })
+      .eq('id', item.id);
+    if (itemError) {
+      setFeedback(itemError.message);
+      return;
+    }
+
+    const { error } = await client.rpc('raise_ops_alert', {
+      p_alert_type: 'PICK_SHORTAGE',
+      p_severity: 'HIGH',
+      p_title: `Shortage: ${item.item_title}`,
+      p_message: `Picker reported a shortage of ${item.item_title} on order #${task.order_id.slice(0, 8).toUpperCase()}. The customer must be notified before dispatch.`,
+      p_order_id: task.order_id,
+      p_fulfillment_id: null,
+      p_shop_id: null,
+      p_town_id: null,
+      p_metadata: { pick_task_id: task.id, pick_item_id: item.id },
+    });
+
+    setFeedback(
+      error
+        ? error.message
+        : `Shortage reported for ${item.item_title}. An operations alert was raised.`,
+    );
+    void queryClient.invalidateQueries({ queryKey: ['warehouse-ws', 'pick-items'] });
   };
 
   const handleGoodsReceive = async (e: FormEvent) => {
@@ -228,6 +326,30 @@ export function WarehouseWorkspacePage() {
                   <p className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-800">
                     {t.notes}
                   </p>
+                ) : null}
+
+                {(pickItemsQuery.data ?? []).filter((i) => i.pick_task_id === t.id).length > 0 ? (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                      Earliest-expiry-first pick list
+                    </p>
+                    {(pickItemsQuery.data ?? [])
+                      .filter((i) => i.pick_task_id === t.id)
+                      .map((item) => (
+                        <div key={item.id} className="flex items-center gap-1.5">
+                          <div className="min-w-0 flex-1">
+                            <PickItemLine item={item} />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void reportShortage(t, item)}
+                            className="shrink-0 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700"
+                          >
+                            Shortage
+                          </button>
+                        </div>
+                      ))}
+                  </div>
                 ) : null}
 
                 <div className="flex flex-wrap gap-2">

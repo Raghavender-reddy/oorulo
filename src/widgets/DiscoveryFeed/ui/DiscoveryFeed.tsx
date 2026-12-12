@@ -39,6 +39,7 @@ import { NotificationBell } from '@/features/notifications';
 import { useTownContext } from '@/features/town-discovery';
 import { listingRepository, shopRepository } from '@/shared/config/container';
 import { formatMetersToKm, formatPaiseToInr } from '@/shared/lib/format';
+import { getSupabaseClient } from '@/shared/lib/supabase';
 import {
   GROCERY_HERO_IMAGES,
   resolveProductImageUrl,
@@ -61,6 +62,29 @@ export interface DiscoveryFeedProps {
 
 const RADIUS_OPTIONS = [2000, 5000, 10000, 15000] as const;
 
+interface ProductSearchResult {
+  readonly product_id: string;
+  readonly variant_id: string;
+  readonly listing_id: string | null;
+  readonly title: string;
+  readonly brand: string | null;
+  readonly category: string;
+  readonly unit_label: string;
+  readonly mrp_paise: number | null;
+  readonly selling_price_paise: number;
+  readonly image_url: string | null;
+  readonly in_stock: boolean;
+  readonly available_qty: number;
+  readonly match_score: number;
+}
+
+interface ActiveBanner {
+  readonly id: string;
+  readonly title: string;
+  readonly image_url: string;
+  readonly link_url: string | null;
+}
+
 function formatFlashCountdown(secondsLeft: number): string {
   const mins = Math.floor(secondsLeft / 60);
   const secs = secondsLeft % 60;
@@ -75,6 +99,7 @@ export function DiscoveryFeed({
   const navigate = useNavigate();
   const { userCoords, setSwitcherOpen } = useTownContext();
   const { capabilities, openWorkspaceModal } = useAuth();
+  const client = getSupabaseClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const viewParam = searchParams.get('view');
   const catParam = searchParams.get('cat');
@@ -97,6 +122,7 @@ export function DiscoveryFeed({
   const [detailItem, setDetailItem] = useState<NearbyListing | null>(null);
   const [conflictPrompt, setConflictPrompt] = useState<ShopConflictPrompt | null>(null);
   const [flashSecondsLeft, setFlashSecondsLeft] = useState(258);
+  const [requestStatus, setRequestStatus] = useState<string | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -209,6 +235,71 @@ export function DiscoveryFeed({
   const allNearbyShops = shopsQuery.data ?? [];
   const normalizedSearch = searchInput.trim().toLowerCase();
   const anchorShop = allNearbyShops.find((shop) => shop.is_open) ?? allNearbyShops[0] ?? null;
+
+  const fuzzySearchQuery = useQuery({
+    queryKey: ['search-products', town.id, normalizedSearch],
+    enabled: isSearchMode && normalizedSearch.length >= 2,
+    staleTime: 1000 * 30,
+    queryFn: async () => {
+      const { data, error } = await client.rpc('search_products', {
+        p_town_id: town.id,
+        p_query: normalizedSearch,
+        p_category_id: null,
+        p_limit: 12,
+      });
+      if (error) throw error;
+      return (data ?? []) as ProductSearchResult[];
+    },
+  });
+
+  const bannersQuery = useQuery({
+    queryKey: ['storefront-banners', town.id],
+    enabled: !isSearchMode && !isCollectionsMode,
+    staleTime: 1000 * 60,
+    queryFn: async () => {
+      const nowIso = new Date().toISOString();
+      const { data, error } = await client
+        .from('banners')
+        .select('id, title, image_url, link_url')
+        .eq('is_active', true)
+        .lte('starts_at', nowIso)
+        .or(`ends_at.is.null,ends_at.gte.${nowIso}`)
+        .or(`town_id.is.null,town_id.eq.${town.id}`)
+        .order('sort_order', { ascending: true })
+        .limit(6);
+      if (error) throw error;
+      return (data ?? []) as ActiveBanner[];
+    },
+  });
+
+  const requestMissingItem = async (query: string) => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      return;
+    }
+    const { error } = await client.rpc('request_item', {
+      p_query: trimmed,
+      p_town_id: town.id,
+      p_phone: null,
+    });
+    setRequestStatus(
+      error
+        ? error.message
+        : `Requested "${trimmed}". Our team will try to source it for ${town.name}.`,
+    );
+  };
+
+  const openBanner = (banner: ActiveBanner) => {
+    if (!banner.link_url) {
+      return;
+    }
+    if (/^https?:\/\//i.test(banner.link_url)) {
+      window.open(banner.link_url, '_blank', 'noopener');
+    } else {
+      navigate(banner.link_url);
+    }
+  };
+
   const templateListings = buildTemplateListings(town, anchorShop);
   const templateSpecMap = new Map(TEMPLATE_GROCERY_SPECS.map((s) => [s.id, s]));
 
@@ -496,6 +587,29 @@ export function DiscoveryFeed({
               </button>
             </div>
           </header>
+
+          {(bannersQuery.data ?? []).length > 0 ? (
+            <div className="mt-3 flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1">
+              {(bannersQuery.data ?? []).map((banner) => (
+                <button
+                  key={banner.id}
+                  type="button"
+                  onClick={() => openBanner(banner)}
+                  className="relative h-28 w-72 shrink-0 snap-start overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-left"
+                >
+                  <img
+                    src={banner.image_url}
+                    alt={banner.title}
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-3 pt-6 pb-2 text-[11px] font-bold text-white">
+                    {banner.title}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           {showFilters ? (
             <div className="mt-3">
@@ -1168,6 +1282,108 @@ export function DiscoveryFeed({
               </div>
             )}
           </div>
+
+          {normalizedSearch.length >= 2 ? (
+            <div className="space-y-2.5 px-4 pt-4">
+              {(fuzzySearchQuery.data ?? []).filter(
+                (r) => !liveByNormalizedTitle.has(r.title.trim().toLowerCase()),
+              ).length > 0 ? (
+                <>
+                  <p className="text-[11px] font-extrabold tracking-wider text-slate-700 uppercase">
+                    Also in our catalog • fuzzy &amp; Telugu matches
+                  </p>
+                  <div className="space-y-2">
+                    {(fuzzySearchQuery.data ?? [])
+                      .filter((r) => !liveByNormalizedTitle.has(r.title.trim().toLowerCase()))
+                      .map((result) => {
+                        const liveMatch =
+                          liveListings.find((l) => l.id === result.listing_id) ?? null;
+                        return (
+                          <div
+                            key={result.variant_id}
+                            className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5"
+                          >
+                            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                              <img
+                                src={resolveProductImageUrl(
+                                  result.title,
+                                  result.category,
+                                  result.image_url,
+                                )}
+                                alt={result.title}
+                                loading="lazy"
+                                className="h-14 w-14 shrink-0 rounded-xl bg-slate-50 object-contain p-1"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-extrabold text-slate-900">
+                                  {result.title}
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                  {result.brand ? `${result.brand} • ` : ''}
+                                  {result.unit_label}
+                                </p>
+                                <p className="mt-0.5 text-sm font-extrabold text-slate-900">
+                                  {formatPaiseToInr(result.selling_price_paise)}
+                                  {result.mrp_paise && result.mrp_paise > result.selling_price_paise ? (
+                                    <span className="ml-1.5 text-[11px] font-normal text-slate-400 line-through">
+                                      {formatPaiseToInr(result.mrp_paise)}
+                                    </span>
+                                  ) : null}
+                                </p>
+                              </div>
+                            </div>
+                            {liveMatch ? (
+                              <CartItemAction
+                                shop={toCartShopMeta(liveMatch)}
+                                item={toCartItemPayload(liveMatch)}
+                                disabled={!liveMatch.shop_is_open || result.available_qty <= 0}
+                                onShopConflict={(existingShopName) =>
+                                  setConflictPrompt({
+                                    existingShopName,
+                                    pendingShop: toCartShopMeta(liveMatch),
+                                    pendingItem: toCartItemPayload(liveMatch),
+                                  })
+                                }
+                                compact
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => void requestMissingItem(result.title)}
+                                className="shrink-0 rounded-xl border border-[#144d29] px-2.5 py-1.5 text-[10px] font-bold text-[#144d29]"
+                              >
+                                Request
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
+                </>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-slate-800">
+                    Can&apos;t find &ldquo;{normalizedSearch}&rdquo;?
+                  </p>
+                  <p className="text-[10px] text-slate-500">
+                    Ask us to source it. The store team is alerted immediately.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void requestMissingItem(normalizedSearch)}
+                  className="shrink-0 rounded-xl bg-[#144d29] px-3 py-1.5 text-[11px] font-bold text-white"
+                >
+                  Request this item
+                </button>
+              </div>
+              {requestStatus ? (
+                <p className="text-[11px] font-semibold text-emerald-700">{requestStatus}</p>
+              ) : null}
+            </div>
+          ) : null}
 
           {cartTotals.itemCount > 0 ? (
             <div className="fixed right-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0 z-30 flex justify-center px-4 pointer-events-none">

@@ -7,16 +7,30 @@ import {
   LogOut,
   MapPin,
   Package,
+  Plus,
   ShieldCheck,
   Store,
+  Trash2,
   User,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth, WORKSPACE_ROUTES, type WorkspaceMode } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { KitListRow, KitPrimaryButton, KitSecondaryButton } from '@/shared/ui/uiKit';
+
+interface SavedAddress {
+  readonly id: string;
+  readonly label: string;
+  readonly address_line: string;
+  readonly landmark: string | null;
+  readonly phone: string;
+  readonly lat: number | null;
+  readonly lng: number | null;
+  readonly is_default: boolean;
+  readonly is_deliverable?: boolean;
+}
 
 export function ProfilePage() {
   const navigate = useNavigate();
@@ -37,6 +51,99 @@ export function ProfilePage() {
   const [editName, setEditName] = useState(profile?.full_name ?? '');
   const [editPhone, setEditPhone] = useState(profile?.phone ?? '');
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
+
+  const [addresses, setAddresses] = useState<SavedAddress[]>([]);
+  const [addressMsg, setAddressMsg] = useState<string | null>(null);
+  const [showAddressForm, setShowAddressForm] = useState(false);
+  const [addrLabel, setAddrLabel] = useState('Home');
+  const [addrLine, setAddrLine] = useState('');
+  const [addrLandmark, setAddrLandmark] = useState('');
+  const [addrPhone, setAddrPhone] = useState('');
+  const [addrDefault, setAddrDefault] = useState(false);
+  const [loyaltyPoints, setLoyaltyPoints] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      setLoyaltyPoints(null);
+      return;
+    }
+    let active = true;
+    void (async () => {
+      const { data } = await getSupabaseClient()
+        .from('loyalty_accounts')
+        .select('points')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (active) {
+        setLoyaltyPoints(typeof data?.points === 'number' ? data.points : 0);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const loadAddresses = useCallback(async () => {
+    if (!user) {
+      setAddresses([]);
+      return;
+    }
+    const { data, error } = await getSupabaseClient()
+      .from('buyer_addresses')
+      .select('id, label, address_line, landmark, phone, lat, lng, is_default, is_deliverable')
+      .eq('user_id', user.id)
+      .order('is_default', { ascending: false })
+      .order('created_at', { ascending: false });
+    if (error) {
+      setAddressMsg(error.message);
+      return;
+    }
+    setAddresses((data ?? []) as SavedAddress[]);
+  }, [user]);
+
+  useEffect(() => {
+    void loadAddresses();
+  }, [loadAddresses]);
+
+  const handleSaveAddress = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || addrLine.trim().length < 8 || addrPhone.trim().length < 8) {
+      setAddressMsg('Enter a full address and a 10-digit phone number.');
+      return;
+    }
+    const { error } = await getSupabaseClient().rpc('save_buyer_address', {
+      p_id: null,
+      p_label: addrLabel.trim() || 'Home',
+      p_address_line: addrLine.trim(),
+      p_landmark: addrLandmark.trim() || null,
+      p_phone: addrPhone.trim(),
+      p_lat: null,
+      p_lng: null,
+      p_is_default: addrDefault,
+      p_town_id: activeTown?.id ?? null,
+    });
+    if (error) {
+      setAddressMsg(error.message);
+      return;
+    }
+    setAddrLine('');
+    setAddrLandmark('');
+    setAddrDefault(false);
+    setShowAddressForm(false);
+    setAddressMsg('Address saved.');
+    void loadAddresses();
+  };
+
+  const handleDeleteAddress = async (id: string) => {
+    const { error } = await getSupabaseClient().rpc('delete_buyer_address', { p_id: id });
+    if (error) {
+      setAddressMsg(error.message);
+      return;
+    }
+    setAddressMsg('Address removed.');
+    void loadAddresses();
+  };
+
 
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
@@ -312,6 +419,140 @@ export function ProfilePage() {
               </div>
             </section>
           ) : null}
+
+          <section className="rounded-3xl border border-emerald-200 bg-[#53B175]/8 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-extrabold text-[#181725]">OoruLo Rewards</h2>
+                <p className="text-[11px] text-[#7C7C7C]">
+                  1 point per ₹100 delivered • 1 point = ₹1 off your next order
+                </p>
+              </div>
+              <span className="rounded-full bg-white px-3 py-1 text-sm font-extrabold text-[#3f915d]">
+                {loyaltyPoints ?? 0} pts
+              </span>
+            </div>
+            <p className="mt-2 text-[10px] text-slate-600">
+              Points are credited automatically when an order is delivered, and can be redeemed at
+              checkout.
+            </p>
+          </section>
+
+          <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-extrabold text-[#181725]">Saved Address Book</h2>
+                <p className="text-[11px] text-[#7C7C7C]">
+                  Keep up to 5 addresses for faster checkout.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddressForm((v) => !v)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#53B175] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#429a63]"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Add
+              </button>
+            </div>
+
+            {addressMsg ? (
+              <p className="rounded-xl bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-700">
+                {addressMsg}
+              </p>
+            ) : null}
+
+            {showAddressForm ? (
+              <form onSubmit={(e) => void handleSaveAddress(e)} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <input
+                  value={addrLabel}
+                  onChange={(e) => setAddrLabel(e.target.value)}
+                  placeholder="Label (Home / Shop)"
+                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                />
+                <input
+                  type="tel"
+                  value={addrPhone}
+                  onChange={(e) => setAddrPhone(e.target.value)}
+                  placeholder="Phone number"
+                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                />
+                <input
+                  value={addrLine}
+                  onChange={(e) => setAddrLine(e.target.value)}
+                  placeholder="House / street / area (min 8 chars)"
+                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs sm:col-span-2"
+                />
+                <input
+                  value={addrLandmark}
+                  onChange={(e) => setAddrLandmark(e.target.value)}
+                  placeholder="Landmark (optional)"
+                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs sm:col-span-2"
+                />
+                <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={addrDefault}
+                    onChange={(e) => setAddrDefault(e.target.checked)}
+                  />
+                  Make this my default address
+                </label>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#53B175] px-4 py-2 text-xs font-bold text-white hover:bg-[#429a63]"
+                >
+                  Save Address
+                </button>
+              </form>
+            ) : null}
+
+            <div className="space-y-2">
+              {addresses.length === 0 ? (
+                <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+                  No saved addresses yet. Add one to check out in a single tap.
+                </p>
+              ) : (
+                addresses.map((addr) => (
+                  <div
+                    key={addr.id}
+                    className="flex items-start justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50 p-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                        {addr.label}
+                        {addr.is_default ? (
+                          <span className="rounded-full bg-[#53B175]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#3f915d]">
+                            DEFAULT
+                          </span>
+                        ) : null}
+                        {addr.lat !== null && addr.lng !== null ? (
+                          <span className="text-[9px] font-semibold text-slate-500">📍 pinned</span>
+                        ) : null}
+                        {addr.is_deliverable === false ? (
+                          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
+                            OUT OF AREA
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-600">
+                        {addr.address_line}
+                        {addr.landmark ? `, ${addr.landmark}` : ''}
+                      </p>
+                      <p className="text-[10px] text-slate-500">{addr.phone}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteAddress(addr.id)}
+                      aria-label={`Delete ${addr.label} address`}
+                      className="shrink-0 rounded-lg border border-red-200 bg-red-50 p-1.5 text-red-700"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
         </>
       )}
 

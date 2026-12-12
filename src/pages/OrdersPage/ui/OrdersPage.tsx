@@ -4,7 +4,10 @@ import {
   Clock,
   MessageCircle,
   MessageSquare,
+  Minus,
   Package,
+  Plus,
+  Printer,
   RotateCcw,
   Star,
   XCircle,
@@ -28,6 +31,16 @@ const STATUS_BADGE: Record<OrderStatus, string> = {
   DELIVERED: 'bg-emerald-600 text-white border-emerald-600',
   CANCELLED: 'bg-slate-100 text-slate-600 border-slate-200',
 };
+
+interface SubstitutionRow {
+  readonly id: string;
+  readonly order_id: string;
+  readonly title_snapshot: string;
+  readonly proposed_title: string | null;
+  readonly proposed_price_paise: number | null;
+  readonly substitution_status: string;
+  readonly substitution_expires_at: string | null;
+}
 
 export function OrdersPage() {
   const { user, openAuthModal } = useAuth();
@@ -93,6 +106,67 @@ export function OrdersPage() {
       }>;
     },
   });
+
+  const fulfillmentIds = (fulfillmentsQuery.data ?? []).map((f) => f.id);  const etaQuery = useQuery({
+    queryKey: ['orders', 'leg-etas', fulfillmentIds.join(',')],
+    enabled: Boolean(user && isSupabaseConfigured() && fulfillmentIds.length > 0),
+    queryFn: async () => {
+      const client = getSupabaseClient();
+      const entries = await Promise.all(
+        fulfillmentIds.map(async (id) => {
+          const { data, error } = await client.rpc('estimate_fulfillment_eta', {
+            p_fulfillment_id: id,
+          });
+          const row = Array.isArray(data) ? data[0] : data;
+          return [
+            id,
+            error || !row
+              ? null
+              : (row as { minutes_remaining: number | null; window_text: string; leg_status: string }),
+          ] as const;
+        }),
+      );
+      return Object.fromEntries(entries) as Record<
+        string,
+        { minutes_remaining: number | null; window_text: string; leg_status: string } | null
+      >;
+    },
+  });
+
+  const substitutionsQuery = useQuery({
+    queryKey: ['orders', 'substitutions', user?.id, orderIds.join(',')],
+    enabled: Boolean(user && isSupabaseConfigured() && orderIds.length > 0),
+    queryFn: async () => {
+      const { data, error } = await getSupabaseClient()
+        .from('order_items')
+        .select(
+          'id, order_id, title_snapshot, proposed_title, proposed_price_paise, substitution_status, substitution_expires_at',
+        )
+        .in('order_id', orderIds)
+        .eq('substitution_status', 'PROPOSED');
+      if (error) return [];
+      return (data ?? []) as SubstitutionRow[];
+    },
+  });
+
+  const respondSubstitution = async (itemId: string, accept: boolean) => {
+    if (!user) {
+      return;
+    }
+    const { error } = await getSupabaseClient().rpc('respond_substitution', {
+      p_order_item_id: itemId,
+      p_accept: accept,
+    });
+    setFeedbackMsg(
+      error
+        ? error.message
+        : accept
+          ? 'Substitute accepted. Your total has been updated.'
+          : 'Substitute declined. The item was removed and your total updated.',
+    );
+    void queryClient.invalidateQueries({ queryKey: ['orders', 'buyer', user.id] });
+    void queryClient.invalidateQueries({ queryKey: ['orders', 'substitutions'] });
+  };
 
   // Live Realtime updates for buyer orders
   useEffect(() => {
@@ -198,17 +272,101 @@ export function OrdersPage() {
   };
 
   const handleCancelOrder = async (orderId: string) => {
-    const res = await orderRepository.transitionOrderStatus(
-      orderId,
-      'CANCELLED',
-      'Cancelled by customer',
+    const reason = window.prompt(
+      'Why are you cancelling? (optional)',
+      'Changed my mind',
     );
-    if (res.ok) {
-      setFeedbackMsg('Order cancelled and stock restored.');
-      void queryClient.invalidateQueries({ queryKey: ['orders', 'buyer', user.id] });
-    } else {
-      setFeedbackMsg(res.error.message);
+    const { error } = await getSupabaseClient().rpc('customer_cancel_order', {
+      p_order_id: orderId,
+      p_reason: reason || null,
+    });
+    if (error) {
+      setFeedbackMsg(error.message);
+      return;
     }
+    setFeedbackMsg('Order cancelled and stock restored.');
+    void queryClient.invalidateQueries({ queryKey: ['orders', 'buyer', user.id] });
+  };
+
+  const updateOrderItemQty = async (
+    orderId: string,
+    itemId: string,
+    nextQty: number,
+  ) => {
+    if (nextQty < 1) {
+      const { error } = await getSupabaseClient().rpc('customer_remove_order_item', {
+        p_order_id: orderId,
+        p_item_id: itemId,
+      });
+      if (error) {
+        setFeedbackMsg(error.message);
+        return;
+      }
+      setFeedbackMsg('Item removed and totals recalculated.');
+    } else {
+      const { error } = await getSupabaseClient().rpc('customer_update_order_item', {
+        p_order_id: orderId,
+        p_item_id: itemId,
+        p_qty: nextQty,
+      });
+      if (error) {
+        setFeedbackMsg(error.message);
+        return;
+      }
+      setFeedbackMsg('Order updated. Totals recalculated.');
+    }
+    void queryClient.invalidateQueries({ queryKey: ['orders', 'buyer', user.id] });
+  };
+
+  const printOrderBill = (order: Order, shopName: string) => {
+    const win = window.open('', '_blank', 'width=420,height=700');
+    if (!win) {
+      return;
+    }
+    const escape = (value: string) =>
+      value.replace(/[&<>"']/g, (ch) => {
+        const map: Record<string, string> = {
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+        };
+        return map[ch] ?? ch;
+      });
+    const rows = order.items
+      .map(
+        (i) =>
+          `<tr><td>${escape(i.title_snapshot)} × ${i.qty}</td><td style="text-align:right">${formatPaiseToInr(i.line_total_paise)}</td></tr>`,
+      )
+      .join('');
+    win.document.write(`<!doctype html><html><head><title>${escape(order.order_number)}</title>
+      <style>
+        body{font-family:system-ui,sans-serif;padding:16px;font-size:12px;color:#111}
+        h1{font-size:15px;margin:0 0 2px}
+        .muted{color:#555;font-size:10px}
+        table{width:100%;border-collapse:collapse;margin-top:10px}
+        td,th{padding:4px 0;border-bottom:1px dashed #ddd;font-size:11px}
+        th{text-align:left}
+        .totals td{font-weight:600;border:none;padding-top:8px}
+        .tag{margin-top:6px;display:inline-block;border:1px solid #999;border-radius:4px;padding:2px 6px;font-size:9px}
+      </style></head><body>
+      <h1>OoruLo • ${escape(shopName)}</h1>
+      <div class="muted">Order ${escape(order.order_number)} • ${new Date(order.created_at).toLocaleString('en-IN')}</div>
+      <div class="muted">${escape(order.delivery_address)} • ${escape(order.buyer_phone)}</div>
+      <table><thead><tr><th>Item</th><th style="text-align:right">Amount</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+      <table class="totals">
+        <tr><td>Subtotal</td><td style="text-align:right">${formatPaiseToInr(order.subtotal_paise)}</td></tr>
+        <tr><td>Delivery fee</td><td style="text-align:right">${formatPaiseToInr(order.delivery_fee_paise)}</td></tr>
+        <tr><td>Total</td><td style="text-align:right">${formatPaiseToInr(order.total_paise)}</td></tr>
+      </table>
+      <div class="tag">${escape(order.payment_method)} • ${escape(order.payment_status.replace(/_/g, ' '))}</div>
+      <p class="muted" style="margin-top:10px">Thank you for shopping local with OoruLo.</p>
+      </body></html>`);
+    win.document.close();
+    win.focus();
+    win.print();
   };
 
   const handleSubmitReview = async () => {
@@ -224,7 +382,17 @@ export function OrdersPage() {
       comment,
     });
     if (res.ok) {
-      setFeedbackMsg('Thank you! Your review has been saved.');
+      const { error: ratingError } = await getSupabaseClient().rpc('submit_order_rating', {
+        p_order_id: reviewOrder.id,
+        p_delivery_rating: rating,
+        p_item_ratings: [],
+        p_comment: comment.trim() || null,
+      });
+      setFeedbackMsg(
+        ratingError && !ratingError.message.toLowerCase().includes('already')
+          ? `Review saved. ${ratingError.message}`
+          : 'Thank you! Your review and delivery rating have been saved.',
+      );
       setReviewOrder(null);
       setComment('');
     } else {
@@ -262,6 +430,48 @@ export function OrdersPage() {
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
           {feedbackMsg}
         </div>
+      ) : null}
+
+      {(substitutionsQuery.data ?? []).length > 0 ? (
+        <section className="space-y-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 p-3.5">
+          <h2 className="text-sm font-extrabold text-amber-900">Substitution awaiting your reply</h2>
+          {(substitutionsQuery.data ?? []).map((sub) => (
+            <div
+              key={sub.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3"
+            >
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900">
+                  {sub.title_snapshot} → {sub.proposed_title ?? 'alternative item'}
+                </p>
+                <p className="text-[11px] text-slate-600">
+                  {sub.proposed_price_paise !== null
+                    ? `${formatPaiseToInr(sub.proposed_price_paise)} • `
+                    : ''}
+                  {sub.substitution_expires_at
+                    ? `Reply before ${new Date(sub.substitution_expires_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
+                    : 'Reply to confirm or remove this item'}
+                </p>
+              </div>
+              <div className="flex shrink-0 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void respondSubstitution(sub.id, true)}
+                  className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                >
+                  Accept
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void respondSubstitution(sub.id, false)}
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700"
+                >
+                  Decline
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
       ) : null}
 
       {/* 1-Tap Reorder Baskets */}
@@ -334,17 +544,21 @@ export function OrdersPage() {
                       if (legs.length === 0) return null;
                       return (
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {legs.map((leg) => (
-                            <span
-                              key={leg.id}
-                              className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700"
-                            >
-                              {leg.leg_type === 'RESTAURANT_FOOD' || leg.service_slug === 'food'
-                                ? 'Restaurant Leg'
-                                : 'Grocery Warehouse'}
-                              : {leg.fulfillment_status.replace(/_/g, ' ')}
-                            </span>
-                          ))}
+                          {legs.map((leg) => {
+                            const eta = etaQuery.data?.[leg.id] ?? null;
+                            return (
+                              <span
+                                key={leg.id}
+                                className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700"
+                              >
+                                {leg.leg_type === 'RESTAURANT_FOOD' || leg.service_slug === 'food'
+                                  ? 'Restaurant Leg'
+                                  : 'Grocery Warehouse'}
+                                : {leg.fulfillment_status.replace(/_/g, ' ')}
+                                {eta ? ` • ${eta.window_text}` : ''}
+                              </span>
+                            );
+                          })}
                         </div>
                       );
                     })()}
@@ -361,16 +575,44 @@ export function OrdersPage() {
                 </div>
 
                 <ul className="mt-3 space-y-1 text-xs text-slate-700">
-                  {order.items.map((item) => (
-                    <li key={item.listing_id} className="flex justify-between">
-                      <span>
-                        {item.title_snapshot} &times; {item.qty}
-                      </span>
-                      <span className="font-semibold">
-                        {formatPaiseToInr(item.line_total_paise)}
-                      </span>
-                    </li>
-                  ))}
+                  {order.items.map((item) => {
+                    const itemId = item.id;
+                    return (
+                      <li
+                        key={itemId ?? item.listing_id}
+                        className="flex items-center justify-between gap-2"
+                      >
+                        <span className="min-w-0 flex-1 truncate">
+                          {item.title_snapshot}
+                          {order.status === 'PENDING' ? null : ` × ${item.qty}`}
+                        </span>
+                        {order.status === 'PENDING' && itemId ? (
+                          <span className="inline-flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              aria-label={`Reduce ${item.title_snapshot}`}
+                              onClick={() => void updateOrderItemQty(order.id, itemId, item.qty - 1)}
+                              className="rounded-md border border-slate-300 p-0.5 text-slate-700"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="w-4 text-center font-bold">{item.qty}</span>
+                            <button
+                              type="button"
+                              aria-label={`Add one more ${item.title_snapshot}`}
+                              onClick={() => void updateOrderItemQty(order.id, itemId, item.qty + 1)}
+                              className="rounded-md border border-slate-300 p-0.5 text-slate-700"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ) : null}
+                        <span className="shrink-0 font-semibold">
+                          {formatPaiseToInr(item.line_total_paise)}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
 
                 {order.service_slot ? (
@@ -421,6 +663,15 @@ export function OrdersPage() {
                       WhatsApp Slip
                     </a>
                   ) : null}
+
+                  <button
+                    type="button"
+                    onClick={() => printOrderBill(order, shopName)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    Print Bill
+                  </button>
 
                   {order.status === 'PENDING' ? (
                     <button

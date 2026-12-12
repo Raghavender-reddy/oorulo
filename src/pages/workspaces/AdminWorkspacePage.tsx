@@ -1,13 +1,18 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
+  BarChart3,
+  BellRing,
+  CheckCircle2,
   Cog,
   FolderTree,
+  ImagePlus,
   Package,
   Plus,
   ShieldCheck,
   Sliders,
   Tag,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -19,7 +24,56 @@ import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
-type AdminTab = 'overview' | 'services' | 'catalog' | 'orders' | 'roles' | 'coupons' | 'platform' | 'audit';
+type AdminTab =
+  | 'overview'
+  | 'alerts'
+  | 'services'
+  | 'catalog'
+  | 'orders'
+  | 'roles'
+  | 'coupons'
+  | 'platform'
+  | 'reports'
+  | 'audit';
+
+interface AlertRow {
+  readonly id: string;
+  readonly alert_type: string;
+  readonly severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  readonly title: string;
+  readonly message: string;
+  readonly status: 'OPEN' | 'RESOLVED';
+  readonly created_at: string;
+  readonly order_id: string | null;
+  readonly resolution_note: string | null;
+}
+
+interface ReportSummary {
+  readonly orders_count?: number;
+  readonly sales_paise?: number;
+  readonly average_order_paise?: number;
+  readonly cancellations?: number;
+  readonly failed_deliveries?: number;
+  readonly orders_by_status?: Record<string, number>;
+  readonly top_products?: Array<{ title: string; qty: number; sales_paise: number }>;
+  readonly bottom_products?: Array<{ title: string; qty: number; sales_paise: number }>;
+  readonly rider_cash?: {
+    expected_paise?: number;
+    handed_over_paise?: number;
+    shortfall_paise?: number;
+  };
+  readonly stock_value_paise?: number;
+}
+
+interface BannerRow {
+  readonly id: string;
+  readonly title: string;
+  readonly image_url: string;
+  readonly link_url: string | null;
+  readonly is_active: boolean;
+  readonly starts_at: string;
+  readonly ends_at: string | null;
+}
 
 interface ServiceRow {
   readonly id: string;
@@ -85,6 +139,16 @@ export function AdminWorkspacePage() {
   const [editListingCategory, setEditListingCategory] = useState('');
   const [editListingPriceInr, setEditListingPriceInr] = useState('');
   const [serviceRadiusMeters, setServiceRadiusMeters] = useState('10000');
+  const [alertNotes, setAlertNotes] = useState<Record<string, string>>({});
+  const [bannerTitle, setBannerTitle] = useState('');
+  const [bannerImage, setBannerImage] = useState('');
+  const [bannerLink, setBannerLink] = useState('');
+  const [reportFrom, setReportFrom] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    return d.toISOString().slice(0, 10);
+  });
+  const [reportTo, setReportTo] = useState(() => new Date().toISOString().slice(0, 10));
 
   const ordersQuery = useQuery({
     queryKey: ['admin-ws', 'orders'],
@@ -258,8 +322,12 @@ export function AdminWorkspacePage() {
       const { data } = await client
         .from('platform_settings')
         .select('key, value')
-        .in('key', ['cod_enabled', 'upi_enabled']);
-      const map: Record<string, boolean> = { cod_enabled: true, upi_enabled: true };
+        .in('key', ['cod_enabled', 'upi_enabled', 'auto_assign_enabled']);
+      const map: Record<string, boolean> = {
+        cod_enabled: true,
+        upi_enabled: true,
+        auto_assign_enabled: false,
+      };
       for (const row of (data ?? []) as Array<{ key: string; value: unknown }>) {
         if (typeof row.value === 'boolean') map[row.key] = row.value;
       }
@@ -278,6 +346,45 @@ export function AdminWorkspacePage() {
         .limit(40);
       if (error) throw error;
       return (data ?? []) as AuditRow[];
+    },
+  });
+
+  const alertsQuery = useQuery({
+    queryKey: ['admin-ws', 'alerts', activeTown?.id],
+    enabled: Boolean(user && capabilities.isAdmin && tab === 'alerts'),
+    queryFn: async () => {
+      const { data, error } = await client.rpc('scan_ops_alerts', {
+        p_town_id: activeTown?.id ?? null,
+      });
+      if (error) throw error;
+      return (data ?? []) as AlertRow[];
+    },
+  });
+
+  const reportQuery = useQuery({
+    queryKey: ['admin-ws', 'report', reportFrom, reportTo, activeTown?.id],
+    enabled: Boolean(user && capabilities.isAdmin && tab === 'reports'),
+    queryFn: async () => {
+      const { data, error } = await client.rpc('get_business_report', {
+        p_from: reportFrom,
+        p_to: reportTo,
+        p_town_id: activeTown?.id ?? null,
+      });
+      if (error) throw error;
+      return (data ?? {}) as ReportSummary;
+    },
+  });
+
+  const bannersQuery = useQuery({
+    queryKey: ['admin-ws', 'banners', activeTown?.id],
+    enabled: Boolean(user && capabilities.isAdmin && tab === 'platform'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('banners')
+        .select('id, title, image_url, link_url, is_active, starts_at, ends_at')
+        .order('sort_order', { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as BannerRow[];
     },
   });
 
@@ -566,6 +673,112 @@ export function AdminWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'payment-config'] });
   };
 
+  const toggleAutoAssign = async () => {
+    const next = !(paymentConfigQuery.data?.auto_assign_enabled ?? false);
+    const { error } = await client.from('platform_settings').upsert({
+      key: 'auto_assign_enabled',
+      value: next,
+      updated_by: user.id,
+    });
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    await client.rpc('log_audit_event', {
+      p_action: next ? 'AUTO_ASSIGN_ENABLED' : 'AUTO_ASSIGN_DISABLED',
+      p_entity_type: 'platform_setting',
+      p_entity_id: 'auto_assign_enabled',
+    });
+    setFeedback(`Auto-assign ${next ? 'enabled' : 'disabled'}.`);
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'payment-config'] });
+  };
+
+  const resolveAlert = async (alertId: string) => {
+    const note = (alertNotes[alertId] ?? '').trim();
+    if (note.length < 3) {
+      setFeedback('Add a short resolution note before closing the alert.');
+      return;
+    }
+    const { error } = await client.rpc('resolve_ops_alert', {
+      p_alert_id: alertId,
+      p_note: note,
+    });
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setAlertNotes((prev) => ({ ...prev, [alertId]: '' }));
+    setFeedback('Alert resolved and recorded in the audit log.');
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'alerts'] });
+  };
+
+  const createBanner = async (e: FormEvent) => {
+    e.preventDefault();
+    const { error } = await client.from('banners').insert({
+      town_id: activeTown?.id ?? null,
+      title: bannerTitle.trim(),
+      image_url: bannerImage.trim(),
+      link_url: bannerLink.trim() || null,
+      created_by: user.id,
+    });
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setBannerTitle('');
+    setBannerImage('');
+    setBannerLink('');
+    setFeedback('Banner scheduled.');
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'banners'] });
+  };
+
+  const toggleBanner = async (banner: BannerRow) => {
+    const { error } = await client
+      .from('banners')
+      .update({ is_active: !banner.is_active })
+      .eq('id', banner.id);
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'banners'] });
+  };
+
+  const removeBanner = async (banner: BannerRow) => {
+    const { error } = await client.from('banners').delete().eq('id', banner.id);
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'banners'] });
+  };
+
+  const downloadReportCsv = () => {
+    const report = reportQuery.data;
+    if (!report) {
+      return;
+    }
+    const rows: Array<[string, string | number]> = [
+      ['Orders', report.orders_count ?? 0],
+      ['Delivered sales (paise)', report.sales_paise ?? 0],
+      ['Average order (paise)', report.average_order_paise ?? 0],
+      ['Cancellations', report.cancellations ?? 0],
+      ['Failed deliveries', report.failed_deliveries ?? 0],
+      ['Rider cash expected (paise)', report.rider_cash?.expected_paise ?? 0],
+      ['Rider cash handed over (paise)', report.rider_cash?.handed_over_paise ?? 0],
+      ['Rider cash shortfall (paise)', report.rider_cash?.shortfall_paise ?? 0],
+      ['Stock value (paise)', report.stock_value_paise ?? 0],
+    ];
+    const csv = ['metric,value', ...rows.map(([k, v]) => `"${k}",${v}`)].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `oorulo-report-${reportFrom}-to-${reportTo}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
   const toggleCouponActive = async (coupon: CouponRow) => {
     const next = !coupon.is_active;
     const { error } = await client
@@ -596,12 +809,14 @@ export function AdminWorkspacePage() {
 
   const tabs: ReadonlyArray<{ id: AdminTab; label: string; icon: typeof ShieldCheck }> = [
     { id: 'overview', label: 'Overview', icon: ShieldCheck },
+    { id: 'alerts', label: 'Alerts', icon: BellRing },
     { id: 'services', label: 'Services', icon: Cog },
     { id: 'catalog', label: 'Catalog', icon: FolderTree },
     { id: 'orders', label: 'Orders', icon: Package },
     { id: 'roles', label: 'Users & Roles', icon: Users },
     { id: 'coupons', label: 'Coupons', icon: Tag },
     { id: 'platform', label: 'Platform Config', icon: Sliders },
+    { id: 'reports', label: 'Reports', icon: BarChart3 },
     { id: 'audit', label: 'Audit Logs', icon: Activity },
   ];
 
@@ -677,6 +892,97 @@ export function AdminWorkspacePage() {
               Open Quality Assurance → Workflow Simulation
             </Link>
           </div>
+        </div>
+      ) : null}
+
+      {tab === 'alerts' ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3.5">
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">Operations Alert Centre</h2>
+              <p className="text-[11px] text-slate-500">
+                Restaurant SLA breaches, shortages, no-rider legs, failed deliveries, low stock,
+                expiring batches and low ratings. Open alerts older than 10 minutes are highlighted.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void alertsQuery.refetch()}
+              className="shrink-0 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700"
+            >
+              Scan now
+            </button>
+          </div>
+
+          {alertsQuery.isLoading ? (
+            <p className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-500">
+              Scanning open alerts…
+            </p>
+          ) : (alertsQuery.data ?? []).length === 0 ? (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-center">
+              <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600" />
+              <p className="mt-2 text-sm font-bold text-emerald-900">No open alerts</p>
+              <p className="text-[11px] text-emerald-800">
+                Every restaurant replied, every leg has a rider and stock is healthy.
+              </p>
+            </div>
+          ) : (
+            (alertsQuery.data ?? []).map((alert) => {
+              const ageMinutes = Math.floor(
+                (Date.now() - new Date(alert.created_at).getTime()) / 60000,
+              );
+              const highlighted = ageMinutes >= 10 && alert.status === 'OPEN';
+              const severityClass =
+                alert.severity === 'CRITICAL' || alert.severity === 'HIGH'
+                  ? 'border-red-200 bg-red-50/70'
+                  : alert.severity === 'MEDIUM'
+                    ? 'border-amber-200 bg-amber-50/70'
+                    : 'border-slate-200 bg-white';
+              return (
+                <div
+                  key={alert.id}
+                  className={`rounded-2xl border p-3.5 space-y-2 ${
+                    highlighted ? 'ring-2 ring-red-300' : ''
+                  } ${severityClass}`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-slate-900">
+                        {alert.severity} • {alert.alert_type.replace(/_/g, ' ')} • {alert.title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-600">{alert.message}</p>
+                    </div>
+                    <span className="shrink-0 text-[10px] font-semibold text-slate-500">
+                      {ageMinutes < 1 ? 'just now' : `${ageMinutes} min old`}
+                    </span>
+                  </div>
+                  {alert.status === 'OPEN' ? (
+                    <div className="flex gap-2">
+                      <input
+                        value={alertNotes[alert.id] ?? ''}
+                        onChange={(e) =>
+                          setAlertNotes((prev) => ({ ...prev, [alert.id]: e.target.value }))
+                        }
+                        placeholder="Resolution note (what did you do?)"
+                        className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-1.5 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void resolveAlert(alert.id)}
+                        className="shrink-0 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                      >
+                        Resolve
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="rounded-lg bg-white/70 px-2.5 py-1.5 text-[11px] text-slate-600">
+                      Resolved: {alert.resolution_note ?? '—'}
+                    </p>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
       ) : null}
 
@@ -1184,6 +1490,95 @@ export function AdminWorkspacePage() {
                 {paymentConfigQuery.data?.upi_enabled !== false ? 'UPI Enabled' : 'UPI Disabled'}
               </button>
             </div>
+            <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3">
+              <div>
+                <p className="text-xs font-bold text-slate-900">Automatic Rider Assignment</p>
+                <p className="text-[11px] text-slate-500">
+                  When on, ready legs are offered to the free rider with the fewest active deliveries.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void toggleAutoAssign()}
+                disabled={!capabilities.roles.includes('SUPER_ADMIN') && !capabilities.roles.includes('ADMIN')}
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-50 ${
+                  paymentConfigQuery.data?.auto_assign_enabled
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-200 text-slate-700'
+                }`}
+              >
+                {paymentConfigQuery.data?.auto_assign_enabled ? 'Auto-assign On' : 'Auto-assign Off'}
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+            <h3 className="text-sm font-extrabold text-slate-900">Home Banners (start / end dates)</h3>
+            <form onSubmit={createBanner} className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+              <input
+                required
+                value={bannerTitle}
+                onChange={(e) => setBannerTitle(e.target.value)}
+                placeholder="Banner title"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <input
+                required
+                value={bannerImage}
+                onChange={(e) => setBannerImage(e.target.value)}
+                placeholder="Image URL"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <input
+                value={bannerLink}
+                onChange={(e) => setBannerLink(e.target.value)}
+                placeholder="Link (optional)"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
+              >
+                <ImagePlus className="h-3.5 w-3.5" /> Schedule
+              </button>
+            </form>
+            <div className="space-y-2">
+              {(bannersQuery.data ?? []).map((banner) => (
+                <div
+                  key={banner.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-slate-900">{banner.title}</p>
+                    <p className="text-[10px] text-slate-500">
+                      {new Date(banner.starts_at).toLocaleDateString('en-IN')} →{' '}
+                      {banner.ends_at ? new Date(banner.ends_at).toLocaleDateString('en-IN') : 'open'}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void toggleBanner(banner)}
+                      className={`rounded-lg px-2 py-1 text-[10px] font-bold ${
+                        banner.is_active
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {banner.is_active ? 'Active' : 'Paused'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void removeBanner(banner)}
+                      aria-label={`Delete ${banner.title}`}
+                      className="rounded-lg border border-red-200 bg-red-50 p-1 text-red-700"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       ) : null}
@@ -1318,6 +1713,97 @@ export function AdminWorkspacePage() {
                 </button>
               </div>
             ))}
+          </div>
+        </div>
+      ) : null}
+
+      {tab === 'reports' ? (
+        <div className="space-y-3">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+            <h2 className="text-sm font-extrabold text-slate-900">Business Report</h2>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="text-[11px] font-bold text-slate-600">
+                From
+                <input
+                  type="date"
+                  value={reportFrom}
+                  onChange={(e) => setReportFrom(e.target.value)}
+                  className="mt-1 block rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
+                />
+              </label>
+              <label className="text-[11px] font-bold text-slate-600">
+                To
+                <input
+                  type="date"
+                  value={reportTo}
+                  onChange={(e) => setReportTo(e.target.value)}
+                  className="mt-1 block rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => void reportQuery.refetch()}
+                className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white"
+              >
+                Run report
+              </button>
+              <button
+                type="button"
+                onClick={downloadReportCsv}
+                disabled={!reportQuery.data}
+                className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-700 disabled:opacity-50"
+              >
+                Export CSV
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {[
+              ['Orders', String(reportQuery.data?.orders_count ?? 0)],
+              ['Delivered sales', formatPaiseToInr(reportQuery.data?.sales_paise ?? 0)],
+              ['Avg order', formatPaiseToInr(reportQuery.data?.average_order_paise ?? 0)],
+              ['Cancellations', String(reportQuery.data?.cancellations ?? 0)],
+              ['Failed deliveries', String(reportQuery.data?.failed_deliveries ?? 0)],
+              ['Rider shortfall', formatPaiseToInr(reportQuery.data?.rider_cash?.shortfall_paise ?? 0)],
+              ['Stock value', formatPaiseToInr(reportQuery.data?.stock_value_paise ?? 0)],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-2xl border border-slate-200 bg-white p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</p>
+                <p className="mt-1 text-sm font-extrabold text-slate-900">{value}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
+              <h3 className="text-xs font-extrabold text-slate-900">Top products</h3>
+              <ul className="mt-2 space-y-1.5">
+                {(reportQuery.data?.top_products ?? []).map((p) => (
+                  <li key={p.title} className="flex justify-between text-[11px] text-slate-700">
+                    <span className="truncate">{p.title}</span>
+                    <span className="font-bold">{formatPaiseToInr(p.sales_paise)}</span>
+                  </li>
+                ))}
+                {(reportQuery.data?.top_products ?? []).length === 0 ? (
+                  <li className="text-[11px] text-slate-500">No delivered orders in this range.</li>
+                ) : null}
+              </ul>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
+              <h3 className="text-xs font-extrabold text-slate-900">Bottom products</h3>
+              <ul className="mt-2 space-y-1.5">
+                {(reportQuery.data?.bottom_products ?? []).map((p) => (
+                  <li key={p.title} className="flex justify-between text-[11px] text-slate-700">
+                    <span className="truncate">{p.title}</span>
+                    <span className="font-bold">{formatPaiseToInr(p.sales_paise)}</span>
+                  </li>
+                ))}
+                {(reportQuery.data?.bottom_products ?? []).length === 0 ? (
+                  <li className="text-[11px] text-slate-500">Nothing to show yet.</li>
+                ) : null}
+              </ul>
+            </div>
           </div>
         </div>
       ) : null}

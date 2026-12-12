@@ -137,6 +137,36 @@ export function DeliveryWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['delivery-ws', 'runs', user.id] });
   };
 
+  const autoAssignReady = async () => {
+    const { data, error } = await client.rpc('auto_assign_ready_legs', { p_town_id: null });
+    setFeedback(
+      error
+        ? error.message
+        : `Auto-assigned ${Number(data ?? 0)} ready leg(s) to the least-loaded riders.`,
+    );
+    void queryClient.invalidateQueries({ queryKey: ['delivery-ws', 'runs', user.id] });
+  };
+
+  const reportFailedDelivery = async (runId: string) => {
+    const reason = window.prompt(
+      'Why could you not deliver? (customer unreachable, refused, wrong address…)',
+      'Customer unavailable at doorstep',
+    );
+    if (!reason) return;
+    await updateRunStatus(runId, 'FAILED', reason);
+    await client.rpc('raise_ops_alert', {
+      p_alert_type: 'DELIVERY_FAILED',
+      p_severity: 'HIGH',
+      p_title: 'Delivery failed',
+      p_message: reason,
+      p_order_id: null,
+      p_fulfillment_id: null,
+      p_shop_id: null,
+      p_town_id: null,
+      p_metadata: { run_id: runId },
+    });
+  };
+
   const completeStop = async (stopId: string) => {
     setFeedback(null);
     const { error } = await client
@@ -246,16 +276,27 @@ export function DeliveryWorkspacePage() {
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void toggleAvailability()}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold ${
-            isAvailable ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-700'
-          }`}
-        >
-          <Power className="h-3.5 w-3.5" />
-          {isAvailable ? 'Available' : 'Offline'}
-        </button>
+        <div className="flex items-center gap-1.5">
+          {isSupervisor ? (
+            <button
+              type="button"
+              onClick={() => void autoAssignReady()}
+              className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"
+            >
+              Auto-assign ready legs
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void toggleAvailability()}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold ${
+              isAvailable ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-700'
+            }`}
+          >
+            <Power className="h-3.5 w-3.5" />
+            {isAvailable ? 'Available' : 'Offline'}
+          </button>
+        </div>
       </div>
 
       {feedback ? (
@@ -365,9 +406,7 @@ export function DeliveryWorkspacePage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          void updateRunStatus(run.id, 'FAILED', 'Customer unavailable at doorstep')
-                        }
+                        onClick={() => void reportFailedDelivery(run.id)}
                         className="rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800"
                       >
                         Report Failed
