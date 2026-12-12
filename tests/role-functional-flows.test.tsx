@@ -69,6 +69,11 @@ function makeQueryBuilder(table: string) {
         return;
       }
       if (lastOp === 'select' && singleMode) {
+        if (table === 'orders') {
+          const rows = mockState.tables[table] ?? [];
+          resolve({ data: rows[0] ?? null, error: null });
+          return;
+        }
         resolve({ data: null, error: null });
         return;
       }
@@ -199,6 +204,15 @@ beforeEach(() => {
     ],
     roles: [{ id: 'role-inv', code: 'INVENTORY_MANAGER', name: 'Inventory Manager' }],
     profiles: [{ id: 'usr-2', full_name: 'Kiran Patel', phone: '9825033303', role: 'BUYER' }],
+    orders: [
+      {
+        id: 'ord-12345678',
+        total_paise: 32000,
+        payment_method: 'COD',
+        status: 'DELIVERED',
+        payment_status: 'PAID',
+      },
+    ],
     order_pick_tasks: [
       {
         id: 'pick-1',
@@ -529,6 +543,8 @@ describe('Each OoruLo Role — Logged-In Functional Execution', () => {
     const { unmount } = renderWithQuery(<SupportDeskPage />);
     fireEvent.click(await screen.findByRole('button', { name: /Escalate/i }));
     fireEvent.click(screen.getByRole('button', { name: /Initiate Refund/i }));
+    fireEvent.change(screen.getByPlaceholderText('Rs'), { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Submit$/i }));
     await waitFor(() => {
       expect(tableOps).toContainEqual(expect.objectContaining({ table: 'refunds', op: 'insert' }));
     });

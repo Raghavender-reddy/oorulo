@@ -432,7 +432,8 @@ describe('OoruLo Automated QA, Geo Accuracy & Cross-Role Wiring', () => {
 
     setQaRole(['DELIVERY_PARTNER']);
     const { unmount: u2 } = renderWrapped(<DeliveryWorkspacePage />);
-    fireEvent.click(await screen.findByRole('button', { name: /Complete Run/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Confirm Door Payment & Complete/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Confirm & Mark Delivered/i }));
     await waitFor(() => {
       expect(rpcCalls).toContainEqual(
         expect.objectContaining({
