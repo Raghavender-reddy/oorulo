@@ -139,6 +139,50 @@ export const CreateOrderInputSchema = z.object({
 
 export type CreateOrderInput = z.infer<typeof CreateOrderInputSchema>;
 
+export const CreateOrderV3ItemSchema = z.object({
+  listing_id: z.string().uuid(),
+  qty: z.number().int().positive(),
+  variant_id: z.string().uuid().nullable().optional(),
+  service_slug: z.string().trim().min(1).max(60).optional(),
+  shop_id: z.string().uuid().optional(),
+});
+
+/**
+ * SEC-05 checkout payload: the server resolves the hub from the town (no
+ * shopId) and re-checks eligibility from a fresh device fix plus the
+ * confirmed drop point.
+ */
+export const CreateOrderV3InputSchema = z.object({
+  townId: z.string().uuid(),
+  items: z.array(CreateOrderV3ItemSchema).min(1),
+  paymentMethod: PaymentMethodSchema,
+  deliveryAddress: z.string().trim().min(5, 'Please enter your full address'),
+  buyerPhone: z.string().trim().min(10, 'Enter a valid 10-digit phone number').max(16),
+  deviceLat: z.number().min(-90).max(90),
+  deviceLng: z.number().min(-180).max(180),
+  deviceAccuracyM: z.number().nonnegative(),
+  dropLat: z.number().min(-90).max(90),
+  dropLng: z.number().min(-180).max(180),
+  addressId: z.string().uuid().optional(),
+  serviceSlot: z.string().trim().max(120).optional(),
+  notes: z.string().trim().max(400).optional(),
+  couponCode: z.string().trim().max(40).optional(),
+});
+
+export type CreateOrderV3Input = z.infer<typeof CreateOrderV3InputSchema>;
+export type CreateOrderV3Item = z.infer<typeof CreateOrderV3ItemSchema>;
+
+/** Fields returned by create_order_v3 (totals are server-authoritative). */
+export const PlacedOrderSummarySchema = z.object({
+  id: z.string().uuid(),
+  order_number: z.string(),
+  subtotal_paise: z.number().int().nonnegative(),
+  delivery_fee_paise: z.number().int().nonnegative(),
+  total_paise: z.number().int().nonnegative(),
+});
+
+export type PlacedOrderSummary = z.infer<typeof PlacedOrderSummarySchema>;
+
 export const BuyerAddressSchema = z.object({
   id: z.string().uuid(),
   user_id: z.string().uuid(),
@@ -147,6 +191,10 @@ export const BuyerAddressSchema = z.object({
   landmark: z.string().nullable().optional(),
   phone: z.string().min(10).max(16),
   is_default: z.boolean().default(false),
+  lat: z.number().nullable().optional(),
+  lng: z.number().nullable().optional(),
+  town_id: z.string().uuid().nullable().optional(),
+  is_deliverable: z.boolean().optional(),
   created_at: z.string().optional(),
   updated_at: z.string().optional(),
 });
@@ -159,6 +207,9 @@ export const CreateBuyerAddressInputSchema = z.object({
   landmark: z.string().trim().max(120).optional(),
   phone: z.string().trim().min(10, 'Enter a valid 10-digit phone number').max(16),
   isDefault: z.boolean().optional(),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+  townId: z.string().uuid().optional(),
 });
 
 export type CreateBuyerAddressInput = z.infer<typeof CreateBuyerAddressInputSchema>;

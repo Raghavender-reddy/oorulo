@@ -8,6 +8,7 @@ export type DomainErrorCode =
   | 'MIN_ORDER_NOT_MET'
   | 'INVALID_STATUS_TRANSITION'
   | 'OUT_OF_DELIVERY_RANGE'
+  | 'ELIGIBILITY_FAILED'
   | 'VALIDATION_ERROR'
   | 'NOT_FOUND'
   | 'UNAUTHORIZED'
@@ -70,6 +71,18 @@ export class OutOfDeliveryRangeError extends DomainError {
   constructor(message: string, cause?: unknown) {
     super({ code: 'OUT_OF_DELIVERY_RANGE', message, sqlState: 'P0005', cause });
     this.name = 'OutOfDeliveryRangeError';
+  }
+}
+
+/**
+ * SEC-05 server-side eligibility rejection. The SQLSTATE identifies the exact
+ * reason: P0016 outside area, P0017 outside hours, P0018 hub paused,
+ * P0019 weak GPS fix, P0020 no hub configured for the town.
+ */
+export class EligibilityError extends DomainError {
+  constructor(message: string, sqlState: string, cause?: unknown) {
+    super({ code: 'ELIGIBILITY_FAILED', message, sqlState, cause });
+    this.name = 'EligibilityError';
   }
 }
 
@@ -165,6 +178,12 @@ export function mapPostgrestError(error: PostgrestLikeError | null | undefined, 
       return new InvalidStatusTransitionError(message, error);
     case 'P0005':
       return new OutOfDeliveryRangeError(message, error);
+    case 'P0016': // outside delivery area
+    case 'P0017': // outside operating hours
+    case 'P0018': // hub paused
+    case 'P0019': // weak GPS fix
+    case 'P0020': // no hub for this town
+      return new EligibilityError(message, sqlState, error);
     case '22023':
     case '23514':
       return new ValidationError(message, details, error);

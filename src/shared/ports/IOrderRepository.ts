@@ -1,18 +1,19 @@
 import type {
   BuyerAddress,
   CreateBuyerAddressInput,
-  CreateOrderInput,
+  CreateOrderV3Input,
   Order,
   OrderMessage,
   OrderStatus,
   PaymentStatus,
+  PlacedOrderSummary,
   ReorderBasket,
   Review,
 } from '@/entities/order';
 import type { DomainError, Result } from '@/shared/lib/result';
 
 export interface IOrderRepository {
-  createOrderAtomic(input: CreateOrderInput): Promise<Result<Order, DomainError>>;
+  createOrderV3(input: CreateOrderV3Input): Promise<Result<PlacedOrderSummary, DomainError>>;
   transitionOrderStatus(
     orderId: string,
     toStatus: OrderStatus,

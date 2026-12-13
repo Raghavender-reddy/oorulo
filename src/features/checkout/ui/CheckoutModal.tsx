@@ -30,6 +30,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { BuyerAddress, Order, PaymentMethod } from '@/entities/order';
 import { useAuth } from '@/features/auth';
 import { computeCartTotals, useCartStore } from '@/features/cart';
+import {
+  isAcceptableAccuracy,
+  isValidAddress,
+  isValidDropPoint,
+  isValidPhone,
+  normalizePhone,
+} from '@/features/checkout/model/checkoutRules';
 import { useTownContext } from '@/features/town-discovery';
 import {
   analyticsTracker,
@@ -37,6 +44,7 @@ import {
   orderRepository,
   paymentGateway,
 } from '@/shared/config/container';
+import { getFreshDeviceFix } from '@/shared/lib/deviceLocation';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import {
   DEFAULT_PLATFORM_CONFIG,
@@ -44,7 +52,7 @@ import {
   isWithinServiceHoursIst,
   type PlatformConfig,
 } from '@/shared/lib/platformConfig';
-import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
+import { isSupabaseConfigured } from '@/shared/lib/supabase';
 
 const SERVICE_SLOTS = [
   'Today, 9:00 AM – 12:00 PM',
@@ -74,7 +82,7 @@ export interface CheckoutModalProps {
 export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   const navigate = useNavigate();
   const { user, profile, capabilities, openAuthModal } = useAuth();
-  const { userCoords, activeTown } = useTownContext();
+  const { activeTown } = useTownContext();
   const { shop, items, couponDiscountPaise: storeCouponDiscountPaise, clearCart, setDrawerOpen } = useCartStore();
   const [platformConfig, setPlatformConfig] = useState<PlatformConfig>(DEFAULT_PLATFORM_CONFIG);
   const totals = computeCartTotals(items, shop, platformConfig);
@@ -84,16 +92,14 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   const [deliveryMode, setDeliveryMode] = useState<'express' | 'schedule'>('express');
   const [instruction, setInstruction] = useState<string>('leave-at-door');
   const [editingAddress, setEditingAddress] = useState(false);
-  const [deliveryAddress, setDeliveryAddress] = useState(
-    `Flat 302, ${activeTown?.name ?? 'Green Park Colony'}`,
-  );
+  const [deliveryAddress, setDeliveryAddress] = useState('');
   const [addressTouched, setAddressTouched] = useState(false);
-  const [buyerPhone, setBuyerPhone] = useState(profile?.phone ?? '9876543210');
+  const [buyerPhone, setBuyerPhone] = useState(profile?.phone ?? '');
   const [phoneTouched, setPhoneTouched] = useState(false);
   const [savedAddresses, setSavedAddresses] = useState<BuyerAddress[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [saveAddressChecked, setSaveAddressChecked] = useState(false);
   const [addressLabel] = useState('Home');
-  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
   const [serviceSlot, setServiceSlot] = useState(SERVICE_SLOTS[0] ?? 'Today, 9:00 AM – 12:00 PM');
   const [isSubmitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -147,7 +153,12 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
       }
       setSavedAddresses(res.value);
       const primary = res.value[0];
+      if (!primary) {
+        // First order: there is nothing to select, so show the address form.
+        setEditingAddress(true);
+      }
       if (primary && !addressTouched) {
+        setSelectedAddressId(primary.id);
         setDeliveryAddress(primary.address_line);
         if (!phoneTouched && primary.phone) {
           setBuyerPhone(primary.phone);
@@ -160,10 +171,6 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     };
   }, [isOpen, user?.id, addressTouched, phoneTouched]);
 
-  useEffect(() => {
-    setIdempotencyKey(crypto.randomUUID());
-  }, [shop?.id, items.length]);
-
   if (!isOpen) {
     return null;
   }
@@ -174,12 +181,13 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     setCopiedUpi(false);
     setFlaggedPaid(false);
     setSaveAddressChecked(false);
-    setIdempotencyKey(crypto.randomUUID());
+    setSelectedAddressId(null);
     onClose();
   };
 
   const handleSelectSavedAddress = (addr: BuyerAddress) => {
     setAddressTouched(true);
+    setSelectedAddressId(addr.id);
     setDeliveryAddress(addr.address_line);
     if (addr.phone) {
       setPhoneTouched(true);
@@ -245,85 +253,90 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     }
 
     if (hasTemplateItems) {
-      const demoOrder: Order = {
-        id: `demo-${Date.now()}`,
-        order_number: `OL${Math.floor(100000000 + Math.random() * 899999999)}`,
-        town_id: shop.townId,
-        shop_id: shop.id,
-        buyer_id: user?.id ?? 'guest',
-        status: 'PENDING',
-        payment_method: paymentMethod,
-        payment_status: 'UNPAID',
-        subtotal_paise: totals.subtotalPaise,
-        delivery_fee_paise: totals.deliveryFeePaise,
-        commission_paise: 0,
-        total_paise: grandTotalPaise,
-        items: items.map((item) => ({
-          listing_id: item.listingId,
-          listing_type: item.listingType,
-          title_snapshot: item.title,
-          unit_price_paise: item.pricePaise,
-          qty: item.qty,
-          line_total_paise: item.pricePaise * item.qty,
-        })),
-        delivery_address: deliveryAddress || `Flat 302, ${activeTown?.name ?? 'Makthal'}`,
-        buyer_phone: buyerPhone || '9876543210',
-        service_slot: deliveryMode === 'schedule' ? serviceSlot : undefined,
-        notes: instruction,
-        created_at: new Date().toISOString(),
-        shop: {
-          id: shop.id,
-          name: shop.name,
-          slug: shop.slug,
-          phone_whatsapp: shop.phoneWhatsapp,
-          upi_id: shop.upiId,
-          address_line: activeTown?.name ?? 'Main Bazaar Road',
-        },
-      };
-      setPlacedOrder(demoOrder);
-      clearCart();
-      setDrawerOpen(false);
+      setErrorMsg(
+        'This catalogue is a preview. Browse the live OoruLo store to place an order.',
+      );
       return;
     }
 
     setErrorMsg(null);
+
+    const resolvedPhone = normalizePhone(buyerPhone || profile?.phone || '');
+    if (!isValidPhone(resolvedPhone)) {
+      setErrorMsg('Enter a valid 10-digit mobile number.');
+      return;
+    }
+    if (!isValidAddress(deliveryAddress)) {
+      setErrorMsg('Enter your full delivery address.');
+      return;
+    }
+
     setSubmitting(true);
+    try {
+      // SEC-05: always take a fresh, high-accuracy fix; never reuse a cached or
+      // default location for the eligibility check.
+      const fix = await getFreshDeviceFix();
+      if (!fix.ok) {
+        setErrorMsg(fix.message);
+        return;
+      }
+      if (!isAcceptableAccuracy(fix.value.accuracyM)) {
+        setErrorMsg(
+          'Your GPS fix is too weak to confirm delivery. Move to an open area and retry.',
+        );
+        return;
+      }
 
-    const resolvedPhone = buyerPhone || profile?.phone || '';
-    const v2Payload = {
-      p_town_id: shop.townId,
-      p_primary_shop_id: shop.id,
-      p_payment_method: paymentMethod,
-      p_delivery_address: deliveryAddress,
-      p_delivery_lat: userCoords?.lat ?? activeTown?.lat ?? 16.4937,
-      p_delivery_lng: userCoords?.lng ?? activeTown?.lng ?? 77.5236,
-      p_buyer_phone: resolvedPhone,
-      p_items: items.map((item) => ({
-        listing_id: item.listingId,
-        qty: item.qty,
-        variant_id: item.variantId ?? null,
-        service_slug: item.serviceSlug ?? 'grocery',
-        shop_id: item.shopId ?? shop.id,
-      })),
-      p_notes: instruction || null,
-    };
+      const chosenAddress = selectedAddressId
+        ? savedAddresses.find((addr) => addr.id === selectedAddressId)
+        : undefined;
+      const savedDrop =
+        chosenAddress && isValidDropPoint(chosenAddress.lat, chosenAddress.lng)
+          ? { lat: chosenAddress.lat as number, lng: chosenAddress.lng as number }
+          : null;
+      const drop = savedDrop ?? { lat: fix.value.lat, lng: fix.value.lng };
 
-    const { data: v2Data, error: v2Error } = await getSupabaseClient().rpc(
-      'create_order_atomic_v2',
-      v2Payload,
-    );
+      const res = await orderRepository.createOrderV3({
+        townId: shop.townId,
+        items: items.map((item) => ({
+          listing_id: item.listingId,
+          qty: item.qty,
+          variant_id: item.variantId ?? null,
+          service_slug: item.serviceSlug ?? 'grocery',
+          shop_id: item.shopId ?? shop.id,
+        })),
+        paymentMethod,
+        deliveryAddress,
+        buyerPhone: resolvedPhone,
+        deviceLat: fix.value.lat,
+        deviceLng: fix.value.lng,
+        deviceAccuracyM: fix.value.accuracyM,
+        dropLat: drop.lat,
+        dropLng: drop.lng,
+        addressId: chosenAddress?.id,
+        serviceSlot: deliveryMode === 'schedule' ? serviceSlot : undefined,
+        notes: instruction || undefined,
+      });
 
-    if (!v2Error && v2Data) {
-      const created = v2Data as { id: string; order_number: string; total_paise: number; delivery_fee_paise: number; subtotal_paise: number };
-      setSubmitting(false);
+      if (!res.ok) {
+        // Keep the cart intact so the buyer can fix the issue and retry.
+        setErrorMsg(res.error.message);
+        return;
+      }
+
       if (saveAddressChecked && user?.id) {
         void orderRepository.saveAddress(user.id, {
           label: addressLabel,
           addressLine: deliveryAddress,
           phone: resolvedPhone,
           isDefault: savedAddresses.length === 0,
+          lat: drop.lat,
+          lng: drop.lng,
+          townId: shop.townId,
         });
       }
+
+      const created = res.value;
       const orderObj: Order = {
         id: created.id,
         order_number: created.order_number,
@@ -347,6 +360,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
         })),
         delivery_address: deliveryAddress,
         buyer_phone: resolvedPhone,
+        service_slot: deliveryMode === 'schedule' ? serviceSlot : undefined,
         notes: instruction || undefined,
         created_at: new Date().toISOString(),
         shop: {
@@ -367,55 +381,9 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
         entityId: created.id,
         metadata: { total_paise: created.total_paise, payment_method: paymentMethod },
       });
-      return;
-    }
-
-    // Fallback to v1 RPC if migration 009 has not been executed yet
-    if (v2Error && v2Error.code !== 'PGRST202') {
+    } finally {
       setSubmitting(false);
-      setErrorMsg(v2Error.message);
-      return;
     }
-
-    const res = await orderRepository.createOrderAtomic({
-      townId: shop.townId,
-      shopId: shop.id,
-      items: items.map((item) => ({ listing_id: item.listingId, qty: item.qty })),
-      paymentMethod,
-      deliveryAddress,
-      buyerPhone: resolvedPhone,
-      deliveryLat: userCoords?.lat,
-      deliveryLng: userCoords?.lng,
-      serviceSlot: totals.hasServiceItem || deliveryMode === 'schedule' ? serviceSlot : undefined,
-      notes: instruction || undefined,
-      idempotencyKey,
-    });
-
-    setSubmitting(false);
-
-    if (!res.ok) {
-      setErrorMsg(res.error.message);
-      return;
-    }
-
-    if (saveAddressChecked && user?.id) {
-      void orderRepository.saveAddress(user.id, {
-        label: addressLabel,
-        addressLine: deliveryAddress,
-        phone: resolvedPhone,
-        isDefault: savedAddresses.length === 0,
-      });
-    }
-
-    setPlacedOrder(res.value);
-    clearCart();
-    setDrawerOpen(false);
-    void analyticsTracker.track('order_placed', {
-      userId: user!.id,
-      townId: shop.townId,
-      entityId: res.value.id,
-      metadata: { total_paise: res.value.total_paise, payment_method: paymentMethod },
-    });
   };
 
   if (placedOrder) {
@@ -702,6 +670,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   value={deliveryAddress}
                   onChange={(e) => {
                     setAddressTouched(true);
+                    setSelectedAddressId(null);
                     setDeliveryAddress(e.target.value);
                   }}
                   placeholder="House/Flat, Street, Landmark"

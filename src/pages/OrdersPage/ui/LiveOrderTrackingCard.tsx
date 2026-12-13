@@ -1,3 +1,4 @@
+import type { CircleMarker, Map as LeafletMap } from 'leaflet';
 import {
   ArrowLeft,
   Bike,
@@ -59,90 +60,161 @@ export function LiveOrderTrackingCard({
 }: LiveOrderTrackingCardProps) {
   const navigate = useNavigate();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<LeafletMap | null>(null);
+  const markerRef = useRef<CircleMarker | null>(null);
   const [liveCoords, setLiveCoords] = useState<LiveCoords | null>(null);
+  const [runIds, setRunIds] = useState<string[]>([]);
 
   const orderNumber = order?.order_number ?? 'OL123456789';
   const shopName = order?.shop?.name ?? 'Sri Lakshmi Stores';
   const activeStep = getStepIndex(order?.status);
   const totalFormatted = formatPaiseToInr(order?.total_paise ?? 22800);
 
-  // Subscribe to real delivery_location_updates when tracking a real order
+  // Resolve this order's delivery run(s), then load the latest rider point.
+  // SEC-03: never read the global rider feed; always scope to the order's run.
   useEffect(() => {
-    if (!order?.id || order.id.startsWith('demo-') || !isSupabaseConfigured()) {
+    const orderId = order?.id;
+    if (!orderId || orderId.startsWith('demo-') || !isSupabaseConfigured()) {
       return;
     }
 
     const client = getSupabaseClient();
     let mounted = true;
 
-    void client
-      .from('delivery_location_updates')
-      .select('lat, lng, recorded_at')
-      .order('recorded_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (mounted && data && typeof data.lat === 'number' && typeof data.lng === 'number') {
-          setLiveCoords({ lat: data.lat, lng: data.lng, recordedAt: data.recorded_at });
-        }
-      });
+    void (async () => {
+      const { data: runRows } = await client
+        .from('delivery_run_fulfillments')
+        .select('run_id, order_fulfillments!inner(order_id)')
+        .eq('order_fulfillments.order_id', orderId)
+        .eq('is_active', true);
 
-    const channel = client
-      .channel(`tracking-${order.id}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'delivery_location_updates' },
-        (payload) => {
-          const row = payload.new as { lat?: number; lng?: number; recorded_at?: string };
-          if (typeof row.lat === 'number' && typeof row.lng === 'number') {
-            setLiveCoords({
-              lat: row.lat,
-              lng: row.lng,
-              recordedAt: row.recorded_at ?? new Date().toISOString(),
-            });
-          }
-        },
-      )
-      .subscribe();
+      if (!mounted) {
+        return;
+      }
+
+      const ids = Array.from(
+        new Set(
+          ((runRows ?? []) as Array<{ run_id?: string }>)
+            .map((row) => row.run_id)
+            .filter((id): id is string => typeof id === 'string'),
+        ),
+      );
+      setRunIds(ids);
+      if (ids.length === 0) {
+        return;
+      }
+
+      const { data } = await client
+        .from('delivery_location_updates')
+        .select('lat, lng, recorded_at')
+        .in('run_id', ids)
+        .order('recorded_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (mounted && data && typeof data.lat === 'number' && typeof data.lng === 'number') {
+        setLiveCoords({
+          lat: data.lat,
+          lng: data.lng,
+          recordedAt: String(data.recorded_at),
+        });
+      }
+    })();
 
     return () => {
       mounted = false;
-      void client.removeChannel(channel);
     };
-  }, [order?.id]);
+  }, [order?.id, order?.status]);
 
-  // Render real Leaflet OpenStreetMap when live coordinates are available
+  // Realtime: one channel per run, filtered by run_id (Supabase filters are
+  // single-column, so a topic per run is required).
+  useEffect(() => {
+    const orderId = order?.id;
+    if (!orderId || runIds.length === 0 || !isSupabaseConfigured()) {
+      return;
+    }
+
+    const client = getSupabaseClient();
+    const channels = runIds.map((runId) =>
+      client
+        .channel(`tracking-${orderId}-${runId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'delivery_location_updates',
+            filter: `run_id=eq.${runId}`,
+          },
+          (payload) => {
+            const row = payload.new as { lat?: number; lng?: number; recorded_at?: string };
+            if (typeof row.lat === 'number' && typeof row.lng === 'number') {
+              setLiveCoords({
+                lat: row.lat,
+                lng: row.lng,
+                recordedAt: row.recorded_at ?? new Date().toISOString(),
+              });
+            }
+          },
+        )
+        .subscribe(),
+    );
+
+    return () => {
+      for (const channel of channels) {
+        void client.removeChannel(channel);
+      }
+    };
+  }, [order?.id, runIds]);
+
+  // Create the Leaflet map once per order and move the rider marker in place.
+  // Recreating the map on every GPS ping caused flicker and leaked layers.
   useEffect(() => {
     if (!liveCoords || !mapContainerRef.current) return;
     let cancelled = false;
-    let cleanup: (() => void) | undefined;
 
     void (async () => {
       const L = (await import('leaflet')).default;
       await import('leaflet/dist/leaflet.css');
       if (cancelled || !mapContainerRef.current) return;
 
-      const map = L.map(mapContainerRef.current).setView([liveCoords.lat, liveCoords.lng], 15);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-      }).addTo(map);
-      L.circleMarker([liveCoords.lat, liveCoords.lng], {
-        radius: 8,
-        color: '#144d29',
-        fillColor: '#16a34a',
-        fillOpacity: 1,
-      })
-        .addTo(map)
-        .bindPopup('Delivery Partner (Live GPS)');
+      if (!mapRef.current) {
+        const map = L.map(mapContainerRef.current).setView(
+          [liveCoords.lat, liveCoords.lng],
+          15,
+        );
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors',
+        }).addTo(map);
+        markerRef.current = L.circleMarker([liveCoords.lat, liveCoords.lng], {
+          radius: 8,
+          color: '#144d29',
+          fillColor: '#16a34a',
+          fillOpacity: 1,
+        })
+          .addTo(map)
+          .bindPopup('Delivery Partner (Live GPS)');
+        mapRef.current = map;
+        return;
+      }
 
-      cleanup = () => map.remove();
+      markerRef.current?.setLatLng([liveCoords.lat, liveCoords.lng]);
+      mapRef.current.setView([liveCoords.lat, liveCoords.lng], mapRef.current.getZoom());
     })();
 
     return () => {
       cancelled = true;
-      cleanup?.();
     };
   }, [liveCoords]);
+
+  useEffect(
+    () => () => {
+      mapRef.current?.remove();
+      mapRef.current = null;
+      markerRef.current = null;
+    },
+    [],
+  );
 
   const previewThumbs = [
     '/images/grocery/item-apple.webp',
@@ -155,10 +227,13 @@ export function LiveOrderTrackingCard({
     <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
       {/* Map Canvas with Floating Header */}
       <div className="relative h-64 w-full overflow-hidden bg-[#eef3ef]">
-        {liveCoords ? (
-          <div ref={mapContainerRef} className="h-full w-full" aria-label="Live OpenStreetMap tracking" />
-        ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center px-6 text-center">
+        <div
+          ref={mapContainerRef}
+          className="h-full w-full"
+          aria-label="Live OpenStreetMap tracking"
+        />
+        {!liveCoords ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#eef3ef] px-6 text-center">
             <MapPin className="h-8 w-8 text-[#144d29]/60" aria-hidden="true" />
             <p className="mt-2 text-xs font-extrabold text-slate-800">
               Waiting for live rider GPS signal
@@ -167,7 +242,7 @@ export function LiveOrderTrackingCard({
               Realtime OpenStreetMap view activates automatically once the assigned partner starts streaming GPS.
             </p>
           </div>
-        )}
+        ) : null}
 
         {/* Floating Top Pill Header */}
         <div className="absolute top-3 right-3 left-3 rounded-2xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur-xs">

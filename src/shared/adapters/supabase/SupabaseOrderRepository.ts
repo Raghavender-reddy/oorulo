@@ -2,20 +2,22 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   BuyerAddressSchema,
   CreateBuyerAddressInputSchema,
-  CreateOrderInputSchema,
+  CreateOrderV3InputSchema,
   OrderMessageSchema,
   OrderSchema,
   OrderStatusSchema,
   PaymentStatusSchema,
+  PlacedOrderSummarySchema,
   ReorderBasketSchema,
   ReviewSchema,
   type BuyerAddress,
   type CreateBuyerAddressInput,
-  type CreateOrderInput,
+  type CreateOrderV3Input,
   type Order,
   type OrderMessage,
   type OrderStatus,
   type PaymentStatus,
+  type PlacedOrderSummary,
   type ReorderBasket,
   type Review,
 } from '@/entities/order';
@@ -49,8 +51,10 @@ export class SupabaseOrderRepository implements IOrderRepository {
     this.client = client;
   }
 
-  public async createOrderAtomic(input: CreateOrderInput): Promise<Result<Order, DomainError>> {
-    const parsedInput = CreateOrderInputSchema.safeParse(input);
+  public async createOrderV3(
+    input: CreateOrderV3Input,
+  ): Promise<Result<PlacedOrderSummary, DomainError>> {
+    const parsedInput = CreateOrderV3InputSchema.safeParse(input);
     if (!parsedInput.success) {
       return err(
         new ValidationError(
@@ -63,25 +67,28 @@ export class SupabaseOrderRepository implements IOrderRepository {
     const v = parsedInput.data;
 
     try {
-      const { data, error } = await this.client.rpc('create_order_atomic', {
+      const { data, error } = await this.client.rpc('create_order_v3', {
         p_town_id: v.townId,
-        p_shop_id: v.shopId,
-        p_items: v.items,
         p_payment_method: v.paymentMethod,
+        p_device_lat: v.deviceLat,
+        p_device_lng: v.deviceLng,
+        p_device_accuracy_m: v.deviceAccuracyM,
+        p_drop_lat: v.dropLat,
+        p_drop_lng: v.dropLng,
         p_delivery_address: v.deliveryAddress,
         p_buyer_phone: v.buyerPhone,
-        p_delivery_lat: v.deliveryLat ?? null,
-        p_delivery_lng: v.deliveryLng ?? null,
-        p_service_slot: v.serviceSlot ?? null,
+        p_items: v.items,
         p_notes: v.notes ?? null,
-        p_idempotency_key: v.idempotencyKey ?? null,
+        p_coupon_code: v.couponCode ?? null,
+        p_address_id: v.addressId ?? null,
+        p_service_slot: v.serviceSlot ?? null,
       });
 
       if (error) {
-        return err(mapPostgrestError(error, 'createOrderAtomic'));
+        return err(mapPostgrestError(error, 'createOrderV3'));
       }
 
-      const parsed = OrderSchema.safeParse(data);
+      const parsed = PlacedOrderSummarySchema.safeParse(data);
       if (!parsed.success) {
         return err(new ValidationError('Malformed order response', parsed.error.message));
       }
@@ -422,6 +429,9 @@ export class SupabaseOrderRepository implements IOrderRepository {
           landmark: v.landmark || null,
           phone: v.phone,
           is_default: v.isDefault ?? false,
+          lat: v.lat ?? null,
+          lng: v.lng ?? null,
+          town_id: v.townId ?? null,
         })
         .select('*')
         .single();
