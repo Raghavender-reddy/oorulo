@@ -230,6 +230,172 @@ ON CONFLICT (code) DO UPDATE SET
   is_central = false,
   hub_shop_id = EXCLUDED.hub_shop_id;
 
+-- ----------------------------------------------------------------------------
+-- 6a. HUB CATALOGUE: OORULO MAKTHAL HUB LISTINGS (grocery + food)
+-- ----------------------------------------------------------------------------
+-- All listings are owned by the hub shop so create_order_v3 accepts them.
+-- Food listings use a category containing 'food' so service_slug resolves to 'food'.
+INSERT INTO public.listings (
+  id,
+  shop_id,
+  town_id,
+  listing_type,
+  title,
+  description,
+  category,
+  price_paise,
+  mrp_paise,
+  unit_label,
+  stock_qty,
+  service_duration_mins,
+  image_url,
+  is_available,
+  is_featured,
+  featured_until
+)
+VALUES
+  -- Grocery (PRODUCT, non-food category -> service_slug 'grocery')
+  (
+    'd1000000-0000-4000-8000-000000000201',
+    'c1000000-0000-4000-8000-0000000000f4',
+    'a1000000-0000-4000-8000-000000000004',
+    'PRODUCT',
+    'Telangana Sona Rice (10 kg)',
+    'Low-GI aged Sona Masoori rice from Narayanpet mills.',
+    'Groceries',
+    62000,
+    68000,
+    '10 kg bag',
+    25,
+    NULL,
+    '/images/grocery/rice-sona.webp',
+    true,
+    true,
+    now() + interval '30 days'
+  ),
+  (
+    'd1000000-0000-4000-8000-000000000202',
+    'c1000000-0000-4000-8000-0000000000f4',
+    'a1000000-0000-4000-8000-000000000004',
+    'PRODUCT',
+    'Cold-Pressed Groundnut Oil (1 L)',
+    'Pure unrefined local groundnut oil for daily cooking.',
+    'Groceries',
+    23500,
+    26000,
+    '1 L bottle',
+    18,
+    NULL,
+    '/images/grocery/cooking-oil.webp',
+    true,
+    false,
+    NULL
+  ),
+  (
+    'd1000000-0000-4000-8000-000000000203',
+    'c1000000-0000-4000-8000-0000000000f4',
+    'a1000000-0000-4000-8000-000000000004',
+    'PRODUCT',
+    'Toor Dal Unpolished (1 kg)',
+    'Farm-cleaned red gram dal, high protein.',
+    'Groceries',
+    15800,
+    17500,
+    '1 kg pack',
+    30,
+    NULL,
+    '/images/grocery/pulses-dal.webp',
+    true,
+    false,
+    NULL
+  ),
+  (
+    'd1000000-0000-4000-8000-000000000204',
+    'c1000000-0000-4000-8000-0000000000f4',
+    'a1000000-0000-4000-8000-000000000004',
+    'PRODUCT',
+    'Nandini GoodLife Milk (500 ml)',
+    'Pasteurized UHT toned milk in a hygienic stand-up pack.',
+    'Dairy & Bakery',
+    2700,
+    NULL,
+    '500 ml pack',
+    40,
+    NULL,
+    '/images/grocery/item-milk.webp',
+    true,
+    false,
+    NULL
+  ),
+  -- Food (PRODUCT, category contains 'food' -> service_slug 'food')
+  (
+    'd1000000-0000-4000-8000-000000000211',
+    'c1000000-0000-4000-8000-0000000000f4',
+    'a1000000-0000-4000-8000-000000000004',
+    'PRODUCT',
+    'Ghee Roast Masala Dosa',
+    'Crispy golden dosa roasted in pure cow ghee with spiced potato masala & 2 chutneys.',
+    'South Indian Food',
+    9500,
+    11500,
+    '1 plate',
+    20,
+    NULL,
+    '/images/grocery/bakery-snacks.webp',
+    true,
+    true,
+    now() + interval '30 days'
+  ),
+  (
+    'd1000000-0000-4000-8000-000000000212',
+    'c1000000-0000-4000-8000-0000000000f4',
+    'a1000000-0000-4000-8000-000000000004',
+    'PRODUCT',
+    'Hyderabadi Chicken Dum Biryani',
+    'Long-grain saffron basmati rice slow-cooked on dum with marinated chicken.',
+    'South Indian Food',
+    22900,
+    26900,
+    '1 plate',
+    15,
+    NULL,
+    '/images/grocery/spices-masala.webp',
+    true,
+    false,
+    NULL
+  ),
+  (
+    'd1000000-0000-4000-8000-000000000213',
+    'c1000000-0000-4000-8000-0000000000f4',
+    'a1000000-0000-4000-8000-000000000004',
+    'PRODUCT',
+    'Special Kaju Paneer Dum Biryani',
+    'Fragrant dum biryani layered with roasted cashews, malai paneer & raita.',
+    'South Indian Food',
+    19900,
+    23500,
+    '1 plate',
+    15,
+    NULL,
+    '/images/grocery/dairy-paneer.webp',
+    true,
+    false,
+    NULL
+  )
+ON CONFLICT (id, town_id) DO UPDATE SET
+  shop_id = EXCLUDED.shop_id,
+  title = EXCLUDED.title,
+  description = EXCLUDED.description,
+  category = EXCLUDED.category,
+  price_paise = EXCLUDED.price_paise,
+  mrp_paise = EXCLUDED.mrp_paise,
+  unit_label = EXCLUDED.unit_label,
+  stock_qty = EXCLUDED.stock_qty,
+  image_url = EXCLUDED.image_url,
+  is_available = EXCLUDED.is_available,
+  is_featured = EXCLUDED.is_featured,
+  featured_until = EXCLUDED.featured_until;
+
 -- Existing marketplace shops stay in the database for seller/admin history but
 -- are not the hub. The customer path filters on shops.is_hub = true.
 

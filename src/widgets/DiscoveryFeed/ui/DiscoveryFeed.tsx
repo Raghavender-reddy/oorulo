@@ -44,11 +44,7 @@ import {
   GROCERY_HERO_IMAGES,
   resolveProductImageUrl,
 } from '@/shared/lib/productImages';
-import {
-  MART_CATEGORIES,
-  TEMPLATE_RESTAURANTS,
-  isFoodRestaurantCategory,
-} from '@/shared/lib/martCategories';
+import { MART_CATEGORIES } from '@/shared/lib/martCategories';
 import {
   TEMPLATE_GROCERY_SPECS,
   buildTemplateListings,
@@ -111,7 +107,6 @@ export function DiscoveryFeed({
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [searchInput, setSearchInput] = useState('');
-  const [homeChannel, setHomeChannel] = useState<'mart' | 'food'>('mart');
   const [sidebarFilter, setSidebarFilter] = useState<string>(catParam || 'all');
   const [sortBy, setSortBy] = useState<'popular' | 'price-asc' | 'discount'>('popular');
   const [listingTypeFilter, setListingTypeFilter] = useState<'ALL' | ListingType>('ALL');
@@ -191,20 +186,41 @@ export function DiscoveryFeed({
     },
   });
 
-  const shopsQuery = useQuery({
-    queryKey: ['shops', 'nearby', town.id, userCoords?.lat, userCoords?.lng, radiusMeters],
+  // Phase A: customer storefront is the Oorulo hub shop only. Resolve the hub
+  // shop for this town (is_hub = true) instead of listing third-party shops.
+  const hubShopQuery = useQuery({
+    queryKey: ['hub-shop', town.id],
     staleTime: 1000 * 60,
+    enabled: isSupabaseConfigured(),
     queryFn: async () => {
-      const res = await shopRepository.getNearbyShops({
-        townId: town.id,
-        lat: userCoords?.lat,
-        lng: userCoords?.lng,
-        radiusMeters,
-      });
-      if (!res.ok) {
-        throw res.error;
-      }
-      return res.value;
+      const client = getSupabaseClient();
+      const { data, error } = await client
+        .from('shops')
+        .select('*')
+        .eq('town_id', town.id)
+        .eq('is_hub', true)
+        .is('deleted_at', null)
+        .maybeSingle();
+      if (error) throw error;
+      return (data ?? null) as {
+        id: string;
+        town_id: string;
+        name: string;
+        slug: string;
+        phone_whatsapp: string;
+        upi_id: string | null;
+        address_line: string;
+        landmark: string | null;
+        delivery_radius_meters: number;
+        min_order_paise: number;
+        delivery_fee_paise: number | null;
+        is_open: boolean;
+        is_verified: boolean;
+        avg_rating: number;
+        review_count: number;
+        lat: number;
+        lng: number;
+      } | null;
     },
   });
 
@@ -231,10 +247,14 @@ export function DiscoveryFeed({
   });
 
   const categories = ['All', ...town.enabled_categories];
-  const liveListings = listingsQuery.data?.items ?? [];
-  const allNearbyShops = shopsQuery.data ?? [];
+  const hubShop = hubShopQuery.data ?? null;
+  // Only show the hub shop's own listings — third-party marketplace rows are
+  // hidden from customers and are also rejected server-side by create_order_v3.
+  const liveListings = (listingsQuery.data?.items ?? []).filter(
+    (item) => hubShop && item.shop_id === hubShop.id,
+  );
   const normalizedSearch = searchInput.trim().toLowerCase();
-  const anchorShop = allNearbyShops.find((shop) => shop.is_open) ?? allNearbyShops[0] ?? null;
+  const anchorShop = hubShop ?? null;
 
   const fuzzySearchQuery = useQuery({
     queryKey: ['search-products', town.id, normalizedSearch],
@@ -387,29 +407,6 @@ export function DiscoveryFeed({
       return 0;
     });
 
-  const liveRestaurants = allNearbyShops.filter((s) => isFoodRestaurantCategory(s.category));
-  const restaurantCards = [
-    ...liveRestaurants.map((s) => ({
-      id: s.id,
-      slug: s.slug,
-      name: s.name,
-      cuisine: s.description || s.category,
-      etaMins: 20,
-      rating: s.avg_rating || 4.7,
-      reviewCount: s.review_count || 120,
-      pureVeg: false,
-      offerText: s.is_open ? '20% OFF • Free Delivery' : 'Currently Closed',
-      imageUrl: resolveProductImageUrl(s.name, s.category, s.cover_image_url),
-      isLiveShop: true,
-    })),
-    ...TEMPLATE_RESTAURANTS.filter(
-      (tr) => !liveRestaurants.some((ls) => ls.slug === tr.slug),
-    ).map((tr) => ({
-      ...tr,
-      isLiveShop: false,
-    })),
-  ];
-
   const TRENDING_CHIPS = [
     { label: 'Fresh Milk', query: 'milk' },
     { label: 'Aashirvaad Atta', query: 'rice' },
@@ -418,31 +415,6 @@ export function DiscoveryFeed({
     { label: 'Onions', query: 'onion' },
     { label: 'Snacks & Chips', query: 'snacks' },
   ] as const;
-
-  const displayedShops = allNearbyShops.filter((shop) => {
-    if (listingTypeFilter === 'PRODUCT' && shop.shop_kind === 'SERVICE_PROVIDER') {
-      return false;
-    }
-    if (listingTypeFilter === 'SERVICE' && shop.shop_kind === 'RETAIL') {
-      return false;
-    }
-    if (selectedCategory !== 'All') {
-      const catMatch = shop.category.toLowerCase() === selectedCategory.toLowerCase();
-      if (!catMatch && !listingShopIds.has(shop.id)) {
-        return false;
-      }
-    }
-    if (normalizedSearch.length > 0) {
-      const textMatch =
-        shop.name.toLowerCase().includes(normalizedSearch) ||
-        shop.category.toLowerCase().includes(normalizedSearch) ||
-        (shop.description?.toLowerCase().includes(normalizedSearch) ?? false);
-      if (!textMatch && !listingShopIds.has(shop.id)) {
-        return false;
-      }
-    }
-    return true;
-  });
 
   const openCollectionsView = () => {
     setSearchParams((prev) => {
@@ -630,35 +602,6 @@ export function DiscoveryFeed({
           ) : null}
 
           {/* Refined Mart vs Restaurants Segmented Control */}
-          <div className="mt-1 grid h-11 grid-cols-2 gap-1 rounded-xl border border-slate-200/70 bg-slate-100/90 p-1">
-            <button
-              type="button"
-              onClick={() => setHomeChannel('mart')}
-              className={`flex h-full items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-all ${
-                homeChannel === 'mart'
-                  ? 'bg-white text-[var(--oorulo-primary)] shadow-[var(--oorulo-shadow-sm)]'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <ShoppingBag className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span className="truncate">OoruLo Mart</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setHomeChannel('food')}
-              className={`flex h-full items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-all ${
-                homeChannel === 'food'
-                  ? 'bg-white text-[var(--oorulo-primary)] shadow-[var(--oorulo-shadow-sm)]'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <UtensilsCrossed className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span className="truncate">Restaurants &amp; Food</span>
-            </button>
-          </div>
-
-          {homeChannel === 'mart' ? (
-            <>
           {/* Refined Hero Banner */}
           <section className="mt-4">
             <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#115e2f] via-[#14743b] to-[#198f49] p-4 text-white shadow-[var(--oorulo-shadow-md)] sm:p-5">
@@ -940,77 +883,6 @@ export function DiscoveryFeed({
               </div>
             </section>
           ) : null}
-
-            </>
-          ) : null}
-
-          {/* RESTAURANTS & HOT FOOD SECTION (shown on both Main Mart Home & Restaurants tab) */}
-          <section aria-label="Local restaurants" className="mt-6 space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[10px] font-extrabold tracking-wider text-[#144d29] uppercase">
-                  FRESH FOOD • PARTNER RESTAURANTS
-                </p>
-                <h2 className="text-base font-extrabold text-slate-900">
-                  Order Hot Food in {town.name}
-                </h2>
-              </div>
-              <Link
-                to="/seller"
-                className="rounded-full border border-emerald-200 bg-[#e6f6ec] px-3 py-1 text-[11px] font-extrabold text-[#144d29] hover:bg-emerald-100"
-              >
-                + Restaurant Partner
-              </Link>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              {restaurantCards.map((rest) => (
-                <Link
-                  key={rest.id}
-                  to={
-                    rest.isLiveShop
-                      ? `/t/${town.slug}/shop/${rest.slug}`
-                      : `/restaurant/${rest.slug}`
-                  }
-                  className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs transition hover:border-[#144d29] hover:shadow-sm"
-                >
-                  <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-                    <img
-                      src={rest.imageUrl}
-                      alt={rest.name}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
-                    <span className="absolute right-1 bottom-1 left-1 rounded bg-black/70 px-1 py-0.5 text-center text-[9px] font-extrabold text-white">
-                      {rest.etaMins} MINS
-                    </span>
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <h3 className="truncate text-sm font-extrabold text-slate-900">
-                        {rest.name}
-                      </h3>
-                      <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-[#16a34a] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
-                        {rest.rating.toFixed(1)} <Star className="h-2.5 w-2.5 fill-white" />
-                      </span>
-                    </div>
-                    <p className="mt-0.5 truncate text-xs text-slate-500">{rest.cuisine}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-[#e6f6ec] px-2 py-0.5 text-[10px] font-bold text-[#144d29]">
-                        {rest.offerText}
-                      </span>
-                      {rest.pureVeg ? (
-                        <span className="rounded-full border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                          Pure Veg
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
 
           {/* "Stores to help you save" */}
           {displayedShops.length > 0 ? (
