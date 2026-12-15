@@ -1,40 +1,22 @@
 @import "tailwindcss";
 
-:root {
-  /* Brand Palette (Retained OoruLo Forest & Emerald Greens) */
-  --oorulo-primary: #144d29;
-  --oorulo-primary-hover: #0f3d20;
-  --oorulo-accent: #16a34a;
-  --oorulo-mint: #e6f6ec;
-  --oorulo-mint-border: #cdebd7;
-
-  /* Surfaces & Neutrals */
-  --oorulo-bg: #f8faf9;
-  --oorulo-surface: #ffffff;
-  --oorulo-surface-muted: #f3f6f4;
-  --oorulo-border: #e2e8f0;
-  --oorulo-border-subtle: #edf2ef;
-
-  /* Typography */
-  --oorulo-ink: #0f172a;
-  --oorulo-ink-secondary: #475569;
-  --oorulo-ink-muted: #64748b;
-
-  /* Radii & Elevation */
-  --oorulo-radius-sm: 0.625rem;
-  --oorulo-radius-md: 0.75rem;
-  --oorulo-radius-lg: 1rem;
-  --oorulo-radius-xl: 1.25rem;
-  --oorulo-shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.04);
-  --oorulo-shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.08);
-
-  /* Legacy kit aliases */
-  --kit-primary: #16a34a;
-  --kit-primary-hover: #144d29;
-  --kit-surface: #ffffff;
-  --kit-muted-bg: #f3f6f4;
-  --kit-ink: #0f172a;
-  --kit-ink-muted: #64748b;
+@theme {
+  --color-brand: #006D6F;
+  --color-gold: #F5C451;
+  --color-ink: #06282B;
+  --color-muted: #4C6A6C;
+  --color-tint: #E9F6F5;
+  --color-bg: #F4F9F9;
+  --color-line: #E0EEEC;
+  --color-cta: #0A7F6E;
+  --color-warn-bg: #FFF6C2;
+  --color-warn-ink: #5C4A00;
+  --color-error: #B42318;
+  --color-error-bg: #FDECEA;
+  --color-disabled: #E7ECE9;
+  --color-food: #6B3FA0;
+  --color-food-bg: #EADFF7;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 @layer base {
@@ -45,20 +27,12 @@
   }
 
   body {
-    background-color: var(--oorulo-bg);
-    color: var(--oorulo-ink);
+    background-color: var(--color-bg);
+    color: var(--color-ink);
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    font-family:
-      Inter,
-      ui-sans-serif,
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      Roboto,
-      sans-serif;
+    font-family: var(--font-sans);
   }
 }
 

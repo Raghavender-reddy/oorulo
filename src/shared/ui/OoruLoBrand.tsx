@@ -5,18 +5,18 @@ export interface OoruLoLogoProps {
 }
 
 /**
- * Brand logo mark for OoruLo ("mee oori app"):
- * green grocery cart topped with a home roof & map pin inside the basket.
+ * Brand logo mark for Mana Oori:
+ * teal grocery cart topped with a home roof & gold map pin inside the basket.
  */
 export function OoruLoLogo({
   variant = 'dark',
   compact = false,
   showTagline = true,
 }: OoruLoLogoProps) {
-  const titleColor = variant === 'light' ? 'text-white' : 'text-[#144d29]';
-  const taglineColor = variant === 'light' ? 'text-emerald-100' : 'text-[#3f7a54]';
-  const iconFill = variant === 'light' ? '#ffffff' : '#139c4f';
-  const pinFill = variant === 'light' ? '#139c4f' : '#ffffff';
+  const titleColor = variant === 'light' ? 'text-white' : 'text-brand';
+  const taglineColor = variant === 'light' ? 'text-tint' : 'text-muted';
+  const iconFill = variant === 'light' ? '#ffffff' : 'var(--color-brand)';
+  const pinFill = 'var(--color-gold)';
 
   return (
     <div className="inline-flex items-center gap-2">
@@ -67,7 +67,7 @@ export function OoruLoLogo({
             compact ? 'text-base' : 'text-2xl'
           }`}
         >
-          OoruLo
+          Mana Oori
         </span>
         {showTagline ? (
           <span
@@ -75,7 +75,7 @@ export function OoruLoLogo({
               compact ? 'text-[9px]' : 'text-[11px]'
             }`}
           >
-            mee oori app
+            Local groceries &amp; food
           </span>
         ) : null}
       </div>

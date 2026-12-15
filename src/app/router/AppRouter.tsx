@@ -1,11 +1,10 @@
 import {
+  ClipboardList,
   Home,
-  LayoutGrid,
-  Search,
   ShieldCheck,
   ShoppingBag,
   Store,
-  User,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal, WorkspaceSwitcherModal, useAuth } from '@/features/auth';
@@ -67,12 +66,13 @@ function BottomNavBar() {
     location.pathname === '/home' ||
     (location.pathname.startsWith('/t/') && !location.pathname.includes('/shop/'));
 
-  const isCollections = onTownRoute && viewParam === 'collections';
-  const isSearchView = onTownRoute && viewParam === 'search';
-  const isHome = onTownRoute && !isCollections && !isSearchView;
+  const isFood =
+    location.pathname.startsWith('/restaurant/') ||
+    (onTownRoute && viewParam === 'food');
+  const isOrders = location.pathname.startsWith('/orders');
+  const isHome = onTownRoute && !isFood;
   const isSeller = location.pathname.startsWith('/seller');
   const isAdmin = location.pathname.startsWith('/town-admin');
-  const isProfile = location.pathname.startsWith('/profile') || location.pathname.startsWith('/orders');
 
   const tabs: NavTabItem[] = [
     {
@@ -83,18 +83,18 @@ function BottomNavBar() {
       icon: Home,
     },
     {
-      key: 'categories',
-      label: 'Categories',
-      active: isCollections,
-      onClick: () => navigate(`${discoverPath}?view=collections`),
-      icon: LayoutGrid,
+      key: 'food',
+      label: 'Food',
+      active: isFood,
+      onClick: () => navigate(`${discoverPath}?view=food`),
+      icon: UtensilsCrossed,
     },
     {
-      key: 'search',
-      label: 'Search',
-      active: isSearchView,
-      onClick: () => navigate(`${discoverPath}?view=search`),
-      icon: Search,
+      key: 'orders',
+      label: 'Orders',
+      active: isOrders,
+      onClick: () => navigate('/orders'),
+      icon: ClipboardList,
     },
     {
       key: 'cart',
@@ -145,7 +145,7 @@ function BottomNavBar() {
   return (
     <nav
       aria-label="Primary navigation"
-      className="mx-auto grid h-16 max-w-4xl grid-flow-col auto-cols-fr items-center bg-white px-2"
+      className="mx-auto grid h-16 max-w-4xl grid-flow-col auto-cols-fr items-center border-t border-line bg-white px-2"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
@@ -154,21 +154,21 @@ function BottomNavBar() {
             key={tab.key}
             type="button"
             onClick={tab.onClick}
-            className={`relative flex h-full flex-col items-center justify-center gap-1 text-[11px] leading-none font-semibold transition-colors ${
+            className={`relative flex h-full flex-col items-center justify-center gap-1 text-[11px] leading-none font-bold transition-colors ${
               tab.active
-                ? 'text-[var(--oorulo-primary)]'
-                : 'text-slate-500 hover:text-slate-900'
+                ? 'text-brand'
+                : 'text-muted hover:text-ink'
             }`}
           >
             {tab.pillText ? (
-              <span className="absolute -top-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#ef4444] px-2 py-0.5 text-[9px] font-bold text-white shadow-xs">
+              <span className="absolute -top-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-cta px-2 py-0.5 text-[9px] font-bold text-white shadow-xs">
                 {tab.pillText}
               </span>
             ) : null}
             <span
               className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors ${
                 tab.active
-                  ? 'bg-[var(--oorulo-mint)] text-[var(--oorulo-primary)]'
+                  ? 'bg-tint text-brand'
                   : 'bg-transparent'
               }`}
             >
