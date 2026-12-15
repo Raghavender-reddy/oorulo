@@ -16,11 +16,11 @@ import {
   Tag,
   User,
   X,
-  Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { ListingType, NearbyListing } from '@/entities/listing';
+import type { Shop } from '@/entities/shop';
 import type { Town } from '@/entities/town';
 import { useAuth } from '@/features/auth';
 import {
@@ -200,25 +200,7 @@ export function DiscoveryFeed({
         .is('deleted_at', null)
         .maybeSingle();
       if (error) throw error;
-      return (data ?? null) as {
-        id: string;
-        town_id: string;
-        name: string;
-        slug: string;
-        phone_whatsapp: string;
-        upi_id: string | null;
-        address_line: string;
-        landmark: string | null;
-        delivery_radius_meters: number;
-        min_order_paise: number;
-        delivery_fee_paise: number | null;
-        is_open: boolean;
-        is_verified: boolean;
-        avg_rating: number;
-        review_count: number;
-        lat: number;
-        lng: number;
-      } | null;
+      return (data ?? null) as Shop | null;
     },
   });
 
