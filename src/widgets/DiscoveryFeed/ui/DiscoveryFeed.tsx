@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ArrowRight,
-  BadgeCheck,
   ChevronDown,
   Clock,
   Flame,
@@ -16,7 +15,6 @@ import {
   Star,
   Tag,
   User,
-  UtensilsCrossed,
   X,
   Zap,
 } from 'lucide-react';
@@ -37,9 +35,9 @@ import { MapViewModal } from '@/features/geo-map';
 import { ListingDetailModal } from '@/features/listing-detail';
 import { NotificationBell } from '@/features/notifications';
 import { useTownContext } from '@/features/town-discovery';
-import { listingRepository, shopRepository } from '@/shared/config/container';
+import { listingRepository } from '@/shared/config/container';
 import { formatMetersToKm, formatPaiseToInr } from '@/shared/lib/format';
-import { getSupabaseClient } from '@/shared/lib/supabase';
+import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import {
   GROCERY_HERO_IMAGES,
   resolveProductImageUrl,
@@ -883,97 +881,6 @@ export function DiscoveryFeed({
               </div>
             </section>
           ) : null}
-
-          {/* "Stores to help you save" */}
-          {displayedShops.length > 0 ? (
-            <section className="mt-6 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-extrabold text-slate-900">
-                  Stores to help you save
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTileId(null);
-                    setSearchInput('');
-                    onSelectCategory('All');
-                    openCollectionsView();
-                  }}
-                  className="text-xs font-bold text-[#144d29] hover:underline"
-                >
-                  Show all
-                </button>
-              </div>
-
-              <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-3">
-                {displayedShops.map((shop) => (
-                  <Link
-                    key={shop.id}
-                    to={`/t/${town.slug}/shop/${shop.slug}`}
-                    className="flex items-center gap-3 py-3 transition hover:bg-emerald-50/30"
-                  >
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-50 p-1">
-                      <img
-                        src={resolveProductImageUrl(
-                          shop.name,
-                          shop.category,
-                          shop.cover_image_url,
-                        )}
-                        alt={shop.name}
-                        loading="lazy"
-                        className="h-full w-full rounded-full object-cover"
-                      />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1">
-                        <h3 className="truncate text-sm font-extrabold text-slate-900">
-                          {shop.name}
-                        </h3>
-                        {shop.is_verified ? (
-                          <BadgeCheck
-                            className="h-4 w-4 shrink-0 text-[#16a34a]"
-                            aria-hidden="true"
-                          />
-                        ) : null}
-                      </div>
-
-                      <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-slate-600">
-                        <Zap
-                          className="h-3 w-3 shrink-0 fill-amber-400 text-amber-500"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          Delivery in 15 mins • {shop.distance_km ?? 0} km
-                        </span>
-                        {shop.review_count > 0 ? (
-                          <span className="ml-1 inline-flex items-center gap-0.5 text-slate-600">
-                            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                            {shop.avg_rating.toFixed(1)}
-                          </span>
-                        ) : null}
-                      </p>
-
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-full bg-[#e6f6ec] px-2.5 py-0.5 text-[10px] font-bold text-[#144d29]">
-                          Kirana Price
-                        </span>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                            shop.is_open
-                              ? 'bg-slate-100 text-slate-700'
-                              : 'bg-rose-50 text-rose-700'
-                          }`}
-                        >
-                          {shop.is_open ? 'Open now' : 'Closed'}
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          ) : null}
         </div>
       ) : null}
 
@@ -1679,7 +1586,7 @@ export function DiscoveryFeed({
         centerLat={userCoords?.lat ?? town.lat}
         centerLng={userCoords?.lng ?? town.lng}
         radiusMeters={radiusMeters}
-        shops={displayedShops}
+        shops={[]}
       />
     </div>
   );
