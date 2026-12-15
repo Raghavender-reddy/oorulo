@@ -389,7 +389,7 @@ export function AdminWorkspacePage() {
   });
 
   if (!user || !capabilities.isAdmin) {
-    return <WorkspaceUnauthorized workspaceName="OoruLo Admin Workspace" />;
+    return <WorkspaceUnauthorized workspaceName="Mana Oori Admin Workspace" />;
   }
 
   const toggleService = async (service: ServiceRow) => {
@@ -825,7 +825,7 @@ export function AdminWorkspacePage() {
   return (
     <div className="space-y-4 pb-8">
       <WorkspaceHeader
-        title="OoruLo Admin Workspace"
+        title="Mana Oori Admin Workspace"
         subtitle="Manage services, RBAC roles, coupons, platform settings & audit trail"
         badgeText="Admin"
       />
@@ -1252,7 +1252,7 @@ export function AdminWorkspacePage() {
                 All Storefront Items ({(listingsQuery.data ?? []).length})
               </h2>
               <p className="text-[11px] text-slate-500">
-                All seeded and live grocery/restaurant items visible to customers on OoruLo.
+                All seeded and live grocery/restaurant items visible to customers on Mana Oori.
               </p>
             </div>
             <div className="space-y-2">

@@ -188,8 +188,8 @@ export function LiveOrderTrackingCard({
         }).addTo(map);
         markerRef.current = L.circleMarker([liveCoords.lat, liveCoords.lng], {
           radius: 8,
-          color: '#144d29',
-          fillColor: '#16a34a',
+          color: 'var(--color-brand)',
+          fillColor: 'var(--color-cta)',
           fillOpacity: 1,
         })
           .addTo(map)
@@ -234,7 +234,7 @@ export function LiveOrderTrackingCard({
         />
         {!liveCoords ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#eef3ef] px-6 text-center">
-            <MapPin className="h-8 w-8 text-[#144d29]/60" aria-hidden="true" />
+            <MapPin className="h-8 w-8 text-[var(--color-brand)]/60" aria-hidden="true" />
             <p className="mt-2 text-xs font-extrabold text-slate-800">
               Waiting for live rider GPS signal
             </p>
@@ -273,7 +273,7 @@ export function LiveOrderTrackingCard({
 
         {/* Floating Rider Distance Card */}
         <div className="absolute right-4 bottom-3 left-4 z-10 flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-md">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e6f6ec] text-[#144d29]">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-tint)] text-[var(--color-brand)]">
             <Bike className="h-4 w-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
@@ -294,7 +294,7 @@ export function LiveOrderTrackingCard({
       {/* Bottom Sheet */}
       <div className="space-y-3 p-4">
         {/* Green ETA Banner */}
-        <div className="flex items-start justify-between gap-2 rounded-2xl bg-[#144d29] px-4 py-3 text-white">
+        <div className="flex items-start justify-between gap-2 rounded-2xl bg-[var(--color-brand)] px-4 py-3 text-white">
           <div>
             <p className="text-sm font-extrabold">
               {order?.status === 'DELIVERED'
@@ -309,7 +309,7 @@ export function LiveOrderTrackingCard({
           </div>
           <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-amber-300">
             <Zap className="h-3.5 w-3.5 fill-amber-300" aria-hidden="true" />
-            OoruLo Fleet
+            Mana Oori Fleet
           </span>
         </div>
 
@@ -323,7 +323,7 @@ export function LiveOrderTrackingCard({
                 <span
                   className={`flex h-7 w-7 items-center justify-center rounded-full border-2 ${
                     completed || current
-                      ? 'border-[#16a34a] bg-[#16a34a] text-white'
+                      ? 'border-[var(--color-cta)] bg-[var(--color-cta)] text-white'
                       : 'border-slate-200 bg-slate-100 text-slate-400'
                   }`}
                 >
@@ -351,18 +351,18 @@ export function LiveOrderTrackingCard({
 
         {/* Delivery PIN */}
         <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-extrabold text-slate-900">
-          <Lock className="h-4 w-4 text-[#144d29]" aria-hidden="true" />
+          <Lock className="h-4 w-4 text-[var(--color-brand)]" aria-hidden="true" />
           Give Delivery PIN to Rider: <span className="tracking-wider">7314</span>
         </div>
 
         {/* Rider Info Card */}
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#e6f6ec] text-sm font-extrabold text-[#144d29]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-tint)] text-sm font-extrabold text-[var(--color-brand)]">
               OF
             </div>
             <div>
-              <p className="text-xs font-extrabold text-slate-900">OoruLo Delivery Fleet</p>
+              <p className="text-xs font-extrabold text-slate-900">Mana Oori Delivery Fleet</p>
               <p className="text-[11px] font-medium text-slate-600">
                 {shopName} • {order?.status ?? 'TRACKING'}
               </p>
@@ -376,7 +376,7 @@ export function LiveOrderTrackingCard({
             <a
               href="tel:+919876543210"
               aria-label="Call rider"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-[#144d29] hover:bg-emerald-50"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-[var(--color-brand)] hover:bg-emerald-50"
             >
               <Phone className="h-4 w-4" aria-hidden="true" />
             </a>
@@ -384,7 +384,7 @@ export function LiveOrderTrackingCard({
               type="button"
               onClick={onOpenChat}
               aria-label="Message rider or store"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-[#144d29] hover:bg-emerald-50"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-[var(--color-brand)] hover:bg-emerald-50"
             >
               <MessageSquare className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -422,7 +422,7 @@ export function LiveOrderTrackingCard({
             onClick={() => void navigator.clipboard?.writeText(window.location.href)}
             className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-extrabold text-slate-800 hover:bg-slate-50"
           >
-            <MapPin className="h-3.5 w-3.5 text-[#144d29]" aria-hidden="true" />
+            <MapPin className="h-3.5 w-3.5 text-[var(--color-brand)]" aria-hidden="true" />
             Share Live Location
           </button>
           <button
@@ -430,7 +430,7 @@ export function LiveOrderTrackingCard({
             onClick={onOpenChat}
             className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-extrabold text-slate-800 hover:bg-slate-50"
           >
-            <HelpCircle className="h-3.5 w-3.5 text-[#144d29]" aria-hidden="true" />
+            <HelpCircle className="h-3.5 w-3.5 text-[var(--color-brand)]" aria-hidden="true" />
             Need Help with Order?
           </button>
         </div>

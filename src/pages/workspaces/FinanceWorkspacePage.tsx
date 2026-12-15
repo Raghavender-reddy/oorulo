@@ -115,7 +115,7 @@ export function FinanceWorkspacePage() {
   });
 
   if (!user || !capabilities.canAccessFinance) {
-    return <WorkspaceUnauthorized workspaceName="OoruLo Finance & Reconciliation" />;
+    return <WorkspaceUnauthorized workspaceName="Mana Oori Finance & Reconciliation" />;
   }
 
   const handleRefundDecision = async (refundId: string, decision: 'APPROVED' | 'REJECTED' | 'PROCESSED') => {

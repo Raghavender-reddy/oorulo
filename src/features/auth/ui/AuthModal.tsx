@@ -77,12 +77,12 @@ export function AuthModal() {
       aria-label="Account sign in or registration"
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
     >
-      <div className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+      <div className="w-full max-w-md rounded-t-[28px] bg-white p-5 shadow-xl sm:rounded-[28px]">
+        <div className="flex items-center justify-between border-b border-line pb-3">
           <div>
             <OoruLoLogo compact />
-            <h2 className="mt-1 text-sm font-bold text-slate-800">
-              {mode === 'signin' ? 'Sign in to OoruLo' : 'Create Your OoruLo Account'}
+            <h2 className="mt-1 text-sm font-bold text-ink">
+              {mode === 'signin' ? 'Sign in to Mana Oori' : 'Create Your Mana Oori Account'}
             </h2>
           </div>
           <button

@@ -202,15 +202,15 @@ export function OrdersPage() {
         <LiveOrderTrackingCard townName={activeTown?.name ?? 'Green Park Colony'} />
 
         <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs">
-          <Package className="mx-auto h-8 w-8 text-[#144d29]" />
+          <Package className="mx-auto h-8 w-8 text-[var(--color-brand)]" />
           <h2 className="mt-2 text-base font-bold text-slate-900">Sign in for your full order history</h2>
           <p className="mt-1 text-xs text-slate-600">
-            Access past receipts, 1-tap reorder baskets, and direct chat with OoruLo stores.
+            Access past receipts, 1-tap reorder baskets, and direct chat with Mana Oori stores.
           </p>
           <button
             type="button"
             onClick={() => openAuthModal('signin')}
-            className="mt-4 rounded-xl bg-[#144d29] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0f3d20]"
+            className="mt-4 rounded-xl bg-[var(--color-brand)] px-5 py-2.5 text-xs font-bold text-white hover:bg-[var(--color-cta)]"
           >
             Sign In
           </button>
@@ -351,7 +351,7 @@ export function OrdersPage() {
         .totals td{font-weight:600;border:none;padding-top:8px}
         .tag{margin-top:6px;display:inline-block;border:1px solid #999;border-radius:4px;padding:2px 6px;font-size:9px}
       </style></head><body>
-      <h1>OoruLo • ${escape(shopName)}</h1>
+      <h1>Mana Oori • ${escape(shopName)}</h1>
       <div class="muted">Order ${escape(order.order_number)} • ${new Date(order.created_at).toLocaleString('en-IN')}</div>
       <div class="muted">${escape(order.delivery_address)} • ${escape(order.buyer_phone)}</div>
       <table><thead><tr><th>Item</th><th style="text-align:right">Amount</th></tr></thead>
@@ -362,7 +362,7 @@ export function OrdersPage() {
         <tr><td>Total</td><td style="text-align:right">${formatPaiseToInr(order.total_paise)}</td></tr>
       </table>
       <div class="tag">${escape(order.payment_method)} • ${escape(order.payment_status.replace(/_/g, ' '))}</div>
-      <p class="muted" style="margin-top:10px">Thank you for shopping local with OoruLo.</p>
+      <p class="muted" style="margin-top:10px">Thank you for shopping local with Mana Oori.</p>
       </body></html>`);
     win.document.close();
     win.focus();

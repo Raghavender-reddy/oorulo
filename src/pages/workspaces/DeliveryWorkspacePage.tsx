@@ -97,7 +97,7 @@ export function DeliveryWorkspacePage() {
   });
 
   if (!user || !capabilities.canAccessDelivery) {
-    return <WorkspaceUnauthorized workspaceName="OoruLo Delivery Fleet Workspace" />;
+    return <WorkspaceUnauthorized workspaceName="Mana Oori Delivery Fleet Workspace" />;
   }
 
   const toggleAvailability = async () => {

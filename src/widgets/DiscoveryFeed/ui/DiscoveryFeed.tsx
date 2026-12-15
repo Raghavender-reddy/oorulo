@@ -450,19 +450,19 @@ export function DiscoveryFeed({
               >
                 <div className="flex items-center gap-1.5">
                   <MapPin
-                    className="h-4 w-4 shrink-0 text-[var(--oorulo-accent)]"
+                    className="h-4 w-4 shrink-0 text-[var(--color-cta)]"
                     strokeWidth={2}
                     aria-hidden="true"
                   />
-                  <span className="truncate text-[15px] font-bold tracking-tight text-[var(--oorulo-primary)]">
+                  <span className="truncate text-[15px] font-bold tracking-tight text-[var(--color-brand)]">
                     {town.name}
                   </span>
                   <ChevronDown
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--oorulo-primary)]"
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--color-brand)]"
                     strokeWidth={2}
                     aria-hidden="true"
                   />
-                  <span className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--oorulo-mint)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--oorulo-primary)]">
+                  <span className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--color-tint)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-brand)]">
                     <Clock className="h-2.5 w-2.5" strokeWidth={2.2} aria-hidden="true" />
                     15m
                   </span>
@@ -478,7 +478,7 @@ export function DiscoveryFeed({
                     type="button"
                     onClick={openWorkspaceModal}
                     title="Switch role view"
-                    className="inline-flex h-9 items-center gap-1 rounded-full border border-[var(--oorulo-mint-border)] bg-[var(--oorulo-mint)] px-2.5 text-[11px] font-semibold text-[var(--oorulo-primary)] transition-colors hover:bg-emerald-100"
+                    className="inline-flex h-9 items-center gap-1 rounded-full border border-[var(--color-line)] bg-[var(--color-tint)] px-2.5 text-[11px] font-semibold text-[var(--color-brand)] transition-colors hover:bg-emerald-100"
                   >
                     <Layers className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     <span className="hidden sm:inline">View</span>
@@ -490,7 +490,7 @@ export function DiscoveryFeed({
                   onClick={openCollectionsView}
                   className="inline-flex h-9 items-center gap-1 rounded-full border border-slate-200/90 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                 >
-                  <Tag className="h-3.5 w-3.5 text-[var(--oorulo-primary)]" strokeWidth={1.75} aria-hidden="true" />
+                  <Tag className="h-3.5 w-3.5 text-[var(--color-brand)]" strokeWidth={1.75} aria-hidden="true" />
                   Offers
                 </button>
 
@@ -508,7 +508,7 @@ export function DiscoveryFeed({
             </div>
 
             {/* Refined Search Bar */}
-            <div className="flex h-11 items-center gap-2 rounded-2xl border border-slate-200/90 bg-[var(--oorulo-surface-muted)] px-3 shadow-[var(--oorulo-shadow-sm)] transition-colors focus-within:border-[var(--oorulo-primary)] focus-within:bg-white">
+            <div className="flex h-11 items-center gap-2 rounded-2xl border border-slate-200/90 bg-[var(--color-bg)] px-3 shadow-[0 1px 2px 0 rgb(6 40 43 / 0.05)] transition-colors focus-within:border-[var(--color-brand)] focus-within:bg-white">
               <Search className="h-4 w-4 shrink-0 text-slate-500" strokeWidth={1.75} aria-hidden="true" />
               <input
                 ref={searchInputRef}
@@ -521,7 +521,7 @@ export function DiscoveryFeed({
                 placeholder="Search milk, tomatoes, rice..."
                 className="w-full bg-transparent text-[13px] font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none sm:text-sm"
               />
-              <span className="shrink-0 whitespace-nowrap rounded-md border border-[var(--oorulo-mint-border)] bg-white px-2 py-0.5 text-[10px] font-semibold text-[var(--oorulo-primary)]">
+              <span className="shrink-0 whitespace-nowrap rounded-md border border-[var(--color-line)] bg-white px-2 py-0.5 text-[10px] font-semibold text-[var(--color-brand)]">
                 10% OFF
               </span>
               <button
@@ -530,7 +530,7 @@ export function DiscoveryFeed({
                 aria-label="Toggle filters"
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition-colors ${
                   showFilters
-                    ? 'border-[var(--oorulo-primary)] bg-[var(--oorulo-mint)] text-[var(--oorulo-primary)]'
+                    ? 'border-[var(--color-brand)] bg-[var(--color-tint)] text-[var(--color-brand)]'
                     : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -580,27 +580,24 @@ export function DiscoveryFeed({
             </div>
           ) : null}
 
-          {/* Refined Mart vs Restaurants Segmented Control */}
-          {/* Refined Hero Banner */}
+          {/* Mana Oori Teal Hero Banner */}
           <section className="mt-4">
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#115e2f] via-[#14743b] to-[#198f49] p-4 text-white shadow-[var(--oorulo-shadow-md)] sm:p-5">
+            <div className="relative overflow-hidden rounded-[20px] bg-brand p-4 text-white shadow-sm sm:p-5">
               <div className="flex items-center justify-between gap-3">
                 <div className="max-w-[60%] space-y-2">
+                  <span className="inline-block rounded-full bg-gold px-2.5 py-0.5 text-[10px] font-extrabold text-ink">
+                    FLAT Rs 20 DELIVERY
+                  </span>
                   <h1 className="text-lg font-extrabold leading-[1.18] tracking-tight sm:text-xl">
-                    FARM-FRESH IN 15 MINS
+                    FRESH GROCERIES &amp; HOT FOOD
                   </h1>
-                  <div className="space-y-0.5">
-                    <p className="text-xs font-semibold text-emerald-50 sm:text-sm">
-                      Up to 50% OFF • Fruits &amp; Veggies
-                    </p>
-                    <p className="text-[11px] font-normal text-emerald-100/85">
-                      Direct from local ooru farms
-                    </p>
-                  </div>
+                  <p className="text-[11px] font-medium text-tint">
+                    Direct from our Makthal hub &amp; local partner kitchens
+                  </p>
                   <button
                     type="button"
                     onClick={openCollectionsView}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-bold text-[var(--oorulo-primary)] shadow-xs transition-colors hover:bg-emerald-50"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-gold px-4 text-xs font-extrabold text-ink shadow-xs transition-opacity hover:opacity-95"
                   >
                     Shop Now <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
                   </button>
@@ -612,14 +609,43 @@ export function DiscoveryFeed({
                   className="-mr-1 h-24 w-32 shrink-0 object-contain drop-shadow-md sm:mr-0 sm:h-28 sm:w-40"
                 />
               </div>
-
-              <div className="mt-3.5 flex items-center justify-center gap-1.5" aria-hidden="true">
-                <span className="h-1.5 w-4 rounded-full bg-white" />
-                <span className="h-1.5 w-1.5 rounded-full bg-white/40" />
-                <span className="h-1.5 w-1.5 rounded-full bg-white/40" />
-                <span className="h-1.5 w-1.5 rounded-full bg-white/40" />
-              </div>
             </div>
+          </section>
+
+          {/* Grocery & Food Hub Cards (L4) */}
+          <section aria-label="Services" className="mt-4 grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={openCollectionsView}
+              className="flex flex-col items-start justify-between rounded-[20px] border border-line bg-tint p-3.5 text-left transition hover:border-brand"
+            >
+              <span className="rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-extrabold text-white">
+                GROCERY
+              </span>
+              <p className="mt-2 text-sm font-extrabold text-ink">Mana Oori Mart</p>
+              <p className="mt-0.5 text-[11px] font-medium text-muted">
+                Daily staples, dairy &amp; fresh produce
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setSearchParams((prev) => {
+                  const next = new URLSearchParams(prev);
+                  next.set('view', 'food');
+                  return next;
+                })
+              }
+              className="flex flex-col items-start justify-between rounded-[20px] border border-line bg-food-bg p-3.5 text-left transition hover:border-food"
+            >
+              <span className="rounded-full bg-food px-2.5 py-0.5 text-[10px] font-extrabold text-white">
+                FOOD
+              </span>
+              <p className="mt-2 text-sm font-extrabold text-ink">Partner Restaurants</p>
+              <p className="mt-0.5 text-[11px] font-medium text-muted">
+                Cooked fresh, delivered by our riders
+              </p>
+            </button>
           </section>
 
           {/* Standardized Category Grid */}
@@ -631,7 +657,7 @@ export function DiscoveryFeed({
               <button
                 type="button"
                 onClick={() => openCategoryItems('all')}
-                className="inline-flex items-center gap-0.5 text-xs font-semibold text-[var(--oorulo-primary)] hover:underline"
+                className="inline-flex items-center gap-0.5 text-xs font-semibold text-[var(--color-brand)] hover:underline"
               >
                 Browse All <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               </button>
@@ -644,7 +670,7 @@ export function DiscoveryFeed({
                   onClick={() => openCategoryItems(cat.id)}
                   className="group flex flex-col items-center text-center focus:outline-none"
                 >
-                  <div className="aspect-square w-full overflow-hidden rounded-2xl border border-slate-200/70 bg-slate-50/70 transition-colors group-hover:border-[var(--oorulo-primary)]">
+                  <div className="aspect-square w-full overflow-hidden rounded-2xl border border-slate-200/70 bg-slate-50/70 transition-colors group-hover:border-[var(--color-brand)]">
                     <img
                       src={cat.imageUrl}
                       alt={cat.label}
@@ -663,7 +689,7 @@ export function DiscoveryFeed({
           {/* FLASH DEALS • 15 MINS matching Template 3 */}
           {flashDeals.length > 0 ? (
             <section aria-label="Flash deals of the day" className="mt-6 space-y-2.5">
-              <p className="text-[10px] font-extrabold tracking-wider text-[#144d29]">
+              <p className="text-[10px] font-extrabold tracking-wider text-[var(--color-brand)]">
                 FLASH DEALS • 15 MINS
               </p>
               <div className="flex items-start justify-between gap-2">
@@ -678,7 +704,7 @@ export function DiscoveryFeed({
                 <button
                   type="button"
                   onClick={openCollectionsView}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#144d29] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[var(--color-brand)] hover:underline"
                 >
                   See All <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -706,13 +732,13 @@ export function DiscoveryFeed({
                               className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold text-white ${
                                 templateSpecMap.get(item.id)?.badgeTone === 'orange'
                                   ? 'bg-[#f97316]'
-                                  : 'bg-[#16a34a]'
+                                  : 'bg-[var(--color-cta)]'
                               }`}
                             >
                               {templateSpecMap.get(item.id)?.badgeText}
                             </span>
                           ) : discountPct > 0 ? (
-                            <span className="rounded-md bg-[#16a34a] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                            <span className="rounded-md bg-[var(--color-cta)] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
                               {discountPct}% OFF
                             </span>
                           ) : idx % 3 === 2 ? (
@@ -720,7 +746,7 @@ export function DiscoveryFeed({
                               Bestseller
                             </span>
                           ) : (
-                            <span className="rounded-md bg-[#16a34a] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                            <span className="rounded-md bg-[var(--color-cta)] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
                               15% OFF
                             </span>
                           )}
@@ -793,7 +819,7 @@ export function DiscoveryFeed({
           {/* BESTSELLERS NEAR YOU matching Template 3 */}
           {bestsellers.length > 0 ? (
             <section aria-label="Bestsellers near you" className="mt-6 space-y-2.5">
-              <p className="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider text-[#144d29]">
+              <p className="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider text-[var(--color-brand)]">
                 BESTSELLERS NEAR YOU
                 <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" aria-hidden="true" />
               </p>
@@ -879,7 +905,7 @@ export function DiscoveryFeed({
                 <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               </button>
 
-              <div className="flex h-11 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-[#144d29] focus-within:bg-white">
+              <div className="flex h-11 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-[var(--color-brand)] focus-within:bg-white">
                 <Search className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
                 <input
                   ref={searchInputRef}
@@ -907,8 +933,8 @@ export function DiscoveryFeed({
             </div>
 
             <p className="mt-2 pl-11 text-[11px] font-medium text-slate-600">
-              Delivery in <span className="font-extrabold text-[#144d29]">15 MINS</span> •{' '}
-              <MapPin className="inline h-3 w-3 text-[#16a34a]" aria-hidden="true" /> {town.name}
+              Delivery in <span className="font-extrabold text-[var(--color-brand)]">15 MINS</span> •{' '}
+              <MapPin className="inline h-3 w-3 text-[var(--color-cta)]" aria-hidden="true" /> {town.name}
             </p>
           </header>
 
@@ -928,7 +954,7 @@ export function DiscoveryFeed({
                     onClick={() => setSearchInput(active ? '' : chip.query)}
                     className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
                       active
-                        ? 'border-[#16a34a] bg-[#e6f6ec] text-[#144d29]'
+                        ? 'border-[var(--color-cta)] bg-[var(--color-tint)] text-[var(--color-brand)]'
                         : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'
                     }`}
                   >
@@ -981,7 +1007,7 @@ export function DiscoveryFeed({
                           {spec?.badgeText || discountPct > 0 ? (
                             <span
                               className={`absolute top-1 left-1 rounded px-1 py-0.5 text-[8px] font-extrabold text-white ${
-                                spec?.badgeTone === 'orange' ? 'bg-[#f97316]' : 'bg-[#16a34a]'
+                                spec?.badgeTone === 'orange' ? 'bg-[#f97316]' : 'bg-[var(--color-cta)]'
                               }`}
                             >
                               {spec?.badgeText ?? `${discountPct}% OFF`}
@@ -1007,7 +1033,7 @@ export function DiscoveryFeed({
                             <span>{item.unit_label}</span>
                             <span>•</span>
                             <span className="font-bold text-slate-700">4.7</span>
-                            <Star className="h-3 w-3 fill-[#16a34a] text-[#16a34a]" />
+                            <Star className="h-3 w-3 fill-[var(--color-cta)] text-[var(--color-cta)]" />
                             <span>• 15 MINS</span>
                           </p>
                           <div className="mt-1 flex items-baseline gap-1.5">
@@ -1110,7 +1136,7 @@ export function DiscoveryFeed({
                               <button
                                 type="button"
                                 onClick={() => void requestMissingItem(result.title)}
-                                className="shrink-0 rounded-xl border border-[#144d29] px-2.5 py-1.5 text-[10px] font-bold text-[#144d29]"
+                                className="shrink-0 rounded-xl border border-[var(--color-brand)] px-2.5 py-1.5 text-[10px] font-bold text-[var(--color-brand)]"
                               >
                                 Request
                               </button>
@@ -1134,7 +1160,7 @@ export function DiscoveryFeed({
                 <button
                   type="button"
                   onClick={() => void requestMissingItem(normalizedSearch)}
-                  className="shrink-0 rounded-xl bg-[#144d29] px-3 py-1.5 text-[11px] font-bold text-white"
+                  className="shrink-0 rounded-xl bg-[var(--color-brand)] px-3 py-1.5 text-[11px] font-bold text-white"
                 >
                   Request this item
                 </button>
@@ -1150,7 +1176,7 @@ export function DiscoveryFeed({
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
-                className="pointer-events-auto inline-flex h-10 items-center gap-2 rounded-full bg-[var(--oorulo-primary)] px-5 text-xs font-bold text-white shadow-[var(--oorulo-shadow-md)] transition-colors hover:bg-[var(--oorulo-primary-hover)]"
+                className="pointer-events-auto inline-flex h-10 items-center gap-2 rounded-full bg-[var(--color-brand)] px-5 text-xs font-bold text-white shadow-[0 4px 12px -2px rgb(6 40 43 / 0.10)] transition-colors hover:bg-[var(--color-cta)]"
               >
                 <span>
                   {cartTotals.itemCount} {cartTotals.itemCount === 1 ? 'item' : 'items'} •{' '}
@@ -1179,10 +1205,10 @@ export function DiscoveryFeed({
                   <ArrowLeft className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <div>
-                  <h1 className="text-base font-extrabold text-[#144d29]">
+                  <h1 className="text-base font-extrabold text-[var(--color-brand)]">
                     {activeSidebarObj?.id === 'all' ? 'Fruits & Vegetables' : activeSidebarObj?.label}
                   </h1>
-                  <p className="text-[11px] font-bold text-[#16a34a]">
+                  <p className="text-[11px] font-bold text-[var(--color-cta)]">
                     15 MINS • <span className="font-medium text-slate-500">{town.name}</span>
                   </p>
                 </div>
@@ -1266,11 +1292,11 @@ export function DiscoveryFeed({
                     type="button"
                     onClick={() => openCategoryItems(sub.id)}
                     className={`relative flex w-full flex-col items-center gap-1 px-1.5 py-2.5 text-center transition ${
-                      active ? 'bg-[#e6f6ec]/60' : 'hover:bg-slate-50'
+                      active ? 'bg-[var(--color-tint)]/60' : 'hover:bg-slate-50'
                     }`}
                   >
                     {active ? (
-                      <span className="absolute top-2 bottom-2 left-0 w-1 rounded-r-full bg-[#144d29]" />
+                      <span className="absolute top-2 bottom-2 left-0 w-1 rounded-r-full bg-[var(--color-brand)]" />
                     ) : null}
                     <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-slate-100 bg-slate-50 p-1">
                       <img
@@ -1281,7 +1307,7 @@ export function DiscoveryFeed({
                     </div>
                     <span
                       className={`text-[10px] leading-tight ${
-                        active ? 'font-extrabold text-[#144d29]' : 'font-semibold text-slate-600'
+                        active ? 'font-extrabold text-[var(--color-brand)]' : 'font-semibold text-slate-600'
                       }`}
                     >
                       {sub.label}
@@ -1342,17 +1368,17 @@ export function DiscoveryFeed({
                                 className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold ${
                                   spec.badgeTone === 'orange'
                                     ? 'bg-orange-100 text-orange-800'
-                                    : 'bg-[#e6f6ec] text-[#144d29]'
+                                    : 'bg-[var(--color-tint)] text-[var(--color-brand)]'
                                 }`}
                               >
                                 {spec.badgeText}
                               </span>
                             ) : discountPct > 0 ? (
-                              <span className="rounded bg-[#e6f6ec] px-1.5 py-0.5 text-[9px] font-extrabold text-[#144d29]">
+                              <span className="rounded bg-[var(--color-tint)] px-1.5 py-0.5 text-[9px] font-extrabold text-[var(--color-brand)]">
                                 {discountPct}% OFF
                               </span>
                             ) : (
-                              <span className="rounded bg-[#e6f6ec] px-1.5 py-0.5 text-[9px] font-extrabold text-[#144d29]">
+                              <span className="rounded bg-[var(--color-tint)] px-1.5 py-0.5 text-[9px] font-extrabold text-[var(--color-brand)]">
                                 Farm Fresh
                               </span>
                             )}
@@ -1426,7 +1452,7 @@ export function DiscoveryFeed({
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
-                className="inline-flex items-center gap-1 rounded-xl bg-[#144d29] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#0f3d20]"
+                className="inline-flex items-center gap-1 rounded-xl bg-[var(--color-brand)] px-4 py-2 text-xs font-extrabold text-white hover:bg-[var(--color-cta)]"
               >
                 View Cart <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -1455,7 +1481,7 @@ export function DiscoveryFeed({
               setSearchInput('');
               onSelectCategory('All');
             }}
-            className="text-xs font-bold text-[#144d29] hover:underline"
+            className="text-xs font-bold text-[var(--color-brand)] hover:underline"
           >
             Clear filter
           </button>

@@ -220,7 +220,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
 
     if (!isWithinServiceHoursIst(platformConfig) && !capabilities.roles.includes('SUPER_ADMIN')) {
       setErrorMsg(
-        `OoruLo accepts orders daily between ${platformConfig.serviceStartIst} and ${platformConfig.serviceEndIst} IST.`,
+        `Mana Oori accepts orders daily between ${platformConfig.serviceStartIst} and ${platformConfig.serviceEndIst} IST.`,
       );
       return;
     }
@@ -254,7 +254,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
 
     if (hasTemplateItems) {
       setErrorMsg(
-        'This catalogue is a preview. Browse the live OoruLo store to place an order.',
+        'This catalogue is a preview. Browse the live Mana Oori store to place an order.',
       );
       return;
     }
@@ -388,7 +388,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
 
   if (placedOrder) {
     const shopWhatsapp = placedOrder.shop?.phone_whatsapp ?? shop?.phoneWhatsapp ?? '';
-    const shopName = placedOrder.shop?.name ?? shop?.name ?? 'OoruLo Store';
+    const shopName = placedOrder.shop?.name ?? shop?.name ?? 'Mana Oori Store';
     const upiId = placedOrder.shop?.upi_id ?? shop?.upiId ?? null;
     const whatsappUrl = paymentGateway.buildWhatsAppOrderSlipUrl(
       placedOrder,
@@ -445,13 +445,13 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
           </div>
 
           <div className="text-center">
-            <div className="relative mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-[#e6f6ec]">
-              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#144d29] text-white shadow-md">
+            <div className="relative mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-[var(--color-tint)]">
+              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--color-brand)] text-white shadow-md">
                 <CheckCircle2 className="h-9 w-9" aria-hidden="true" />
               </span>
             </div>
 
-            <h2 className="mt-5 text-xl font-extrabold text-[#144d29]">
+            <h2 className="mt-5 text-xl font-extrabold text-[var(--color-brand)]">
               Your Order has been accepted
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
@@ -464,7 +464,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-900">{shopName}</span>
-                <span className="font-extrabold text-[#16a34a]">
+                <span className="font-extrabold text-[var(--color-cta)]">
                   {formatPaiseToInr(placedOrder.total_paise)} ({placedOrder.payment_method})
                 </span>
               </div>
@@ -486,7 +486,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 <div className="mt-3 flex flex-wrap justify-center gap-2">
                   <a
                     href={upiLinks.genericUpiLink}
-                    className="inline-flex items-center gap-1 rounded-xl bg-[#144d29] px-3 py-2 text-xs font-semibold text-white"
+                    className="inline-flex items-center gap-1 rounded-xl bg-[var(--color-brand)] px-3 py-2 text-xs font-semibold text-white"
                   >
                     Open UPI App
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -504,7 +504,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   type="button"
                   disabled={flaggedPaid}
                   onClick={() => void handleFlagPaid()}
-                  className="mt-3 w-full rounded-xl border border-[#144d29] bg-white py-2 text-xs font-semibold text-[#144d29] disabled:opacity-60"
+                  className="mt-3 w-full rounded-xl border border-[var(--color-brand)] bg-white py-2 text-xs font-semibold text-[var(--color-brand)] disabled:opacity-60"
                 >
                   {flaggedPaid
                     ? 'Submitted — awaiting payment verification'
@@ -526,7 +526,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                       res.ok ? 'Order delivery alerts enabled.' : res.error.message,
                     );
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#144d29] hover:underline"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-brand)] hover:underline"
                 >
                   <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
                   Enable Live Order &amp; Delivery Alerts
@@ -543,7 +543,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 resetAndClose();
                 navigate('/orders');
               }}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#144d29] py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#0f3d20]"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--color-brand)] py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[var(--color-cta)]"
             >
               Track Order Live
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -556,7 +556,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 rel="noopener noreferrer"
                 className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-800"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-[#16a34a]" aria-hidden="true" />
+                <MessageCircle className="h-3.5 w-3.5 text-[var(--color-cta)]" aria-hidden="true" />
                 WhatsApp Slip
               </a>
               <Link
@@ -604,7 +604,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
             </div>
           </div>
 
-          <span className="rounded-full bg-[#e6f6ec] px-3 py-1 text-xs font-extrabold text-[#144d29]">
+          <span className="rounded-full bg-[var(--color-tint)] px-3 py-1 text-xs font-extrabold text-[var(--color-brand)]">
             {formatPaiseToInr(grandTotalPaise)}
           </span>
         </header>
@@ -618,7 +618,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
           <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#16a34a]" aria-hidden="true" />
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-cta)]" aria-hidden="true" />
                 <div>
                   <p className="text-xs font-extrabold text-slate-900">
                     Home • {deliveryAddress}
@@ -632,7 +632,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               <button
                 type="button"
                 onClick={() => setEditingAddress((v) => !v)}
-                className="shrink-0 text-[11px] font-extrabold tracking-wide text-[#16a34a] hover:underline"
+                className="shrink-0 text-[11px] font-extrabold tracking-wide text-[var(--color-cta)] hover:underline"
               >
                 {editingAddress ? 'DONE' : 'CHANGE'}
               </button>
@@ -674,7 +674,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                     setDeliveryAddress(e.target.value);
                   }}
                   placeholder="House/Flat, Street, Landmark"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium focus:border-[#144d29] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
                 />
                 <input
                   type="tel"
@@ -685,7 +685,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                     setBuyerPhone(e.target.value);
                   }}
                   placeholder="10-digit mobile number"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium focus:border-[#144d29] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
                 />
               </div>
             ) : null}
@@ -703,12 +703,12 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               onClick={() => setDeliveryMode('express')}
               className={`relative rounded-2xl border p-3 text-left transition ${
                 deliveryMode === 'express'
-                  ? 'border-[#16a34a] bg-white shadow-2xs'
+                  ? 'border-[var(--color-cta)] bg-white shadow-2xs'
                   : 'border-slate-200 bg-white/80'
               }`}
             >
               {deliveryMode === 'express' ? (
-                <span className="absolute top-2.5 right-2.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#16a34a] text-white">
+                <span className="absolute top-2.5 right-2.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--color-cta)] text-white">
                   <Check className="h-3 w-3" aria-hidden="true" />
                 </span>
               ) : null}
@@ -717,7 +717,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 Express Delivery
               </p>
               <p className="mt-0.5 text-[11px] font-medium text-slate-500">In 15 MINS</p>
-              <p className="mt-1 text-[10px] font-bold text-[#16a34a]">
+              <p className="mt-1 text-[10px] font-bold text-[var(--color-cta)]">
                 FREE Delivery • Savings of ₹19
               </p>
             </button>
@@ -727,7 +727,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               onClick={() => setDeliveryMode('schedule')}
               className={`rounded-2xl border p-3 text-left transition ${
                 deliveryMode === 'schedule'
-                  ? 'border-[#16a34a] bg-white shadow-2xs'
+                  ? 'border-[var(--color-cta)] bg-white shadow-2xs'
                   : 'border-slate-200 bg-white/80'
               }`}
             >
@@ -744,7 +744,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               aria-label="Choose time slot"
               value={serviceSlot}
               onChange={(e) => setServiceSlot(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#144d29] focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[var(--color-brand)] focus:outline-none"
             >
               {SERVICE_SLOTS.map((slot) => (
                 <option key={slot} value={slot}>
@@ -768,7 +768,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                     onClick={() => setInstruction(item.id)}
                     className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold transition ${
                       active
-                        ? 'border-[#16a34a] bg-[#e6f6ec] text-[#144d29]'
+                        ? 'border-[var(--color-cta)] bg-[var(--color-tint)] text-[var(--color-brand)]'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
@@ -811,7 +811,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                       <span
                         className={`flex h-4 w-4 items-center justify-center rounded-full border ${
                           selected
-                            ? 'border-[#16a34a] bg-[#16a34a] text-white'
+                            ? 'border-[var(--color-cta)] bg-[var(--color-cta)] text-white'
                             : 'border-slate-300 bg-white'
                         }`}
                       >
@@ -834,7 +834,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   <span
                     className={`flex h-4 w-4 items-center justify-center rounded-full border ${
                       paymentMethod === 'UPI_QR'
-                        ? 'border-[#16a34a] bg-[#16a34a] text-white'
+                        ? 'border-[var(--color-cta)] bg-[var(--color-cta)] text-white'
                         : 'border-slate-300 bg-white'
                     }`}
                   >
@@ -854,7 +854,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 onClick={() => setPaymentMethod('COD')}
                 className={`flex items-center gap-2 rounded-xl border p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
                   paymentMethod === 'COD'
-                    ? 'border-[#16a34a] bg-[#e6f6ec]'
+                    ? 'border-[var(--color-cta)] bg-[var(--color-tint)]'
                     : 'border-slate-200 hover:bg-slate-50'
                 }`}
               >
@@ -884,14 +884,14 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               </div>
               <div className="flex justify-between">
                 <span>Delivery Fee (Flat)</span>
-                <span className="font-bold text-[#16a34a]">
+                <span className="font-bold text-[var(--color-cta)]">
                   {formatPaiseToInr(totals.deliveryFeePaise)}
                 </span>
               </div>
               {couponDiscountPaise > 0 ? (
                 <div className="flex justify-between">
                   <span>Coupon Discount</span>
-                  <span className="font-bold text-[#16a34a]">
+                  <span className="font-bold text-[var(--color-cta)]">
                     -{formatPaiseToInr(couponDiscountPaise)}
                   </span>
                 </div>
@@ -909,7 +909,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               <button
                 type="button"
                 onClick={() => openAuthModal('signin')}
-                className="font-extrabold text-[#144d29] underline"
+                className="font-extrabold text-[var(--color-brand)] underline"
               >
                 Sign In
               </button>
@@ -930,7 +930,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
             <p className="text-lg font-extrabold leading-tight text-slate-900">
               {formatPaiseToInr(grandTotalPaise)}
             </p>
-            <p className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#16a34a]">
+            <p className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--color-cta)]">
               View detailed bill <ChevronDown className="h-3 w-3" aria-hidden="true" />
             </p>
           </div>
@@ -939,7 +939,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
             type="submit"
             form="oorulo-checkout-form"
             disabled={isSubmitting || !totals.minOrderMet}
-            className="flex flex-col items-center justify-center rounded-2xl bg-[#144d29] px-5 py-2.5 text-white shadow-md transition hover:bg-[#0f3d20] disabled:opacity-50"
+            className="flex flex-col items-center justify-center rounded-2xl bg-[var(--color-brand)] px-5 py-2.5 text-white shadow-md transition hover:bg-[var(--color-cta)] disabled:opacity-50"
           >
             <span className="inline-flex items-center gap-1.5 text-sm font-extrabold">
               {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}

@@ -276,7 +276,7 @@ export function InventoryWorkspacePage() {
   });
 
   if (!user || !capabilities.canAccessInventory) {
-    return <WorkspaceUnauthorized workspaceName="OoruLo Inventory Workspace" />;
+    return <WorkspaceUnauthorized workspaceName="Mana Oori Inventory Workspace" />;
   }
 
   const applyExternalDraft = (draft: ExternalProductDraft, fallbackBarcode?: string) => {
@@ -322,7 +322,7 @@ export function InventoryWorkspacePage() {
     setTab('add');
     setWebSearchError(null);
     setWebResults([]);
-    setFeedback(`Scanned ${scan.format}: ${scan.code}. Searching OoruLo & web databases...`);
+    setFeedback(`Scanned ${scan.format}: ${scan.code}. Searching Mana Oori & web databases...`);
 
     const outcome = await lookupBarcodeAcrossSources(client, scan.code);
 
@@ -334,13 +334,13 @@ export function InventoryWorkspacePage() {
       setPackageSize(v.package_size ?? '');
       setMrpInr(String((v.mrp_paise ?? 0) / 100));
       setPriceInr(String((v.selling_price_paise ?? 0) / 100));
-      setFeedback(`Loaded existing OoruLo variant (${v.sku}). You can replenish stock below or in Stock & Levels.`);
+      setFeedback(`Loaded existing Mana Oori variant (${v.sku}). You can replenish stock below or in Stock & Levels.`);
     } else if (outcome.found && outcome.draft) {
       applyExternalDraft(outcome.draft, scan.code);
     } else {
       setWebSearchQuery(scan.code);
       setFeedback(
-        `Barcode ${scan.code} not found in OoruLo or Open Food/Beauty Facts. Use "Search Web & Load" by product name below or enter manually.`,
+        `Barcode ${scan.code} not found in Mana Oori or Open Food/Beauty Facts. Use "Search Web & Load" by product name below or enter manually.`,
       );
     }
   };
@@ -851,7 +851,7 @@ export function InventoryWorkspacePage() {
   return (
     <div className="space-y-4 pb-8">
       <WorkspaceHeader
-        title="OoruLo Inventory Workspace"
+        title="Mana Oori Inventory Workspace"
         subtitle="Transaction-safe stock, barcode scanning, batches, expiry & R2 catalog images"
         badgeText="Inventory"
       />

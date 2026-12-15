@@ -152,7 +152,7 @@ export function CartDrawer() {
                   <ArrowLeft className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <div>
-                  <h2 className="text-base font-extrabold text-[#144d29]">Your Cart</h2>
+                  <h2 className="text-base font-extrabold text-[var(--color-brand)]">Your Cart</h2>
                   <p className="text-[11px] font-medium text-slate-500">
                     {totals.itemCount} {totals.itemCount === 1 ? 'item' : 'items'} • 15 MINS
                     delivery to {townName}
@@ -175,7 +175,7 @@ export function CartDrawer() {
 
             {/* Mint Free Delivery Celebration Bar */}
             {items.length > 0 ? (
-              <div className="bg-[#d7f1e1] px-4 py-2 text-center text-[11px] font-bold text-[#144d29]">
+              <div className="bg-[#d7f1e1] px-4 py-2 text-center text-[11px] font-bold text-[var(--color-brand)]">
                 {freeDeliveryUnlocked
                   ? `🎉 You unlocked FREE Delivery! • ${formatPaiseToInr(4200 + storeDiscountPaise)} saved on this order`
                   : `Add ${formatPaiseToInr(remainingForFreePaise)} more to unlock FREE Delivery`}
@@ -254,7 +254,7 @@ export function CartDrawer() {
                               </span>
                             </div>
 
-                            <div className="inline-flex h-8 items-center rounded-lg bg-[#144d29] px-1 text-white shadow-2xs">
+                            <div className="inline-flex h-8 items-center rounded-lg bg-[var(--color-brand)] px-1 text-white shadow-2xs">
                               <button
                                 type="button"
                                 onClick={() =>
@@ -291,18 +291,18 @@ export function CartDrawer() {
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-start gap-2.5">
                           <BadgeCheck
-                            className="mt-0.5 h-5 w-5 shrink-0 text-[#16a34a]"
+                            className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-cta)]"
                             aria-hidden="true"
                           />
                           <div className="min-w-0">
                             <p className="text-xs font-extrabold text-slate-900">
                               {couponCode} applied! •{' '}
-                              <span className="text-[#16a34a]">
+                              <span className="text-[var(--color-cta)]">
                                 Savings of {formatPaiseToInr(multiSummary.discountPaise)}
                               </span>
                             </p>
                             <p className="text-[11px] text-slate-500">
-                              Validated against OoruLo coupon rules
+                              Validated against Mana Oori coupon rules
                             </p>
                           </div>
                         </div>
@@ -327,7 +327,7 @@ export function CartDrawer() {
                           <button
                             type="submit"
                             disabled={validatingCoupon}
-                            className="rounded-xl bg-[#144d29] px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                            className="rounded-xl bg-[var(--color-brand)] px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                           >
                             {validatingCoupon ? '...' : 'Apply'}
                           </button>
@@ -359,7 +359,7 @@ export function CartDrawer() {
                       </div>
                       <div className="flex justify-between">
                         <span>Store Discount</span>
-                        <span className="font-bold text-[#16a34a]">
+                        <span className="font-bold text-[var(--color-cta)]">
                           -{formatPaiseToInr(storeDiscountPaise)}
                         </span>
                       </div>
@@ -374,14 +374,14 @@ export function CartDrawer() {
                       {multiSummary.discountPaise > 0 ? (
                         <div className="flex justify-between">
                           <span>Coupon Discount</span>
-                          <span className="font-bold text-[#16a34a]">
+                          <span className="font-bold text-[var(--color-cta)]">
                             -{formatPaiseToInr(multiSummary.discountPaise)}
                           </span>
                         </div>
                       ) : null}
                       <div className="flex justify-between">
                         <span>Delivery Fee</span>
-                        <span className="font-bold text-[#16a34a]">
+                        <span className="font-bold text-[var(--color-cta)]">
                           {freeDeliveryUnlocked ? (
                             <>
                               <span className="mr-1 text-slate-400 line-through">₹42</span>FREE
@@ -425,7 +425,7 @@ export function CartDrawer() {
                   type="button"
                   disabled={!totals.minOrderMet || hasUnavailableItem}
                   onClick={() => setCheckoutOpen(true)}
-                  className="flex w-full items-center justify-between rounded-2xl bg-[#144d29] px-4 py-3 text-left text-white shadow-md transition hover:bg-[#0f3d20] disabled:opacity-50"
+                  className="flex w-full items-center justify-between rounded-2xl bg-[var(--color-brand)] px-4 py-3 text-left text-white shadow-md transition hover:bg-[var(--color-cta)] disabled:opacity-50"
                 >
                   <div>
                     <p className="text-xs font-extrabold tracking-wide">

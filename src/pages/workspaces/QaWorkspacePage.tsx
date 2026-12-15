@@ -192,7 +192,7 @@ export function QaWorkspacePage() {
   }, [filterCategory, filterRole, filterSeverity, filterStatus, searchText, disabledIds, resultsById]);
 
   if (!user || !canAccessQa) {
-    return <WorkspaceUnauthorized workspaceName="OoruLo Quality Assurance & Simulation" />;
+    return <WorkspaceUnauthorized workspaceName="Mana Oori Quality Assurance & Simulation" />;
   }
 
   const toggleScenarioEnabled = async (scenarioId: string) => {

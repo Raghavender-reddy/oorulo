@@ -142,7 +142,7 @@ export function WarehouseWorkspacePage() {
   });
 
   if (!user || !capabilities.canAccessWarehouse) {
-    return <WorkspaceUnauthorized workspaceName="OoruLo Warehouse Operations" />;
+    return <WorkspaceUnauthorized workspaceName="Mana Oori Warehouse Operations" />;
   }
 
   const transitionTask = async (taskId: string, nextStatus: PickTaskRow['status']) => {

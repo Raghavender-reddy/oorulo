@@ -172,18 +172,18 @@ export function LoginPage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-[#144d29]">
-      {/* Dark Emerald Header matching Template 2 */}
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-brand">
+      {/* Teal Brand Header */}
       <div className="relative overflow-hidden px-5 pt-7 pb-10 text-center text-white">
         <div className="flex justify-center">
           <OoruLoLogo variant="light" />
         </div>
 
         <div className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/12 px-4 py-2 backdrop-blur-xs">
-          <Gift className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+          <Gift className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
           <div className="text-left leading-tight">
-            <p className="text-xs font-extrabold text-white">Get ₹50 OFF on your first order</p>
-            <p className="text-[10px] text-emerald-100">Instant discount applied</p>
+            <p className="text-xs font-extrabold text-white">Get Rs 50 OFF on your first order</p>
+            <p className="text-[10px] text-tint">Instant discount applied</p>
           </div>
         </div>
 
@@ -198,17 +198,17 @@ export function LoginPage() {
       {/* Overlapping White Sheet */}
       <div className="relative z-10 -mt-4 flex flex-1 flex-col justify-between rounded-t-[28px] bg-white px-5 pt-6 pb-8 shadow-2xl">
         <div>
-          <h1 className="text-center text-xl font-extrabold text-[#144d29]">
+          <h1 className="text-center text-xl font-extrabold text-brand">
             {authTab === 'mobile'
               ? 'Verify Mobile Number'
               : emailMode === 'signin'
-                ? 'Sign In to OoruLo'
-                : 'Register on OoruLo'}
+                ? 'Sign In to Mana Oori'
+                : 'Register on Mana Oori'}
           </h1>
-          <p className="mt-1 text-center text-xs text-slate-500">
+          <p className="mt-1 text-center text-xs text-muted">
             {authTab === 'mobile'
               ? 'Enter your mobile number to sign in or register'
-              : 'Use your OoruLo email account (Customer, Seller, or Town Admin)'}
+              : 'Use your Mana Oori email account (Customer or Staff)'}
           </p>
 
           {/* Google OAuth for Customers (PRD R-AUTH-01) */}
