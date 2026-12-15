@@ -134,14 +134,6 @@ function BottomNavBar() {
     });
   }
 
-  tabs.push({
-    key: 'account',
-    label: 'Account',
-    active: isProfile,
-    onClick: () => navigate('/profile'),
-    icon: User,
-  });
-
   return (
     <nav
       aria-label="Primary navigation"
