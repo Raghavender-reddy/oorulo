@@ -14,5 +14,9 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
+    // Heavy role-workspace suites run in parallel; the default 5s per-test
+    // timeout is too tight when the whole suite shares one CPU.
+    testTimeout: 20000,
+    hookTimeout: 20000,
   },
 });

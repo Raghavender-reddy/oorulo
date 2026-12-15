@@ -13,7 +13,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { Order, OrderStatus, ReorderBasket } from '@/entities/order';
+import { useNavigate } from 'react-router-dom';
+import type { Order, ReorderBasket } from '@/entities/order';
 import { useAuth } from '@/features/auth';
 import { useCartStore } from '@/features/cart';
 import { OrderChatDrawer } from '@/features/order-chat';
@@ -22,15 +23,6 @@ import { orderRepository, paymentGateway } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { LiveOrderTrackingCard } from './LiveOrderTrackingCard';
-
-const STATUS_BADGE: Record<OrderStatus, string> = {
-  PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
-  CONFIRMED: 'bg-blue-50 text-blue-800 border-blue-200',
-  PREPARING: 'bg-indigo-50 text-indigo-800 border-indigo-200',
-  OUT_FOR_DELIVERY: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  DELIVERED: 'bg-emerald-600 text-white border-emerald-600',
-  CANCELLED: 'bg-slate-100 text-slate-600 border-slate-200',
-};
 
 interface SubstitutionRow {
   readonly id: string;
@@ -47,6 +39,7 @@ export function OrdersPage() {
   const { activeTown } = useTownContext();
   const { replaceCartWithItem, addItem, setDrawerOpen } = useCartStore();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const [chatTarget, setChatTarget] = useState<{
     readonly orderId: string;
@@ -57,6 +50,8 @@ export function OrdersPage() {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
+  const [cancelReason, setCancelReason] = useState('Ordered by mistake');
 
   const ordersQuery = useQuery({
     queryKey: ['orders', 'buyer', user?.id],
@@ -199,20 +194,23 @@ export function OrdersPage() {
   if (!user) {
     return (
       <div className="space-y-5 pb-8">
-        <LiveOrderTrackingCard townName={activeTown?.name ?? 'Green Park Colony'} />
+        <header>
+          <h1 className="text-[21px] leading-7 font-extrabold text-ink">My orders</h1>
+          <p className="text-[12px] text-muted">Your orders will appear here</p>
+        </header>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs">
-          <Package className="mx-auto h-8 w-8 text-[var(--color-brand)]" />
-          <h2 className="mt-2 text-base font-bold text-slate-900">Sign in for your full order history</h2>
-          <p className="mt-1 text-xs text-slate-600">
-            Access past receipts, 1-tap reorder baskets, and direct chat with Mana Oori stores.
+        <div className="rounded-2xl border border-line bg-white p-8 text-center">
+          <Package className="mx-auto h-9 w-9 text-brand/40" aria-hidden="true" />
+          <h2 className="mt-2 text-base font-extrabold text-ink">No orders yet</h2>
+          <p className="mt-1 text-xs text-muted">
+            Sign in to see past receipts, reorder baskets and live delivery status.
           </p>
           <button
             type="button"
             onClick={() => openAuthModal('signin')}
-            className="mt-4 rounded-xl bg-[var(--color-brand)] px-5 py-2.5 text-xs font-bold text-white hover:bg-[var(--color-cta)]"
+            className="mt-4 h-11 rounded-xl bg-brand px-5 text-xs font-extrabold text-white"
           >
-            Sign In
+            Sign in
           </button>
         </div>
       </div>
@@ -271,11 +269,7 @@ export function OrdersPage() {
     setDrawerOpen(true);
   };
 
-  const handleCancelOrder = async (orderId: string) => {
-    const reason = window.prompt(
-      'Why are you cancelling? (optional)',
-      'Changed my mind',
-    );
+  const handleCancelOrder = async (orderId: string, reason: string) => {
     const { error } = await getSupabaseClient().rpc('customer_cancel_order', {
       p_order_id: orderId,
       p_reason: reason || null,
@@ -405,46 +399,79 @@ export function OrdersPage() {
   const latestActiveOrder =
     orders.find((o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED') ?? orders[0] ?? null;
 
+  const dateLabel = (iso: string) => {
+    const d = new Date(iso);
+    const today = new Date();
+    return d.toDateString() === today.toDateString()
+      ? 'Today'
+      : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  };
+
+  const orderHasFood = (row: Order) =>
+    row.items.some((item) => item.listing_type === 'SERVICE');
+
+  const reorderOrder = (row: Order) => {
+    const basket = reorderBaskets.find((b) => b.order_id === row.id);
+    if (basket) {
+      handleReorder(basket);
+      return;
+    }
+    navigate('/cart');
+  };
+
   return (
-    <div className="space-y-6 pb-8">
-      <LiveOrderTrackingCard
-        order={latestActiveOrder}
-        townName={activeTown?.name ?? 'Green Park Colony'}
-        onOpenChat={() => {
-          if (latestActiveOrder) {
+    <div className="space-y-5 pb-8">
+      <header className="flex items-end justify-between gap-2">
+        <div>
+          <h1 className="text-[21px] leading-7 font-extrabold text-ink">My orders</h1>
+          <p className="text-[12px] text-muted">
+            {orders.length === 0
+              ? 'Your orders will appear here'
+              : `${orders.length} ${orders.length === 1 ? 'order' : 'orders'} · Today ${orders.filter((o) => dateLabel(o.created_at) === 'Today').length} deliveries`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/home')}
+          className="rounded-xl bg-tint px-3 py-2 text-[11px] font-extrabold text-brand"
+        >
+          Start shopping
+        </button>
+      </header>
+
+      {feedbackMsg ? (
+        <div className="rounded-xl border border-brand/20 bg-tint px-3.5 py-2.5 text-xs font-bold text-brand">
+          {feedbackMsg}
+        </div>
+      ) : null}
+
+      {latestActiveOrder ? (
+        <LiveOrderTrackingCard
+          order={latestActiveOrder}
+          townName={activeTown?.name ?? 'Makthal'}
+          onOpenChat={() => {
             setChatTarget({
               orderId: latestActiveOrder.id,
               orderNumber: latestActiveOrder.order_number,
               shopName: latestActiveOrder.shop?.name ?? 'Store',
             });
-          }
-        }}
-      />
-
-      <div>
-        <h1 className="text-lg font-extrabold text-slate-900">My Orders &amp; Bookings</h1>
-        <p className="text-xs text-slate-500">Live status updates, chat, and 1-tap reorder</p>
-      </div>
-
-      {feedbackMsg ? (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
-          {feedbackMsg}
-        </div>
+          }}
+        />
       ) : null}
 
       {(substitutionsQuery.data ?? []).length > 0 ? (
-        <section className="space-y-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 p-3.5">
-          <h2 className="text-sm font-extrabold text-amber-900">Substitution awaiting your reply</h2>
+        <section className="space-y-2.5 rounded-2xl border border-gold bg-gold/30 p-3.5">
+          <h2 className="text-sm font-extrabold text-ink">Some items changed</h2>
           {(substitutionsQuery.data ?? []).map((sub) => (
             <div
               key={sub.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white p-3"
             >
               <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-900">
+                <p className="text-xs font-extrabold text-ink">
                   {sub.title_snapshot} → {sub.proposed_title ?? 'alternative item'}
                 </p>
-                <p className="text-[11px] text-slate-600">
+                <p className="text-[11px] text-muted">
                   {sub.proposed_price_paise !== null
                     ? `${formatPaiseToInr(sub.proposed_price_paise)} • `
                     : ''}
@@ -457,14 +484,14 @@ export function OrdersPage() {
                 <button
                   type="button"
                   onClick={() => void respondSubstitution(sub.id, true)}
-                  className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                  className="rounded-lg bg-brand px-2.5 py-1.5 text-[11px] font-extrabold text-white"
                 >
                   Accept
                 </button>
                 <button
                   type="button"
                   onClick={() => void respondSubstitution(sub.id, false)}
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700"
+                  className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-ink"
                 >
                   Decline
                 </button>
@@ -474,19 +501,18 @@ export function OrdersPage() {
         </section>
       ) : null}
 
-      {/* 1-Tap Reorder Baskets */}
       {reorderBaskets.length > 0 ? (
         <section className="space-y-2.5">
-          <h2 className="text-sm font-bold text-slate-900">1-Tap Reorder</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <h2 className="text-[15px] font-extrabold text-ink">Order again</h2>
+          <div className="grid gap-2.5 sm:grid-cols-2">
             {reorderBaskets.map((basket) => (
               <div
                 key={basket.order_id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white p-3.5"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-slate-900">{basket.shop_name}</p>
-                  <p className="mt-0.5 truncate text-xs text-slate-500">
+                  <p className="truncate text-sm font-extrabold text-ink">{basket.shop_name}</p>
+                  <p className="mt-0.5 truncate text-[11px] text-muted">
                     {basket.items.map((i) => `${i.title} x${i.qty}`).join(', ')}
                   </p>
                 </div>
@@ -494,9 +520,9 @@ export function OrdersPage() {
                   type="button"
                   disabled={!basket.shop_is_open || basket.items.every((i) => !i.is_available)}
                   onClick={() => handleReorder(basket)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white disabled:bg-disabled disabled:text-muted"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   Reorder
                 </button>
               </div>
@@ -505,76 +531,98 @@ export function OrdersPage() {
         </section>
       ) : null}
 
-      {/* Order History & Live Tracking */}
       <section className="space-y-3">
         {ordersQuery.isLoading ? (
-          <div className="h-40 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+          <div className="space-y-2.5">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="h-28 animate-pulse rounded-2xl bg-white" />
+            ))}
+          </div>
         ) : orders.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
-            You haven&apos;t placed any orders yet.
+          <div className="rounded-2xl border border-line bg-white p-8 text-center">
+            <Package className="mx-auto h-9 w-9 text-brand/40" aria-hidden="true" />
+            <h2 className="mt-2 text-base font-extrabold text-ink">No orders yet</h2>
+            <p className="mt-1 text-xs text-muted">
+              Groceries and food you order will show up here.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/home')}
+              className="mt-4 h-11 rounded-xl bg-brand px-5 text-xs font-extrabold text-white"
+            >
+              Start shopping
+            </button>
           </div>
         ) : (
           orders.map((order) => {
-            const shopName = order.shop?.name ?? 'Local Shop';
+            const shopName = order.shop?.name ?? 'Mana Oori Hub';
             const shopWhatsapp = order.shop?.phone_whatsapp ?? '';
+            const food = orderHasFood(order);
+            const active = order.status !== 'DELIVERED' && order.status !== 'CANCELLED';
             return (
               <article
                 key={order.id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                className="rounded-2xl border border-line bg-white p-4"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-extrabold text-slate-900">
-                        {order.order_number}
-                      </span>
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
-                          STATUS_BADGE[order.status]
-                        }`}
-                      >
-                        {order.status.replace(/_/g, ' ')}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs font-medium text-slate-600">
-                      {shopName} • {new Date(order.created_at).toLocaleString()}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-extrabold tracking-wide text-muted uppercase">
+                      {dateLabel(order.created_at)} · {food ? 'Food' : 'Grocery'}
                     </p>
-                    {(() => {
-                      const legs = (fulfillmentsQuery.data ?? []).filter((f) => f.order_id === order.id);
-                      if (legs.length === 0) return null;
-                      return (
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {legs.map((leg) => {
-                            const eta = etaQuery.data?.[leg.id] ?? null;
-                            return (
-                              <span
-                                key={leg.id}
-                                className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700"
-                              >
-                                {leg.leg_type === 'RESTAURANT_FOOD' || leg.service_slug === 'food'
-                                  ? 'Restaurant Leg'
-                                  : 'Grocery Warehouse'}
-                                : {leg.fulfillment_status.replace(/_/g, ' ')}
-                                {eta ? ` • ${eta.window_text}` : ''}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      );
-                    })()}
+                    <p className="truncate text-[13px] font-extrabold text-ink">
+                      {order.items.map((i) => i.title_snapshot).join(', ') || shopName}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted">
+                      {new Date(order.created_at).toLocaleTimeString('en-IN', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}{' '}
+                      · {order.order_number}
+                    </p>
                   </div>
-
-                  <div className="text-right">
-                    <p className="text-sm font-extrabold text-slate-900">
+                  <div className="shrink-0 text-right">
+                    <p className="text-sm font-extrabold text-ink">
                       {formatPaiseToInr(order.total_paise)}
                     </p>
-                    <p className="text-[11px] text-slate-500">
-                      {order.payment_method} • {order.payment_status.replace(/_/g, ' ')}
-                    </p>
+                    <span
+                      className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                        order.status === 'DELIVERED'
+                          ? 'bg-tint text-brand'
+                          : order.status === 'CANCELLED'
+                            ? 'bg-disabled text-muted'
+                            : 'bg-gold text-ink'
+                      }`}
+                    >
+                      {order.status.replace(/_/g, ' ')}
+                    </span>
                   </div>
                 </div>
 
-                <ul className="mt-3 space-y-1 text-xs text-slate-700">
+                {(() => {
+                  const legs = (fulfillmentsQuery.data ?? []).filter((f) => f.order_id === order.id);
+                  if (legs.length === 0) return null;
+                  return (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {legs.map((leg) => {
+                        const eta = etaQuery.data?.[leg.id] ?? null;
+                        return (
+                          <span
+                            key={leg.id}
+                            className="rounded-md bg-tint px-2 py-0.5 text-[10px] font-bold text-brand"
+                          >
+                            {leg.leg_type === 'RESTAURANT_FOOD' || leg.service_slug === 'food'
+                              ? 'Food'
+                              : 'Grocery'}
+                            : {leg.fulfillment_status.replace(/_/g, ' ')}
+                            {eta ? ` · ${eta.window_text}` : ''}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+
+                <ul className="mt-3 space-y-1 border-t border-line pt-2.5 text-xs text-ink">
                   {order.items.map((item) => {
                     const itemId = item.id;
                     return (
@@ -592,22 +640,22 @@ export function OrdersPage() {
                               type="button"
                               aria-label={`Reduce ${item.title_snapshot}`}
                               onClick={() => void updateOrderItemQty(order.id, itemId, item.qty - 1)}
-                              className="rounded-md border border-slate-300 p-0.5 text-slate-700"
+                              className="rounded-md border border-line p-0.5 text-ink"
                             >
-                              <Minus className="h-3 w-3" />
+                              <Minus className="h-3 w-3" aria-hidden="true" />
                             </button>
-                            <span className="w-4 text-center font-bold">{item.qty}</span>
+                            <span className="w-4 text-center font-extrabold">{item.qty}</span>
                             <button
                               type="button"
                               aria-label={`Add one more ${item.title_snapshot}`}
                               onClick={() => void updateOrderItemQty(order.id, itemId, item.qty + 1)}
-                              className="rounded-md border border-slate-300 p-0.5 text-slate-700"
+                              className="rounded-md border border-line p-0.5 text-ink"
                             >
-                              <Plus className="h-3 w-3" />
+                              <Plus className="h-3 w-3" aria-hidden="true" />
                             </button>
                           </span>
                         ) : null}
-                        <span className="shrink-0 font-semibold">
+                        <span className="shrink-0 font-extrabold">
                           {formatPaiseToInr(item.line_total_paise)}
                         </span>
                       </li>
@@ -616,27 +664,53 @@ export function OrdersPage() {
                 </ul>
 
                 {order.service_slot ? (
-                  <p className="mt-2 inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
-                    <Clock className="h-3 w-3 text-emerald-600" />
+                  <p className="mt-2 inline-flex items-center gap-1 rounded-lg bg-tint px-2.5 py-1 text-[11px] font-bold text-brand">
+                    <Clock className="h-3 w-3" aria-hidden="true" />
                     Slot: {order.service_slot}
                   </p>
                 ) : null}
 
                 {order.status_history && order.status_history.length > 0 ? (
-                  <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-2.5">
+                  <div className="mt-2.5 flex flex-wrap gap-2 border-t border-line pt-2.5">
                     {order.status_history.map((h) => (
                       <span
                         key={h.id}
-                        className="inline-flex items-center gap-1 text-[10px] text-slate-500"
+                        className="inline-flex items-center gap-1 text-[10px] text-muted"
                       >
-                        <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                        <CheckCircle2 className="h-3 w-3 text-brand" aria-hidden="true" />
                         {h.to_status}
                       </span>
                     ))}
                   </div>
                 ) : null}
 
-                <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
+                  {active ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setChatTarget({
+                          orderId: order.id,
+                          orderNumber: order.order_number,
+                          shopName,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                      Track live
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => reorderOrder(order)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Order again
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() =>
@@ -646,10 +720,10 @@ export function OrdersPage() {
                         shopName,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-xs font-extrabold text-ink"
                   >
-                    <MessageSquare className="h-3.5 w-3.5 text-emerald-600" />
-                    Message Shop
+                    <MessageSquare className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                    Message
                   </button>
 
                   {shopWhatsapp ? (
@@ -657,30 +731,33 @@ export function OrdersPage() {
                       href={paymentGateway.buildWhatsAppOrderSlipUrl(order, shopWhatsapp, shopName)}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-brand/25 bg-tint px-3 py-2 text-xs font-extrabold text-brand"
                     >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      WhatsApp Slip
+                      <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      WhatsApp slip
                     </a>
                   ) : null}
 
                   <button
                     type="button"
                     onClick={() => printOrderBill(order, shopName)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-xs font-extrabold text-ink"
                   >
-                    <Printer className="h-3.5 w-3.5" />
-                    Print Bill
+                    <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                    Bill
                   </button>
 
                   {order.status === 'PENDING' ? (
                     <button
                       type="button"
-                      onClick={() => void handleCancelOrder(order.id)}
-                      className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700"
+                      onClick={() => {
+                        setCancelReason('Ordered by mistake');
+                        setCancelTarget(order);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-error/30 bg-error-bg px-3 py-2 text-xs font-extrabold text-error"
                     >
-                      <XCircle className="h-3.5 w-3.5" />
-                      Cancel Order
+                      <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      Cancel
                     </button>
                   ) : null}
 
@@ -688,10 +765,10 @@ export function OrdersPage() {
                     <button
                       type="button"
                       onClick={() => setReviewOrder(order)}
-                      className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+                      className="inline-flex items-center gap-1 rounded-xl bg-gold px-3 py-2 text-xs font-extrabold text-ink"
                     >
-                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                      Rate &amp; Review
+                      <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                      Rate
                     </button>
                   ) : null}
                 </div>
@@ -708,15 +785,74 @@ export function OrdersPage() {
         onClose={() => setChatTarget(null)}
       />
 
+      {cancelTarget ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cancel order"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5">
+            <h3 className="text-base font-extrabold text-ink">Cancel this order?</h3>
+            <p className="mt-1 text-xs text-muted">
+              You can cancel only until it is confirmed.
+            </p>
+            <div className="mt-3 space-y-2">
+              {['Ordered by mistake', 'Want to change items', 'Taking too long'].map(
+                (reason) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    onClick={() => setCancelReason(reason)}
+                    className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-xs font-extrabold ${
+                      cancelReason === reason
+                        ? 'border-brand bg-tint text-brand'
+                        : 'border-line bg-white text-ink'
+                    }`}
+                  >
+                    {reason}
+                    <span
+                      className={`h-3.5 w-3.5 rounded-full border-2 ${
+                        cancelReason === reason ? 'border-brand bg-brand' : 'border-line'
+                      }`}
+                    />
+                  </button>
+                ),
+              )}
+            </div>
+            <div className="mt-4 space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = cancelTarget;
+                  setCancelTarget(null);
+                  void handleCancelOrder(target.id, cancelReason);
+                }}
+                className="h-11 w-full rounded-xl bg-error text-xs font-extrabold text-white"
+              >
+                Yes, cancel order
+              </button>
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                className="h-11 w-full rounded-xl border border-line text-xs font-extrabold text-ink"
+              >
+                Keep my order
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {reviewOrder ? (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-4"
         >
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
-            <h3 className="text-base font-bold text-slate-900">
-              Rate {reviewOrder.shop?.name ?? 'Shop'}
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5">
+            <h3 className="text-base font-extrabold text-ink">
+              Rate {reviewOrder.shop?.name ?? 'Mana Oori'}
             </h3>
             <div className="mt-3 flex gap-2">
               {[1, 2, 3, 4, 5].map((star) => (
@@ -728,8 +864,9 @@ export function OrdersPage() {
                 >
                   <Star
                     className={`h-7 w-7 ${
-                      star <= rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'
+                      star <= rating ? 'fill-gold text-gold' : 'text-line'
                     }`}
+                    aria-hidden="true"
                   />
                 </button>
               ))}
@@ -739,22 +876,22 @@ export function OrdersPage() {
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="How was product freshness or service quality?"
-              className="mt-3 w-full rounded-xl border border-slate-300 p-3 text-sm focus:border-emerald-600 focus:outline-none"
+              className="mt-3 w-full rounded-xl border border-line bg-bg p-3 text-sm text-ink focus:border-brand focus:outline-none"
             />
             <div className="mt-4 flex gap-2">
               <button
                 type="button"
                 onClick={() => setReviewOrder(null)}
-                className="flex-1 rounded-xl border border-slate-300 py-2.5 text-xs font-semibold text-slate-700"
+                className="h-11 flex-1 rounded-xl border border-line text-xs font-extrabold text-ink"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => void handleSubmitReview()}
-                className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-semibold text-white"
+                className="h-11 flex-1 rounded-xl bg-brand text-xs font-extrabold text-white"
               >
-                Submit Review
+                Submit review
               </button>
             </div>
           </div>

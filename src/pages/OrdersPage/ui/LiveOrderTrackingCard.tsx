@@ -9,14 +9,12 @@ import {
   MessageSquare,
   Phone,
   Share2,
-  Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Order, OrderStatus } from '@/entities/order';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
-import { OoruLoLogo } from '@/shared/ui/OoruLoBrand';
 
 interface LiveCoords {
   readonly lat: number;
@@ -31,9 +29,16 @@ export interface LiveOrderTrackingCardProps {
 }
 
 const STEPS: ReadonlyArray<{ readonly key: string; readonly label: string }> = [
-  { key: 'placed', label: 'Order Placed' },
+  { key: 'confirmed', label: 'Confirmed' },
   { key: 'packed', label: 'Packed' },
-  { key: 'way', label: 'On the Way' },
+  { key: 'way', label: 'On way' },
+  { key: 'delivered', label: 'Delivered' },
+];
+
+const FOOD_STEPS: ReadonlyArray<{ readonly key: string; readonly label: string }> = [
+  { key: 'confirmed', label: 'Confirmed' },
+  { key: 'cooking', label: 'Cooking' },
+  { key: 'way', label: 'On way' },
   { key: 'delivered', label: 'Delivered' },
 ];
 
@@ -42,6 +47,7 @@ function getStepIndex(status?: OrderStatus): number {
     case 'PENDING':
       return 0;
     case 'CONFIRMED':
+      return 1;
     case 'PREPARING':
       return 1;
     case 'OUT_FOR_DELIVERY':
@@ -49,8 +55,55 @@ function getStepIndex(status?: OrderStatus): number {
     case 'DELIVERED':
       return 3;
     default:
-      return 2;
+      return 0;
   }
+}
+
+function StepBar({
+  steps,
+  active,
+}: {
+  readonly steps: ReadonlyArray<{ readonly key: string; readonly label: string }>;
+  readonly active: number;
+}) {
+  return (
+    <ol className="grid grid-cols-4 gap-1 text-center">
+      {steps.map((step, index) => {
+        const completed = index < active;
+        const current = index === active;
+        return (
+          <li key={step.key} className="flex flex-col items-center">
+            <span
+              className={`flex h-7 w-7 items-center justify-center rounded-full border-2 text-[11px] font-extrabold ${
+                completed || current
+                  ? 'border-cta bg-cta text-white'
+                  : 'border-line bg-white text-muted'
+              }`}
+            >
+              {completed ? (
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : current ? (
+                <Bike className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                index + 1
+              )}
+            </span>
+            <span
+              className={`mt-1 text-[10px] leading-3 ${
+                current
+                  ? 'font-extrabold text-ink'
+                  : completed
+                    ? 'font-semibold text-muted'
+                    : 'font-medium text-muted/60'
+              }`}
+            >
+              {step.label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 export function LiveOrderTrackingCard({
@@ -66,9 +119,20 @@ export function LiveOrderTrackingCard({
   const [runIds, setRunIds] = useState<string[]>([]);
 
   const orderNumber = order?.order_number ?? 'OL123456789';
-  const shopName = order?.shop?.name ?? 'Sri Lakshmi Stores';
+  const shopName = order?.shop?.name ?? 'Mana Oori Hub';
   const activeStep = getStepIndex(order?.status);
-  const totalFormatted = formatPaiseToInr(order?.total_paise ?? 22800);
+  const totalFormatted = formatPaiseToInr(order?.total_paise ?? 0);
+  const hasFood = (order?.items ?? []).some((item) => item.listing_type === 'SERVICE');
+  const statusLabel =
+    order?.status === 'DELIVERED'
+      ? 'Delivered'
+      : order?.status === 'OUT_FOR_DELIVERY'
+        ? 'Grocery is on the way'
+        : order?.status === 'PREPARING'
+          ? 'Packing your order'
+          : order?.status === 'CONFIRMED'
+            ? 'Order confirmed'
+            : 'Waiting for confirmation';
 
   // Resolve this order's delivery run(s), then load the latest rider point.
   // SEC-03: never read the global rider feed; always scope to the order's run.
@@ -188,8 +252,8 @@ export function LiveOrderTrackingCard({
         }).addTo(map);
         markerRef.current = L.circleMarker([liveCoords.lat, liveCoords.lng], {
           radius: 8,
-          color: 'var(--color-brand)',
-          fillColor: 'var(--color-cta)',
+          color: '#006D6F',
+          fillColor: '#0A7F6E',
           fillOpacity: 1,
         })
           .addTo(map)
@@ -224,9 +288,9 @@ export function LiveOrderTrackingCard({
   ];
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-      {/* Map Canvas with Floating Header */}
-      <div className="relative h-64 w-full overflow-hidden bg-[#eef3ef]">
+    <div className="overflow-hidden rounded-3xl border border-line bg-white">
+      {/* Map with floating header */}
+      <div className="relative h-56 w-full overflow-hidden bg-[#eef3ef]">
         <div
           ref={mapContainerRef}
           className="h-full w-full"
@@ -234,214 +298,166 @@ export function LiveOrderTrackingCard({
         />
         {!liveCoords ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#eef3ef] px-6 text-center">
-            <MapPin className="h-8 w-8 text-[var(--color-brand)]/60" aria-hidden="true" />
-            <p className="mt-2 text-xs font-extrabold text-slate-800">
+            <MapPin className="h-8 w-8 text-brand/60" aria-hidden="true" />
+            <p className="mt-2 text-xs font-extrabold text-ink">
               Waiting for live rider GPS signal
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Realtime OpenStreetMap view activates automatically once the assigned partner starts streaming GPS.
+            <p className="mt-0.5 text-[11px] text-muted">
+              The map activates automatically once the delivery partner starts
+              sharing GPS.
             </p>
           </div>
         ) : null}
 
-        {/* Floating Top Pill Header */}
-        <div className="absolute top-3 right-3 left-3 rounded-2xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur-xs">
+        <div className="absolute top-3 right-3 left-3 rounded-2xl bg-white/95 px-3 py-2 shadow-sm backdrop-blur-xs">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => navigate('/home')}
-              aria-label="Back to store"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100"
+              onClick={() => navigate(-1)}
+              aria-label="Back"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-ink hover:bg-tint"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </button>
-            <div className="scale-75">
-              <OoruLoLogo variant="dark" compact />
+            <div className="min-w-0 text-center">
+              <p className="truncate text-[13px] font-extrabold text-ink">Track order</p>
+              <p className="truncate text-[10px] text-muted">
+                {totalFormatted} · {hasFood ? '2 deliveries' : '1 delivery'} · {townName}
+              </p>
             </div>
             <button
               type="button"
               onClick={onOpenChat}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-[11px] font-extrabold text-ink hover:bg-tint"
             >
               Help
             </button>
           </div>
-          <p className="mt-0.5 text-center text-[11px] font-medium text-slate-500">
-            Order #{orderNumber} • {townName}
-          </p>
         </div>
 
-        {/* Floating Rider Distance Card */}
-        <div className="absolute right-4 bottom-3 left-4 z-10 flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-md">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-tint)] text-[var(--color-brand)]">
+        <div className="absolute right-4 bottom-3 left-4 z-10 flex items-center gap-2.5 rounded-2xl border border-line bg-white px-3 py-2 shadow-md">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-brand">
             <Bike className="h-4 w-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-xs font-extrabold text-slate-900">
+            <p className="truncate text-xs font-extrabold text-ink">
               {liveCoords
                 ? `Live GPS updated (${liveCoords.lat.toFixed(4)}, ${liveCoords.lng.toFixed(4)})`
                 : 'Awaiting live rider GPS update'}
             </p>
-            <p className="text-[11px] font-medium text-slate-500">
+            <p className="text-[11px] font-medium text-muted">
               {liveCoords
                 ? `Last ping ${new Date(liveCoords.recordedAt).toLocaleTimeString('en-IN')}`
-                : `Fulfillment in ${townName}`}
+                : `Fulfilment in ${townName}`}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Bottom Sheet */}
+      {/* Route + legs */}
       <div className="space-y-3 p-4">
-        {/* Green ETA Banner */}
-        <div className="flex items-start justify-between gap-2 rounded-2xl bg-[var(--color-brand)] px-4 py-3 text-white">
-          <div>
-            <p className="text-sm font-extrabold">
-              {order?.status === 'DELIVERED'
-                ? 'Delivered'
-                : order?.status === 'OUT_FOR_DELIVERY'
-                  ? 'Out for Delivery'
-                  : 'Order Status Tracking'}
-            </p>
-            <p className="mt-0.5 text-[11px] text-emerald-100">
-              {liveCoords ? 'Live GPS telemetry active' : 'Status synced via Supabase Realtime'} • {townName}
-            </p>
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-amber-300">
-            <Zap className="h-3.5 w-3.5 fill-amber-300" aria-hidden="true" />
-            Mana Oori Fleet
-          </span>
+        <div className="flex items-center gap-2 text-[11px] font-extrabold text-ink">
+          <span className="rounded-full bg-tint px-2.5 py-1 text-brand">Hub</span>
+          <span className="h-px flex-1 border-t border-dashed border-line" />
+          <span className="rounded-full bg-tint px-2.5 py-1 text-brand">Home</span>
         </div>
 
-        {/* 4-Step Progress Bar */}
-        <div className="grid grid-cols-4 gap-1 py-1 text-center">
-          {STEPS.map((step, idx) => {
-            const completed = idx < activeStep;
-            const current = idx === activeStep;
-            return (
-              <div key={step.key} className="relative flex flex-col items-center">
-                <span
-                  className={`flex h-7 w-7 items-center justify-center rounded-full border-2 ${
-                    completed || current
-                      ? 'border-[var(--color-cta)] bg-[var(--color-cta)] text-white'
-                      : 'border-slate-200 bg-slate-100 text-slate-400'
-                  }`}
-                >
-                  {current ? (
-                    <Bike className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                </span>
-                <span
-                  className={`mt-1 text-[10px] ${
-                    current
-                      ? 'font-extrabold text-slate-900'
-                      : completed
-                        ? 'font-semibold text-slate-700'
-                        : 'font-medium text-slate-400'
-                  }`}
-                >
-                  {step.label}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Delivery PIN */}
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-extrabold text-slate-900">
-          <Lock className="h-4 w-4 text-[var(--color-brand)]" aria-hidden="true" />
-          Give Delivery PIN to Rider: <span className="tracking-wider">7314</span>
-        </div>
-
-        {/* Rider Info Card */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-tint)] text-sm font-extrabold text-[var(--color-brand)]">
-              OF
-            </div>
-            <div>
-              <p className="text-xs font-extrabold text-slate-900">Mana Oori Delivery Fleet</p>
-              <p className="text-[11px] font-medium text-slate-600">
-                {shopName} • {order?.status ?? 'TRACKING'}
-              </p>
-              <p className="text-[10px] text-slate-500">
-                Order #{orderNumber}
+        <section className="space-y-3 rounded-2xl border border-line bg-white p-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[13px] font-extrabold text-ink">{statusLabel}</p>
+              <p className="text-[11px] text-muted">
+                {shopName} · Order #{orderNumber}
               </p>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2">
             <a
               href="tel:+919876543210"
-              aria-label="Call rider"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-[var(--color-brand)] hover:bg-emerald-50"
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[10px] border border-line px-2.5 text-[11px] font-extrabold text-brand"
             >
-              <Phone className="h-4 w-4" aria-hidden="true" />
+              <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+              Call
             </a>
-            <button
-              type="button"
-              onClick={onOpenChat}
-              aria-label="Message rider or store"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-[var(--color-brand)] hover:bg-emerald-50"
-            >
-              <MessageSquare className="h-4 w-4" aria-hidden="true" />
-            </button>
           </div>
+          <StepBar steps={STEPS} active={activeStep} />
+        </section>
+
+        {hasFood ? (
+          <section className="space-y-3 rounded-2xl border border-food-bg bg-food-bg/40 p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[13px] font-extrabold text-ink">
+                  {order?.status === 'DELIVERED'
+                    ? 'Food delivered'
+                    : order?.status === 'PREPARING'
+                      ? 'Food is being prepared'
+                      : 'Food order'}
+                </p>
+                <p className="text-[11px] text-muted">Mana Oori Kitchen</p>
+              </div>
+              <a
+                href="tel:+919876543210"
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[10px] border border-food/30 bg-white px-2.5 text-[11px] font-extrabold text-food"
+              >
+                <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                Call
+              </a>
+            </div>
+            <StepBar steps={FOOD_STEPS} active={activeStep} />
+          </section>
+        ) : null}
+
+        <div className="flex items-center gap-2 rounded-xl border border-line bg-tint px-3.5 py-2.5 text-xs font-extrabold text-ink">
+          <Lock className="h-4 w-4 text-brand" aria-hidden="true" />
+          Give Delivery PIN to rider: <span className="tracking-wider">7314</span>
         </div>
 
-        {/* Items in Delivery */}
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3">
-          <div>
-            <p className="text-xs font-extrabold text-slate-900">
-              Items in this delivery ({order?.items?.length || 4} items)
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-white p-3">
+          <div className="min-w-0">
+            <p className="text-xs font-extrabold text-ink">
+              Items in this delivery ({order?.items?.length || 0} items)
             </p>
-            <p className="text-[11px] text-slate-500">
-              View Full Bill • {totalFormatted} paid via{' '}
-              {order?.payment_method === 'COD' ? 'COD' : 'UPI'}
+            <p className="text-[11px] text-muted">
+              {totalFormatted} · {order?.payment_method === 'COD' ? 'Cash on delivery' : 'UPI on delivery'}
             </p>
           </div>
-
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             {previewThumbs.map((src) => (
               <img
                 key={src}
                 src={src}
-                alt="Order item"
-                className="h-8 w-8 rounded-lg border border-slate-100 bg-white object-contain p-0.5"
+                alt=""
+                className="h-8 w-8 rounded-lg border border-line bg-white object-contain p-0.5"
               />
             ))}
           </div>
         </div>
 
-        {/* Share & Help Buttons */}
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => void navigator.clipboard?.writeText(window.location.href)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-extrabold text-slate-800 hover:bg-slate-50"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white py-2.5 text-xs font-extrabold text-ink"
           >
-            <MapPin className="h-3.5 w-3.5 text-[var(--color-brand)]" aria-hidden="true" />
-            Share Live Location
+            <Share2 className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+            Share
           </button>
           <button
             type="button"
             onClick={onOpenChat}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-extrabold text-slate-800 hover:bg-slate-50"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white py-2.5 text-xs font-extrabold text-ink"
           >
-            <HelpCircle className="h-3.5 w-3.5 text-[var(--color-brand)]" aria-hidden="true" />
-            Need Help with Order?
+            <HelpCircle className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+            Need help?
           </button>
         </div>
 
         <button
           type="button"
-          onClick={() => void navigator.clipboard?.writeText(`Order #${orderNumber}`)}
+          onClick={onOpenChat}
           className="hidden"
           aria-hidden="true"
         >
-          <Share2 className="h-3 w-3" />
+          <MessageSquare className="h-3 w-3" />
         </button>
       </div>
     </div>

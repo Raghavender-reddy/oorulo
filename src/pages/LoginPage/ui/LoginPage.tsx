@@ -1,10 +1,8 @@
-import { ArrowRight, CheckCircle2, Gift, Loader2, Mail, MessageCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Loader2, MessageCircle } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
-import { GROCERY_HERO_IMAGES } from '@/shared/lib/productImages';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
-import { OoruLoLogo } from '@/shared/ui/OoruLoBrand';
 import { WELCOME_SEEN_KEY } from '@/pages/WelcomePage/ui/WelcomePage';
 
 /**
@@ -36,6 +34,7 @@ export function LoginPage() {
   const [isSubmitting, setSubmitting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
 
@@ -46,7 +45,7 @@ export function LoginPage() {
       } catch {
         // ignore
       }
-      navigate('/home', { replace: true });
+      navigate('/location', { replace: true });
     }
   }, [user, navigate]);
 
@@ -64,7 +63,7 @@ export function LoginPage() {
     } catch {
       // ignore
     }
-    navigate('/home');
+    navigate('/location');
   };
 
   const handleOtpChange = (index: number, raw: string) => {
@@ -171,322 +170,288 @@ export function LoginPage() {
     enterStoreAsGuest();
   };
 
+
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-brand">
-      {/* Teal Brand Header */}
-      <div className="relative overflow-hidden px-5 pt-7 pb-10 text-center text-white">
-        <div className="flex justify-center">
-          <OoruLoLogo variant="light" />
-        </div>
+      <div className="px-6 pt-12 pb-10 text-white">
+        <p className="text-[22px] leading-7 font-extrabold tracking-tight">Mana Oori</p>
+        <h1 className="mt-9 text-[27px] leading-8 font-extrabold">
+          Your town&apos;s groceries,
+          <br />
+          at your door.
+        </h1>
+        <p className="mt-2 text-sm text-white/75">Grocery and food, delivered home.</p>
 
-        <div className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/12 px-4 py-2 backdrop-blur-xs">
-          <Gift className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
-          <div className="text-left leading-tight">
-            <p className="text-xs font-extrabold text-white">Get Rs 50 OFF on your first order</p>
-            <p className="text-[10px] text-tint">Instant discount applied</p>
-          </div>
+        <div className="mt-6 flex flex-wrap gap-2 text-[11px] font-extrabold">
+          <span className="rounded-full bg-white/12 px-3 py-1.5">₹20 delivery</span>
+          <span className="rounded-full bg-white/12 px-3 py-1.5">Cash / UPI</span>
+          <span className="rounded-full bg-gold px-3 py-1.5 text-ink">7am–7pm</span>
         </div>
-
-        <img
-          src={GROCERY_HERO_IMAGES.heroVeggies}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-14 w-full object-cover opacity-30"
-        />
       </div>
 
-      {/* Overlapping White Sheet */}
-      <div className="relative z-10 -mt-4 flex flex-1 flex-col justify-between rounded-t-[28px] bg-white px-5 pt-6 pb-8 shadow-2xl">
+      <div className="flex flex-1 flex-col justify-between rounded-t-[28px] bg-bg px-5 pt-6 pb-8">
         <div>
-          <h1 className="text-center text-xl font-extrabold text-brand">
-            {authTab === 'mobile'
-              ? 'Verify Mobile Number'
-              : emailMode === 'signin'
-                ? 'Sign In to Mana Oori'
-                : 'Register on Mana Oori'}
-          </h1>
-          <p className="mt-1 text-center text-xs text-muted">
-            {authTab === 'mobile'
-              ? 'Enter your mobile number to sign in or register'
-              : 'Use your Mana Oori email account (Customer or Staff)'}
-          </p>
+          {errorMsg ? (
+            <p className="mb-3 rounded-xl border border-error/25 bg-error-bg px-3 py-2 text-xs font-bold text-error">
+              {errorMsg}
+            </p>
+          ) : null}
+          {statusMsg ? (
+            <p className="mb-3 rounded-xl border border-brand/20 bg-tint px-3 py-2 text-xs font-bold text-brand">
+              {statusMsg}
+            </p>
+          ) : null}
 
-          {/* Google OAuth for Customers (PRD R-AUTH-01) */}
           <button
             type="button"
             disabled={isSubmitting}
             onClick={() => {
               setErrorMsg(null);
+              setStatusMsg(null);
               setSubmitting(true);
               void signInWithGoogle().then((err) => {
                 setSubmitting(false);
                 if (err) setErrorMsg(err);
               });
             }}
-            className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-2xl border border-slate-300 bg-white py-3 text-sm font-semibold text-slate-800 shadow-xs transition hover:bg-slate-50 disabled:opacity-60"
+            className="flex h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl border border-line bg-white text-sm font-extrabold text-ink disabled:opacity-60"
           >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
-              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
-              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
-              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
-            </svg>
+            {isSubmitting ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+                <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+              </svg>
+            )}
             Continue with Google
           </button>
 
-          {/* Subtle Mode Switcher */}
-          <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => {
-                setAuthTab('mobile');
-                setErrorMsg(null);
-              }}
-              className={`rounded-xl py-2 transition ${
-                authTab === 'mobile' ? 'bg-white text-[#144d29] shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              Mobile OTP
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAuthTab('email');
-                setErrorMsg(null);
-              }}
-              className={`rounded-xl py-2 transition ${
-                authTab === 'email' ? 'bg-white text-[#144d29] shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              Email &amp; Password
-            </button>
+          <p className="mt-3 text-center text-[11px] leading-relaxed text-muted">
+            We use your name and email only for orders.
+          </p>
+
+          <div className="my-5 flex items-center gap-3 text-[10px] font-extrabold tracking-wide text-muted uppercase">
+            <span className="h-px flex-1 bg-line" />
+            Or use your account
+            <span className="h-px flex-1 bg-line" />
           </div>
 
-          {authTab === 'mobile' ? (
-            <form onSubmit={(e) => void handleVerifyMobileOtp(e)} className="mt-5 space-y-4">
-              {/* Mobile Number Box */}
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-                <label htmlFor="oorulo-mobile" className="block text-xs font-bold text-[#181725]">
-                  Mobile Number
-                </label>
-                <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-                  <span className="flex items-center gap-1 border-r border-slate-200 pr-2 text-xs font-bold text-slate-800">
-                    🇮🇳 +91
-                  </span>
-                  <input
-                    id="oorulo-mobile"
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={12}
-                    value={phoneDigits}
-                    onChange={(e) => setPhoneDigits(e.target.value.replace(/[^\d\s]/g, ''))}
-                    placeholder="98765 43210"
-                    className="w-full bg-transparent text-sm font-bold text-[#181725] focus:outline-none"
-                  />
-                  {phoneDigits.replace(/\D/g, '').length >= 10 ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#53B175]" aria-hidden="true" />
-                  ) : null}
-                </div>
+          <button
+            type="button"
+            onClick={() => {
+              setShowAdvanced((value) => !value);
+              setAuthTab('email');
+            }}
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-line bg-white text-xs font-extrabold text-ink"
+          >
+            Staff or admin? Sign in here
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+
+          {showAdvanced ? (
+            <div className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-white p-1 text-xs font-extrabold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthTab('mobile');
+                    setErrorMsg(null);
+                  }}
+                  className={`rounded-xl py-2 ${
+                    authTab === 'mobile' ? 'bg-brand text-white' : 'text-muted'
+                  }`}
+                >
+                  Mobile OTP
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthTab('email');
+                    setErrorMsg(null);
+                  }}
+                  className={`rounded-xl py-2 ${
+                    authTab === 'email' ? 'bg-brand text-white' : 'text-muted'
+                  }`}
+                >
+                  Email &amp; Password
+                </button>
               </div>
 
-              {/* 6-Digit OTP Boxes */}
-              <div>
-                <p className="text-xs font-bold text-[#181725]">Enter 6-Digit OTP sent via SMS</p>
-                <div className="mt-2 grid grid-cols-6 gap-2">
-                  {otpDigits.map((digit, idx) => (
+              {authTab === 'mobile' ? (
+                <form onSubmit={(e) => void handleVerifyMobileOtp(e)} className="space-y-3">
+                  <div className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2.5">
+                    <span className="border-r border-line pr-2 text-xs font-extrabold text-ink">
+                      +91
+                    </span>
                     <input
-                      key={idx}
-                      ref={(el) => {
-                        otpRefs.current[idx] = el;
-                      }}
-                      type="text"
+                      id="oorulo-mobile"
+                      type="tel"
                       inputMode="numeric"
-                      maxLength={1}
-                      aria-label={`OTP digit ${idx + 1}`}
-                      value={digit}
-                      onChange={(e) => handleOtpChange(idx, e.target.value)}
-                      className={`h-11 rounded-xl border text-center text-base font-extrabold text-[#181725] focus:outline-none ${
-                        idx === 1
-                          ? 'border-2 border-[#53B175] bg-emerald-50/40'
-                          : 'border-slate-200 bg-white focus:border-[#144d29]'
-                      }`}
+                      maxLength={12}
+                      value={phoneDigits}
+                      onChange={(e) => setPhoneDigits(e.target.value.replace(/[^\d\s]/g, ''))}
+                      placeholder="Mobile number"
+                      className="w-full bg-transparent text-sm font-bold text-ink focus:outline-none"
                     />
-                  ))}
-                </div>
-                <div className="mt-2 flex items-center justify-between text-[11px]">
-                  <span className="text-slate-500">Didn&apos;t receive code?</span>
-                  <button
-                    type="button"
-                    disabled={isSubmitting || countdown > 0}
-                    onClick={() => void handleSendMobileOtp()}
-                    className="font-bold text-[#53B175] disabled:opacity-75"
-                  >
-                    {countdown > 0
-                      ? `Resend OTP in 00:${String(countdown).padStart(2, '0')}`
-                      : 'Send / Resend OTP'}
-                  </button>
-                </div>
-              </div>
+                    {phoneDigits.replace(/\D/g, '').length >= 10 ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-cta" aria-hidden="true" />
+                    ) : null}
+                  </div>
 
-              {errorMsg ? (
-                <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                  {errorMsg}
-                </p>
-              ) : null}
-              {statusMsg ? (
-                <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
-                  {statusMsg}
-                </p>
-              ) : null}
+                  <div className="grid grid-cols-6 gap-2">
+                    {otpDigits.map((digit, idx) => (
+                      <input
+                        key={idx}
+                        ref={(el) => {
+                          otpRefs.current[idx] = el;
+                        }}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={1}
+                        aria-label={`OTP digit ${idx + 1}`}
+                        value={digit}
+                        onChange={(e) => handleOtpChange(idx, e.target.value)}
+                        className="h-11 rounded-xl border border-line bg-white text-center text-base font-extrabold text-ink focus:border-brand focus:outline-none"
+                      />
+                    ))}
+                  </div>
 
-              <p className="text-center text-[10px] leading-relaxed text-slate-500">
-                By continuing, you agree to OoruLo&apos;s{' '}
-                <span className="font-bold text-[#144d29]">Terms of Service</span> &amp;{' '}
-                <span className="font-bold text-[#144d29]">Privacy Policy</span>
-              </p>
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#144d29] py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0f3b1f] disabled:opacity-60"
-              >
-                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                {otpSent ? 'Verify & Start Shopping' : 'Send OTP & Verify'}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={(e) => void handleEmailAuth(e)} className="mt-4 space-y-3">
-              {emailMode === 'signup' ? (
-                <>
-                  <input
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Full Name"
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#144d29] focus:outline-none"
-                  />
-                  <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-muted">Didn&apos;t receive code?</span>
                     <button
                       type="button"
-                      onClick={() => setAccountType('BUYER')}
-                      className={`rounded-xl border py-2 ${
-                        accountType === 'BUYER'
-                          ? 'border-[#144d29] bg-emerald-50 text-[#144d29]'
-                          : 'border-slate-200 text-slate-600'
-                      }`}
+                      disabled={isSubmitting || countdown > 0}
+                      onClick={() => void handleSendMobileOtp()}
+                      className="font-extrabold text-brand disabled:opacity-60"
                     >
-                      Customer
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAccountType('SELLER')}
-                      className={`rounded-xl border py-2 ${
-                        accountType === 'SELLER'
-                          ? 'border-[#144d29] bg-emerald-50 text-[#144d29]'
-                          : 'border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      Seller / Kirana
+                      {countdown > 0
+                        ? `Resend in 00:${String(countdown).padStart(2, '0')}`
+                        : 'Send / resend OTP'}
                     </button>
                   </div>
-                </>
-              ) : null}
 
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Email address"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#144d29] focus:outline-none"
-              />
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Password"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#144d29] focus:outline-none"
-              />
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-brand text-sm font-extrabold text-white disabled:opacity-60"
+                  >
+                    {isSubmitting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : null}
+                    {otpSent ? 'Verify & start shopping' : 'Send OTP & verify'}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={(e) => void handleEmailAuth(e)} className="space-y-2.5">
+                  {emailMode === 'signup' ? (
+                    <>
+                      <input
+                        type="text"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Full name"
+                        className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:outline-none"
+                      />
+                      <div className="grid grid-cols-2 gap-2 text-xs font-extrabold">
+                        <button
+                          type="button"
+                          onClick={() => setAccountType('BUYER')}
+                          className={`rounded-xl border py-2 ${
+                            accountType === 'BUYER'
+                              ? 'border-brand bg-tint text-brand'
+                              : 'border-line bg-white text-muted'
+                          }`}
+                        >
+                          Customer
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAccountType('SELLER')}
+                          className={`rounded-xl border py-2 ${
+                            accountType === 'SELLER'
+                              ? 'border-brand bg-tint text-brand'
+                              : 'border-line bg-white text-muted'
+                          }`}
+                        >
+                          Staff / Store
+                        </button>
+                      </div>
+                    </>
+                  ) : null}
 
-              {errorMsg ? (
-                <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                  {errorMsg}
-                </p>
-              ) : null}
-              {statusMsg ? (
-                <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
-                  {statusMsg}
-                </p>
-              ) : null}
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Email address"
+                    className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:outline-none"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Password"
+                    className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:outline-none"
+                  />
 
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#144d29] py-3.5 text-sm font-bold text-white shadow-sm hover:bg-[#0f3b1f] disabled:opacity-60"
-              >
-                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                {emailMode === 'signin' ? 'Sign In & Start Shopping' : 'Create Account'}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-brand text-sm font-extrabold text-white disabled:opacity-60"
+                  >
+                    {isSubmitting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : null}
+                    {emailMode === 'signin' ? 'Sign in' : 'Create account'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEmailMode((m) => (m === 'signin' ? 'signup' : 'signin'))
+                    }
+                    className="w-full text-center text-xs font-extrabold text-brand"
+                  >
+                    {emailMode === 'signin'
+                      ? 'New here? Register with email'
+                      : 'Already have an account? Sign in'}
+                  </button>
+                </form>
+              )}
 
               <button
                 type="button"
-                onClick={() =>
-                  setEmailMode((m) => (m === 'signin' ? 'signup' : 'signin'))
-                }
-                className="w-full text-center text-xs font-bold text-[#144d29]"
+                onClick={() => setAuthTab(authTab === 'mobile' ? 'email' : 'mobile')}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-white py-2.5 text-xs font-extrabold text-ink"
               >
-                {emailMode === 'signin'
-                  ? 'New to OoruLo? Register with email'
-                  : 'Already have an account? Sign In'}
+                <MessageCircle className="h-4 w-4 text-cta" aria-hidden="true" />
+                {authTab === 'mobile' ? 'Use email instead' : 'Use mobile OTP instead'}
               </button>
-            </form>
-          )}
-
-          {/* Secondary WhatsApp / Email / Guest actions matching Template 2 */}
-          <div className="mt-3 space-y-2.5">
-            <button
-              type="button"
-              onClick={() => setAuthTab('email')}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-3 text-xs font-bold text-[#181725] transition hover:bg-slate-50"
-            >
-              {authTab === 'mobile' ? (
-                <>
-                  <MessageCircle className="h-4 w-4 text-[#25D366]" aria-hidden="true" />
-                  Login with WhatsApp / Email
-                </>
-              ) : (
-                <>
-                  <Mail className="h-4 w-4 text-[#144d29]" aria-hidden="true" />
-                  Verify with Mobile OTP instead
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={enterStoreAsGuest}
-              className="w-full py-1 text-center text-xs font-semibold text-slate-500 hover:text-[#144d29]"
-            >
-              Continue to Store without signing in &rarr;
-            </button>
-          </div>
+            </div>
+          ) : null}
         </div>
 
-        <p className="mt-4 text-center text-[11px] text-slate-500">
-          Need help?{' '}
+        <div className="mt-6 space-y-2">
           <button
             type="button"
             onClick={enterStoreAsGuest}
-            className="font-bold text-[#144d29]"
+            className="h-11 w-full rounded-xl text-center text-xs font-extrabold text-muted"
           >
-            Contact support
+            Continue to store without signing in →
           </button>
-        </p>
+          <p className="text-center text-[10px] leading-relaxed text-muted">
+            By continuing you agree to Mana Oori&apos;s{' '}
+            <span className="font-extrabold text-brand">Terms of Service</span> &amp;{' '}
+            <span className="font-extrabold text-brand">Privacy Policy</span>.
+          </p>
+        </div>
       </div>
     </div>
   );

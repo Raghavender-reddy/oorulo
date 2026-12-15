@@ -70,11 +70,11 @@ export function HomePage({ forceStoreHome = false }: HomePageProps = {}) {
   if (isLoadingTowns && !resolvedTown) {
     return (
       <div className="space-y-4">
-        <div className="h-14 animate-pulse rounded-2xl bg-slate-200" />
-        <div className="h-36 animate-pulse rounded-2xl bg-emerald-600/20" />
+        <div className="h-14 animate-pulse rounded-2xl bg-white" />
+        <div className="h-36 animate-pulse rounded-2xl bg-brand/20" />
         <div className="grid grid-cols-4 gap-3">
           {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-24 animate-pulse rounded-2xl bg-slate-200" />
+            <div key={n} className="h-24 animate-pulse rounded-2xl bg-white" />
           ))}
         </div>
       </div>
@@ -86,17 +86,17 @@ export function HomePage({ forceStoreHome = false }: HomePageProps = {}) {
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs">
-      <AlertCircle className="mx-auto h-10 w-10 text-emerald-600" aria-hidden="true" />
-      <h1 className="mt-3 text-lg font-bold text-slate-900">No launched towns available yet</h1>
-      <p className="mt-1 text-xs text-slate-600">
+    <div className="rounded-2xl border border-line bg-white p-6 text-center">
+      <AlertCircle className="mx-auto h-10 w-10 text-brand" aria-hidden="true" />
+      <h1 className="mt-3 text-lg font-extrabold text-ink">No launched towns available yet</h1>
+      <p className="mt-1 text-xs text-muted">
         {townsError ?? 'Join the launch waitlist or retry loading active towns.'}
       </p>
       <div className="mt-5 flex justify-center gap-2.5">
         <button
           type="button"
           onClick={() => void refetchTowns()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-extrabold text-white"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           Retry
@@ -104,9 +104,9 @@ export function HomePage({ forceStoreHome = false }: HomePageProps = {}) {
         <button
           type="button"
           onClick={() => setWaitlistOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-line px-4 py-2 text-xs font-extrabold text-ink"
         >
-          <MapPinPlus className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+          <MapPinPlus className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
           Request Town
         </button>
       </div>

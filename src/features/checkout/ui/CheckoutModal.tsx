@@ -77,9 +77,16 @@ const UPI_APPS = [
 export interface CheckoutModalProps {
   readonly isOpen: boolean;
   readonly onClose: () => void;
+  readonly onOrderPlaced?: (order: Order) => void;
+  readonly initialAddress?: { readonly addressLine: string; readonly phone: string };
 }
 
-export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
+export function CheckoutModal({
+  isOpen,
+  onClose,
+  onOrderPlaced,
+  initialAddress,
+}: CheckoutModalProps) {
   const navigate = useNavigate();
   const { user, profile, capabilities, openAuthModal } = useAuth();
   const { activeTown } = useTownContext();
@@ -91,11 +98,11 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   const [selectedUpiApp, setSelectedUpiApp] = useState<'gpay' | 'phonepe' | 'paytm'>('gpay');
   const [deliveryMode, setDeliveryMode] = useState<'express' | 'schedule'>('express');
   const [instruction, setInstruction] = useState<string>('leave-at-door');
-  const [editingAddress, setEditingAddress] = useState(false);
-  const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [addressTouched, setAddressTouched] = useState(false);
-  const [buyerPhone, setBuyerPhone] = useState(profile?.phone ?? '');
-  const [phoneTouched, setPhoneTouched] = useState(false);
+  const [editingAddress, setEditingAddress] = useState(!!initialAddress);
+  const [deliveryAddress, setDeliveryAddress] = useState(initialAddress?.addressLine ?? '');
+  const [addressTouched, setAddressTouched] = useState(!!initialAddress);
+  const [buyerPhone, setBuyerPhone] = useState(initialAddress?.phone ?? profile?.phone ?? '');
+  const [phoneTouched, setPhoneTouched] = useState(!!initialAddress);
   const [savedAddresses, setSavedAddresses] = useState<BuyerAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [saveAddressChecked, setSaveAddressChecked] = useState(false);
@@ -375,6 +382,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
       setPlacedOrder(orderObj);
       clearCart();
       setDrawerOpen(false);
+      onOrderPlaced?.(orderObj);
       void analyticsTracker.track('order_placed', {
         userId: user!.id,
         townId: shop.townId,
@@ -430,7 +438,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
         role="dialog"
         aria-modal="true"
         aria-label="Order accepted"
-        className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 sm:items-center sm:p-4"
+        className="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 p-0 sm:items-center sm:p-4"
       >
         <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl">
           <div className="flex justify-end">
@@ -438,7 +446,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               type="button"
               onClick={resetAndClose}
               aria-label="Close order confirmation"
-              className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100"
+              className="rounded-full p-1.5 text-muted hover:bg-tint"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -454,30 +462,30 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
             <h2 className="mt-5 text-xl font-extrabold text-[var(--color-brand)]">
               Your Order has been accepted
             </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-              Order <span className="font-bold text-slate-900">#{placedOrder.order_number}</span>{' '}
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">
+              Order <span className="font-bold text-ink">#{placedOrder.order_number}</span>{' '}
               from {shopName} is confirmed for 15-min express delivery.
             </p>
           </div>
 
           <div className="mt-5 space-y-3.5">
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+            <div className="rounded-2xl border border-line bg-bg p-3.5 text-xs text-ink">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-900">{shopName}</span>
+                <span className="font-bold text-ink">{shopName}</span>
                 <span className="font-extrabold text-[var(--color-cta)]">
                   {formatPaiseToInr(placedOrder.total_paise)} ({placedOrder.payment_method})
                 </span>
               </div>
               {placedOrder.service_slot ? (
-                <p className="mt-1 font-medium text-slate-800">
+                <p className="mt-1 font-medium text-ink">
                   Slot: {placedOrder.service_slot}
                 </p>
               ) : null}
             </div>
 
             {placedOrder.payment_method !== 'COD' && upiLinks && upiId ? (
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 text-center">
-                <p className="text-xs font-bold text-slate-900">
+              <div className="rounded-2xl border border-brand/20 bg-tint/50 p-4 text-center">
+                <p className="text-xs font-bold text-ink">
                   Pay {formatPaiseToInr(placedOrder.total_paise)} directly to {shopName}
                 </p>
                 <div className="mt-3 inline-block rounded-xl bg-white p-3 shadow-xs">
@@ -494,7 +502,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   <button
                     type="button"
                     onClick={() => void handleCopyUpi()}
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+                    className="inline-flex items-center gap-1 rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink"
                   >
                     <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                     {copiedUpi ? 'Copied!' : upiId}
@@ -510,14 +518,14 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                     ? 'Submitted — awaiting payment verification'
                     : 'I initiated payment in my UPI app'}
                 </button>
-                <p className="mt-1.5 text-[10px] text-slate-500">
+                <p className="mt-1.5 text-[10px] text-muted">
                   Opening a UPI app initiates payment; confirmation is finalized upon verification.
                 </p>
               </div>
             ) : null}
 
             {user ? (
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-center">
+              <div className="rounded-2xl border border-line bg-bg p-3 text-center">
                 <button
                   type="button"
                   onClick={async () => {
@@ -532,7 +540,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   Enable Live Order &amp; Delivery Alerts
                 </button>
                 {pushPromptMsg ? (
-                  <p className="mt-1 text-[11px] text-slate-600">{pushPromptMsg}</p>
+                  <p className="mt-1 text-[11px] text-muted">{pushPromptMsg}</p>
                 ) : null}
               </div>
             ) : null}
@@ -554,7 +562,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-800"
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white py-2.5 text-xs font-bold text-ink"
               >
                 <MessageCircle className="h-3.5 w-3.5 text-[var(--color-cta)]" aria-hidden="true" />
                 WhatsApp Slip
@@ -562,7 +570,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               <Link
                 to="/orders"
                 onClick={resetAndClose}
-                className="flex items-center justify-center rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-800"
+                className="flex items-center justify-center rounded-xl border border-line bg-white py-2.5 text-xs font-bold text-ink"
               >
                 All Orders
               </Link>
@@ -582,24 +590,24 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
       role="dialog"
       aria-modal="true"
       aria-label="Checkout"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 p-0 sm:items-center sm:p-4"
     >
-      <div className="flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-[#f5faf7] shadow-2xl sm:rounded-3xl">
+      <div className="flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-bg shadow-2xl sm:rounded-3xl">
         {/* Template C Top Header */}
-        <header className="flex items-center justify-between border-b border-slate-100 bg-white px-4 py-3.5">
+        <header className="flex items-center justify-between border-b border-line bg-white px-4 py-3.5">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={resetAndClose}
               aria-label="Back from checkout"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-ink hover:bg-tint"
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </button>
             <div>
-              <h2 className="text-base font-extrabold text-slate-900">Checkout</h2>
-              <p className="text-[11px] font-medium text-slate-500">
-                {totals.itemCount} {totals.itemCount === 1 ? 'Item' : 'Items'} • 15 MINS Delivery
+              <h2 className="text-base font-extrabold text-ink">Delivery &amp; payment</h2>
+              <p className="text-[11px] font-medium text-muted">
+                {totals.itemCount} {totals.itemCount === 1 ? 'Item' : 'Items'} • 100% hub delivery
               </p>
             </div>
           </div>
@@ -615,15 +623,15 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
           className="flex-1 space-y-3.5 overflow-y-auto p-4"
         >
           {/* Address Card */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+          <div className="rounded-2xl border border-line bg-white p-3.5 shadow-2xs">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-cta)]" aria-hidden="true" />
                 <div>
-                  <p className="text-xs font-extrabold text-slate-900">
+                  <p className="text-xs font-extrabold text-ink">
                     Home • {deliveryAddress}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
+                  <p className="mt-0.5 text-[11px] text-muted">
                     {activeTown?.name ?? 'Green Park Colony'},{' '}
                     {activeTown?.state ?? 'Telangana'} • Near Main Road
                   </p>
@@ -639,23 +647,23 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
             </div>
 
             {editingAddress ? (
-              <div className="mt-3 space-y-2 border-t border-slate-100 pt-2.5">
+              <div className="mt-3 space-y-2 border-t border-line pt-2.5">
                 {savedAddresses.length > 0 ? (
                   <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
                     {savedAddresses.map((addr) => (
                       <div
                         key={addr.id}
-                        className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px]"
+                        className="flex shrink-0 items-center gap-1 rounded-xl border border-line bg-bg px-2.5 py-1 text-[11px]"
                       >
                         <button type="button" onClick={() => handleSelectSavedAddress(addr)}>
                           <span className="font-bold">{addr.label}: </span>
-                          <span className="text-slate-600">{addr.address_line}</span>
+                          <span className="text-muted">{addr.address_line}</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleDeleteSavedAddress(addr.id)}
                           aria-label={`Delete ${addr.label}`}
-                          className="text-slate-400 hover:text-rose-600"
+                          className="text-muted hover:text-rose-600"
                         >
                           <Trash2 className="h-3 w-3" aria-hidden="true" />
                         </button>
@@ -674,7 +682,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                     setDeliveryAddress(e.target.value);
                   }}
                   placeholder="House/Flat, Street, Landmark"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
+                  className="w-full rounded-xl border border-line px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
                 />
                 <input
                   type="tel"
@@ -685,14 +693,14 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                     setBuyerPhone(e.target.value);
                   }}
                   placeholder="10-digit mobile number"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
+                  className="w-full rounded-xl border border-line px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
                 />
               </div>
             ) : null}
 
-            <div className="mt-2.5 flex items-center gap-1.5 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
-              <Clock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-              Rider can reach in <span className="font-bold text-slate-900">15 mins</span>
+            <div className="mt-2.5 flex items-center gap-1.5 border-t border-line pt-2 text-[11px] text-muted">
+              <Clock className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+              Rider can reach in <span className="font-bold text-ink">15 mins</span>
             </div>
           </div>
 
@@ -704,7 +712,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               className={`relative rounded-2xl border p-3 text-left transition ${
                 deliveryMode === 'express'
                   ? 'border-[var(--color-cta)] bg-white shadow-2xs'
-                  : 'border-slate-200 bg-white/80'
+                  : 'border-line bg-white/80'
               }`}
             >
               {deliveryMode === 'express' ? (
@@ -712,11 +720,11 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   <Check className="h-3 w-3" aria-hidden="true" />
                 </span>
               ) : null}
-              <p className="flex items-center gap-1 text-xs font-extrabold text-slate-900">
+              <p className="flex items-center gap-1 text-xs font-extrabold text-ink">
                 <Zap className="h-3.5 w-3.5 fill-amber-400 text-amber-500" aria-hidden="true" />
                 Express Delivery
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-slate-500">In 15 MINS</p>
+              <p className="mt-0.5 text-[11px] font-medium text-muted">In 15 MINS</p>
               <p className="mt-1 text-[10px] font-bold text-[var(--color-cta)]">
                 FREE Delivery • Savings of ₹19
               </p>
@@ -728,14 +736,14 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               className={`rounded-2xl border p-3 text-left transition ${
                 deliveryMode === 'schedule'
                   ? 'border-[var(--color-cta)] bg-white shadow-2xs'
-                  : 'border-slate-200 bg-white/80'
+                  : 'border-line bg-white/80'
               }`}
             >
-              <p className="flex items-center gap-1 text-xs font-extrabold text-slate-900">
-                <CalendarClock className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+              <p className="flex items-center gap-1 text-xs font-extrabold text-ink">
+                <CalendarClock className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
                 Schedule Later
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-slate-500">Choose time slot</p>
+              <p className="mt-0.5 text-[11px] font-medium text-muted">Choose time slot</p>
             </button>
           </div>
 
@@ -744,7 +752,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               aria-label="Choose time slot"
               value={serviceSlot}
               onChange={(e) => setServiceSlot(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[var(--color-brand)] focus:outline-none"
+              className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink focus:border-[var(--color-brand)] focus:outline-none"
             >
               {SERVICE_SLOTS.map((slot) => (
                 <option key={slot} value={slot}>
@@ -756,7 +764,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
 
           {/* Delivery Instructions */}
           <div>
-            <p className="mb-2 text-xs font-extrabold text-slate-900">Delivery Instructions</p>
+            <p className="mb-2 text-xs font-extrabold text-ink">Delivery Instructions</p>
             <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
               {DELIVERY_INSTRUCTIONS.map((item) => {
                 const Icon = item.icon;
@@ -769,7 +777,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                     className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold transition ${
                       active
                         ? 'border-[var(--color-cta)] bg-[var(--color-tint)] text-[var(--color-brand)]'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        : 'border-line bg-white text-ink hover:bg-bg'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -781,11 +789,11 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
           </div>
 
           {/* Select Payment Method */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-            <h3 className="text-xs font-extrabold text-slate-900">Select Payment Method</h3>
+          <div className="rounded-2xl border border-line bg-white p-3.5 shadow-2xs">
+            <h3 className="text-xs font-extrabold text-ink">Select Payment Method</h3>
 
-            <div className="mt-2.5 overflow-hidden rounded-xl border border-slate-200">
-              <div className="flex items-center gap-1.5 border-b border-slate-100 bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-800">
+            <div className="mt-2.5 overflow-hidden rounded-xl border border-line">
+              <div className="flex items-center gap-1.5 border-b border-line bg-bg px-3 py-2 text-[11px] font-bold text-ink">
                 <Zap className="h-3.5 w-3.5 fill-amber-400 text-amber-500" aria-hidden="true" />
                 Instant UPI • One-Tap Pay
               </div>
@@ -802,9 +810,9 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                         setPaymentMethod('UPI_INTENT');
                         setSelectedUpiApp(app.id);
                       }}
-                      className="flex w-full items-center justify-between px-3 py-2.5 text-left hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                      className="flex w-full items-center justify-between px-3 py-2.5 text-left hover:bg-bg disabled:cursor-not-allowed disabled:opacity-45"
                     >
-                      <span className="flex items-center gap-2.5 text-xs font-bold text-slate-900">
+                      <span className="flex items-center gap-2.5 text-xs font-bold text-ink">
                         <span className={`h-3 w-3 rounded-full ${app.dot}`} />
                         {app.label} {!upiEnabled ? '(Disabled)' : ''}
                       </span>
@@ -812,7 +820,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                         className={`flex h-4 w-4 items-center justify-center rounded-full border ${
                           selected
                             ? 'border-[var(--color-cta)] bg-[var(--color-cta)] text-white'
-                            : 'border-slate-300 bg-white'
+                            : 'border-line bg-white'
                         }`}
                       >
                         {selected ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
@@ -825,17 +833,17 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   type="button"
                   disabled={!upiEnabled}
                   onClick={() => setPaymentMethod('UPI_QR')}
-                  className="flex w-full items-center justify-between px-3 py-2.5 text-left hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                  className="flex w-full items-center justify-between px-3 py-2.5 text-left hover:bg-bg disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  <span className="flex items-center gap-2.5 text-xs font-bold text-slate-900">
-                    <QrCode className="h-4 w-4 text-slate-600" aria-hidden="true" />
+                  <span className="flex items-center gap-2.5 text-xs font-bold text-ink">
+                    <QrCode className="h-4 w-4 text-muted" aria-hidden="true" />
                     Pay with any UPI App {!upiEnabled ? '(Disabled)' : ''}
                   </span>
                   <span
                     className={`flex h-4 w-4 items-center justify-center rounded-full border ${
                       paymentMethod === 'UPI_QR'
                         ? 'border-[var(--color-cta)] bg-[var(--color-cta)] text-white'
-                        : 'border-slate-300 bg-white'
+                        : 'border-line bg-white'
                     }`}
                   >
                     {paymentMethod === 'UPI_QR' ? (
@@ -846,7 +854,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               </div>
             </div>
 
-            <p className="mt-3 text-[11px] font-bold text-slate-600">Other Payment Methods</p>
+            <p className="mt-3 text-[11px] font-bold text-muted">Other Payment Methods</p>
             <div className="mt-1.5 grid grid-cols-1 gap-2">
               <button
                 type="button"
@@ -855,15 +863,15 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 className={`flex items-center gap-2 rounded-xl border p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
                   paymentMethod === 'COD'
                     ? 'border-[var(--color-cta)] bg-[var(--color-tint)]'
-                    : 'border-slate-200 hover:bg-slate-50'
+                    : 'border-line hover:bg-bg'
                 }`}
               >
-                <Wallet className="h-4 w-4 shrink-0 text-slate-700" aria-hidden="true" />
+                <Wallet className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" />
                 <div>
-                  <p className="text-xs font-bold text-slate-900">
+                  <p className="text-xs font-bold text-ink">
                     Cash on Delivery {!codEnabled ? '(Currently Disabled)' : ''}
                   </p>
-                  <p className="text-[10px] text-slate-500">
+                  <p className="text-[10px] text-muted">
                     {codEnabled
                       ? 'Pay via cash or UPI at your doorstep'
                       : 'Cash on Delivery has been temporarily disabled by Admin'}
@@ -874,11 +882,11 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
           </div>
 
           {/* Bill Breakdown */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-xs text-slate-600 shadow-2xs">
+          <div className="rounded-2xl border border-line bg-white p-3.5 text-xs text-muted shadow-2xs">
             <div className="space-y-1.5">
               <div className="flex justify-between">
                 <span>Item Subtotal</span>
-                <span className="font-semibold text-slate-900">
+                <span className="font-semibold text-ink">
                   {formatPaiseToInr(totals.subtotalPaise)}
                 </span>
               </div>
@@ -896,7 +904,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   </span>
                 </div>
               ) : null}
-              <div className="flex justify-between border-t border-dashed border-slate-200 pt-2 text-sm font-extrabold text-slate-900">
+              <div className="flex justify-between border-t border-dashed border-line pt-2 text-sm font-extrabold text-ink">
                 <span>Grand Total</span>
                 <span>{formatPaiseToInr(grandTotalPaise)}</span>
               </div>
@@ -904,7 +912,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
           </div>
 
           {!user && !hasTemplateItems ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center text-xs text-amber-900">
+            <div className="rounded-xl border border-gold bg-gold/30 p-3 text-center text-xs text-ink">
               Sign in with your mobile or email to place live orders.{' '}
               <button
                 type="button"
@@ -917,17 +925,17 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
           ) : null}
 
           {errorMsg ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+            <div className="rounded-xl border border-error/25 bg-error-bg p-3 text-xs text-error">
               {errorMsg}
             </div>
           ) : null}
         </form>
 
         {/* Sticky Bottom Pay Bar */}
-        <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between gap-3 border-t border-line bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <div>
-            <p className="text-[11px] font-medium text-slate-500">To Pay</p>
-            <p className="text-lg font-extrabold leading-tight text-slate-900">
+            <p className="text-[11px] font-medium text-muted">To Pay</p>
+            <p className="text-lg font-extrabold leading-tight text-ink">
               {formatPaiseToInr(grandTotalPaise)}
             </p>
             <p className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--color-cta)]">
@@ -948,7 +956,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 : `Pay ${formatPaiseToInr(grandTotalPaise)} via UPI`}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </span>
-            <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-wide text-emerald-100">
+            <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-wide text-white/80">
               <Lock className="h-2.5 w-2.5" aria-hidden="true" />
               100% SECURE PAYMENTS • <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
             </span>

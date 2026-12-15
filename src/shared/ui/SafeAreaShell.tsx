@@ -15,9 +15,9 @@ export function SafeAreaShell({
   children,
 }: SafeAreaShellProps) {
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-dvh flex-col bg-bg text-ink">
       {header ? (
-        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+        <header className="sticky top-0 z-40 border-b border-line bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
           {header}
         </header>
       ) : (
@@ -36,7 +36,7 @@ export function SafeAreaShell({
       </main>
 
       {bottomBar ? (
-        <footer className="sticky bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <footer className="sticky bottom-0 z-40 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
           {bottomBar}
         </footer>
       ) : (

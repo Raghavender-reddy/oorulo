@@ -9,6 +9,9 @@ import {
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal, WorkspaceSwitcherModal, useAuth } from '@/features/auth';
 import { computeCartTotals, useCartStore } from '@/features/cart';
+import { CartPage } from '@/features/customer-flow/ui/CartPage';
+import { AddressPage } from '@/features/customer-flow/ui/AddressPage';
+import { LocationCheckPage } from '@/features/customer-flow/ui/LocationCheckPage';
 import { PwaInstallBanner } from '@/features/pwa-install';
 import { WaitlistModal, useTownContext } from '@/features/town-discovery';
 import { HomePage } from '@/pages/HomePage';
@@ -54,7 +57,6 @@ function BottomNavBar() {
   const { capabilities, visibleNavPages, activeWorkspace } = useAuth();
   const cartItems = useCartStore((state) => state.items);
   const cartShop = useCartStore((state) => state.shop);
-  const setDrawerOpen = useCartStore((state) => state.setDrawerOpen);
   const totals = computeCartTotals(cartItems, cartShop);
 
   const discoverPath = activeTown ? `/t/${activeTown.slug}` : '/home';
@@ -70,6 +72,7 @@ function BottomNavBar() {
     location.pathname.startsWith('/restaurant/') ||
     (onTownRoute && viewParam === 'food');
   const isOrders = location.pathname.startsWith('/orders');
+  const isCart = location.pathname === '/cart';
   const isHome = onTownRoute && !isFood;
   const isSeller = location.pathname.startsWith('/seller');
   const isAdmin = location.pathname.startsWith('/town-admin');
@@ -99,8 +102,8 @@ function BottomNavBar() {
     {
       key: 'cart',
       label: 'Cart',
-      active: false,
-      onClick: () => setDrawerOpen(true),
+      active: isCart,
+      onClick: () => navigate('/cart'),
       icon: ShoppingBag,
       pillText:
         totals.itemCount > 0
@@ -193,12 +196,15 @@ export function AppRouter() {
   const isOnboardingRoute =
     location.pathname.startsWith('/welcome') ||
     location.pathname.startsWith('/login') ||
+    location.pathname.startsWith('/location') ||
     (location.pathname === '/' && !isAuthLoading && !user && !welcomeEntered);
 
   const isStoreDiscoveryRoute =
     !isOnboardingRoute &&
     (location.pathname === '/' ||
       location.pathname === '/home' ||
+      location.pathname === '/cart' ||
+      location.pathname === '/address' ||
       location.pathname.startsWith('/orders') ||
       location.pathname.startsWith('/restaurant/') ||
       (location.pathname.startsWith('/t/') && !location.pathname.includes('/shop/')));
@@ -210,6 +216,7 @@ export function AppRouter() {
           <Route path="/" element={<HomePage />} />
           <Route path="/welcome" element={<WelcomePage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/location" element={<LocationCheckPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       ) : (
@@ -228,6 +235,8 @@ export function AppRouter() {
             <Route path="/home" element={<HomePage forceStoreHome />} />
             <Route path="/t/:townSlug" element={<TownHomePage />} />
             <Route path="/t/:townSlug/shop/:shopSlug" element={<ShopDetailPage />} />
+            <Route path="/cart" element={<CartPage />} />
+            <Route path="/t/:townSlug/address" element={<AddressPage />} />
             <Route path="/restaurant/:restaurantSlug" element={<RestaurantMenuPage />} />
             <Route path="/saved" element={<SavedPage />} />
             <Route path="/orders" element={<OrdersPage />} />
@@ -249,6 +258,7 @@ export function AppRouter() {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/welcome" element={<WelcomePage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/location" element={<LocationCheckPage />} />
             <Route
               path="/ui-kit"
               element={import.meta.env.DEV || isSuperAdmin ? <UiKitPage /> : <Navigate to="/" replace />}

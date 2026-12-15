@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ArrowLeft, MapPinPlus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { Town } from '@/entities/town';
+import { CustomerFlow } from '@/features/customer-flow/ui/CustomerFlow';
 import { useTownContext } from '@/features/town-discovery';
 import { townRepository } from '@/shared/config/container';
 import { NotFoundError } from '@/shared/lib/result';
-import { DiscoveryFeed } from '@/widgets/DiscoveryFeed';
 
 export interface TownHomePageProps {
   readonly townOverride?: Town;
@@ -15,7 +15,6 @@ export interface TownHomePageProps {
 export function TownHomePage({ townOverride }: TownHomePageProps = {}) {
   const { townSlug = '' } = useParams<{ townSlug: string }>();
   const { selectTown, distanceKm, setWaitlistOpen } = useTownContext();
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
 
   const townQuery = useQuery({
     queryKey: ['towns', 'by-slug', townSlug],
@@ -35,18 +34,25 @@ export function TownHomePage({ townOverride }: TownHomePageProps = {}) {
   useEffect(() => {
     if (town) {
       selectTown(town, distanceKm);
-      setSelectedCategory('All');
     }
   }, [town, selectTown, distanceKm]);
 
   if (!townOverride && townQuery.isLoading) {
     return (
-      <div className="space-y-4">
-        <div className="h-56 animate-pulse rounded-3xl bg-emerald-600/25" />
-        <div className="grid grid-cols-4 gap-3">
-          {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="aspect-square animate-pulse rounded-2xl bg-slate-200" />
-          ))}
+      <div className="min-h-[calc(100dvh-5rem)] bg-bg pb-24">
+        <div className="h-[104px] animate-pulse rounded-b-[26px] bg-brand" />
+        <div className="mx-auto max-w-[430px] space-y-4 px-4 pt-4">
+          <div className="h-11 animate-pulse rounded-[14px] bg-gold/60" />
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="h-[104px] animate-pulse rounded-[22px] bg-[#DDF3CF]" />
+            <div className="h-[104px] animate-pulse rounded-[22px] bg-[#EADFF7]" />
+          </div>
+          <div className="h-[134px] animate-pulse rounded-[24px] bg-white" />
+          <div className="grid grid-cols-4 gap-2.5">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="aspect-square animate-pulse rounded-2xl bg-white" />
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -55,42 +61,36 @@ export function TownHomePage({ townOverride }: TownHomePageProps = {}) {
   if ((!townOverride && townQuery.error) || !town) {
     const isNotFound = townQuery.error instanceof NotFoundError;
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs">
-        <AlertCircle className="mx-auto h-10 w-10 text-emerald-600" aria-hidden="true" />
-        <h1 className="mt-3 text-xl font-bold text-slate-900">
-          {isNotFound ? `Town "${townSlug}" isn't live yet` : 'Could not load town details'}
+      <div className="rounded-2xl border border-line bg-white p-6 text-center">
+        <AlertCircle className="mx-auto h-10 w-10 text-brand" aria-hidden="true" />
+        <h1 className="mt-3 text-xl font-extrabold text-ink">
+          {isNotFound ? `We are not in ${townSlug || 'your area'} yet` : 'Could not load town details'}
         </h1>
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-muted">
           {townQuery.error instanceof Error
             ? townQuery.error.message
-            : 'Please pick one of our launched towns or request launch for your area.'}
+            : 'We deliver only within 5 km of our town hub. Tell us where you are.'}
         </p>
         <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
           <Link
             to="/"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Browse Launched Towns
+            Back to home
           </Link>
           <button
             type="button"
             onClick={() => setWaitlistOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-extrabold text-ink"
           >
-            <MapPinPlus className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-            Join Waitlist
+            <MapPinPlus className="h-4 w-4 text-brand" aria-hidden="true" />
+            Tell me when you arrive
           </button>
         </div>
       </div>
     );
   }
 
-  return (
-    <DiscoveryFeed
-      town={town}
-      selectedCategory={selectedCategory}
-      onSelectCategory={setSelectedCategory}
-    />
-  );
+  return <CustomerFlow town={town} />;
 }
