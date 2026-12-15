@@ -330,7 +330,6 @@ export function DiscoveryFeed({
   });
 
   const listings = [...liveListings, ...matchingTemplateListings];
-  const listingShopIds = new Set(liveListings.map((item) => item.shop_id));
   const showCollectionsSection =
     !isCollectionsMode &&
     !isSearchMode &&
