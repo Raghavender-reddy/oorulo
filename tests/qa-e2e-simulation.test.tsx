@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -458,7 +458,11 @@ describe('OoruLo Automated QA, Geo Accuracy & Cross-Role Wiring', () => {
       );
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /^Orders$/i }));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: /Admin sections/i })).getByRole('button', {
+        name: /^Orders$/i,
+      }),
+    );
     fireEvent.click(await screen.findByRole('button', { name: /^Confirm$/i }));
     await waitFor(() => {
       expect(rpcCalls).toContainEqual(

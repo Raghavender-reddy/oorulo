@@ -115,12 +115,12 @@ describe('OoruLo Screens — Role-Based Access & Functionality', () => {
     setRole(['CUSTOMER']);
 
     const workspaces = [
-      { ui: <AdminWorkspacePage />, title: 'OoruLo Admin Workspace' },
-      { ui: <InventoryWorkspacePage />, title: 'OoruLo Inventory Workspace' },
-      { ui: <WarehouseWorkspacePage />, title: 'OoruLo Warehouse Operations' },
-      { ui: <DeliveryWorkspacePage />, title: 'OoruLo Delivery Fleet Workspace' },
-      { ui: <SupportDeskPage />, title: 'OoruLo Customer Support Desk' },
-      { ui: <FinanceWorkspacePage />, title: 'OoruLo Finance & Reconciliation' },
+      { ui: <AdminWorkspacePage />, title: 'Mana Oori Admin Workspace' },
+      { ui: <InventoryWorkspacePage />, title: 'Mana Oori Inventory Workspace' },
+      { ui: <WarehouseWorkspacePage />, title: 'Mana Oori Warehouse Operations' },
+      { ui: <DeliveryWorkspacePage />, title: 'Mana Oori Delivery Fleet Workspace' },
+      { ui: <SupportDeskPage />, title: 'Mana Oori Customer Support Desk' },
+      { ui: <FinanceWorkspacePage />, title: 'Mana Oori Finance & Reconciliation' },
     ];
 
     for (const ws of workspaces) {

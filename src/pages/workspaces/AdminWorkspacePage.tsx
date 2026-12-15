@@ -830,7 +830,11 @@ export function AdminWorkspacePage() {
         badgeText="Admin"
       />
 
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div
+        role="group"
+        aria-label="Admin sections"
+        className="flex gap-1.5 overflow-x-auto pb-1"
+      >
         {tabs.map((t) => {
           const Icon = t.icon;
           return (

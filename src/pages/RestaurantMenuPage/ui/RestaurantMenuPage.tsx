@@ -23,6 +23,7 @@ import { formatPaiseToInr } from '@/shared/lib/format';
 import {
   TEMPLATE_RESTAURANTS,
   TEMPLATE_RESTAURANT_MENU_ITEMS,
+  isFoodRestaurantCategory,
   restaurantMenuToNearbyListings,
 } from '@/shared/lib/martCategories';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
@@ -66,24 +67,33 @@ export function RestaurantMenuPage() {
 
   const liveRestaurantQuery = useQuery({
     queryKey: ['restaurant-menu', restaurantSlug, resolvedTown?.id],
-    enabled: Boolean(restaurantSlug && isSupabaseConfigured()),
+    enabled: Boolean(resolvedTown && isSupabaseConfigured()),
     queryFn: async () => {
+      if (!resolvedTown) return null;
       const client = getSupabaseClient();
-      const { data: shopRow } = await client
+      // Phase A hub model: restaurants are food listings owned by the
+      // town-local Oorulo hub shop, not separate third-party shops.
+      const { data: shopRow, error: shopError } = await client
         .from('shops')
         .select('id, town_id, name, slug, address_line, phone_whatsapp, upi_id, is_open')
-        .eq('slug', restaurantSlug!)
-        .eq('kind', 'RESTAURANT')
+        .eq('town_id', resolvedTown.id)
+        .eq('is_hub', true)
+        .is('deleted_at', null)
         .maybeSingle();
+      if (shopError) throw shopError;
       if (!shopRow) return null;
       const typedShop = shopRow as DbShopRow;
-      const { data: menuRows } = await client
+      const { data: menuRows, error: menuError } = await client
         .from('listings')
         .select('id, title, description, category, price_paise, mrp_paise, unit_label, stock_qty, image_url, is_available')
         .eq('shop_id', typedShop.id)
         .eq('is_available', true)
         .order('title', { ascending: true });
-      return { shop: typedShop, menu: (menuRows ?? []) as DbMenuListingRow[] };
+      if (menuError) throw menuError;
+      const menu = ((menuRows ?? []) as DbMenuListingRow[]).filter((row) =>
+        isFoodRestaurantCategory(row.category),
+      );
+      return { shop: typedShop, menu };
     },
   });
 
@@ -91,19 +101,9 @@ export function RestaurantMenuPage() {
     TEMPLATE_RESTAURANTS.find((r) => r.slug === restaurantSlug) ?? TEMPLATE_RESTAURANTS[0]!;
 
   const liveShop = liveRestaurantQuery.data?.shop ?? null;
-  const restaurant = liveShop
-    ? {
-        slug: liveShop.slug,
-        name: liveShop.name,
-        cuisine: 'Partner Restaurant • Freshly Prepared',
-        rating: 4.5,
-        etaMins: 25,
-        addressLine: liveShop.address_line,
-        offerText: liveShop.is_open ? 'Accepting Orders' : 'Currently Closed',
-      }
-    : templateRestaurant;
+  const liveMenu = liveRestaurantQuery.data?.menu ?? [];
 
-  if (!restaurant || !resolvedTown) {
+  if (!resolvedTown) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
         Loading restaurant menu...
@@ -111,20 +111,47 @@ export function RestaurantMenuPage() {
     );
   }
 
-  const menuListings =
-    liveRestaurantQuery.data && liveRestaurantQuery.data.menu.length > 0
-      ? liveRestaurantQuery.data.menu.map((m) => ({
-          id: m.id,
-          title: m.title,
-          description: m.description ?? '',
-          category: m.category,
-          price_paise: m.price_paise,
-          mrp_paise: m.mrp_paise,
-          unit_label: m.unit_label ?? '1 plate',
-          stock_qty: m.stock_qty > 0 ? m.stock_qty : 20,
-          image_url: m.image_url,
-        }))
-      : restaurantMenuToNearbyListings(templateRestaurant, resolvedTown);
+  if (isSupabaseConfigured() && liveRestaurantQuery.isPending) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+        Loading restaurant menu...
+      </div>
+    );
+  }
+
+  if (isSupabaseConfigured() && liveRestaurantQuery.isFetched && !liveShop) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+        Hot food is not available in {resolvedTown.name} yet. Please check back soon.
+      </div>
+    );
+  }
+
+  const restaurant = liveShop
+    ? {
+        slug: liveShop.slug,
+        name: liveShop.name,
+        cuisine: 'Mana Oori Kitchen • Freshly Prepared',
+        rating: 4.5,
+        etaMins: 25,
+        addressLine: liveShop.address_line,
+        offerText: liveShop.is_open ? 'Accepting Orders' : 'Currently Closed',
+      }
+    : templateRestaurant;
+
+  const menuListings = liveShop
+    ? liveMenu.map((m) => ({
+        id: m.id,
+        title: m.title,
+        description: m.description ?? '',
+        category: m.category,
+        price_paise: m.price_paise,
+        mrp_paise: m.mrp_paise,
+        unit_label: m.unit_label ?? '1 plate',
+        stock_qty: m.stock_qty > 0 ? m.stock_qty : 20,
+        image_url: m.image_url,
+      }))
+    : restaurantMenuToNearbyListings(templateRestaurant, resolvedTown);
 
   const rawMenu = TEMPLATE_RESTAURANT_MENU_ITEMS.filter(
     (m) => m.restaurantSlug === restaurant.slug,
@@ -175,7 +202,7 @@ export function RestaurantMenuPage() {
 
           <span className="inline-flex items-center gap-1 rounded-full bg-[#e6f6ec] px-3 py-1 text-[11px] font-extrabold text-[#144d29]">
             <UtensilsCrossed className="h-3 w-3" aria-hidden="true" />
-            Partner Restaurant
+            Mana Oori Kitchen
           </span>
         </div>
 
@@ -237,6 +264,12 @@ export function RestaurantMenuPage() {
         <p className="text-[11px] font-extrabold tracking-wider text-slate-600 uppercase">
           MENU ({filteredMenu.length} DISHES)
         </p>
+
+        {liveShop && liveMenu.length === 0 ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+            Our kitchen menu for {resolvedTown.name} is being prepared. Please check back soon.
+          </div>
+        ) : null}
 
         {filteredMenu.map((dish) => {
           const raw = rawMenu.find((m) => m.id === dish.id);

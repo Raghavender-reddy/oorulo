@@ -442,7 +442,7 @@ describe('Each OoruLo Role — Logged-In Functional Execution', () => {
     loginAs(['CUSTOMER_SUPPORT']);
     const { unmount } = renderWithQuery(<SupportDeskPage />);
     fireEvent.click(await screen.findByText(/Missing tomato bag/i));
-    fireEvent.change(screen.getByPlaceholderText(/Reply as OoruLo Support/i), {
+    fireEvent.change(screen.getByPlaceholderText(/Reply as Mana Oori Support/i), {
       target: { value: 'Replacement dispatched' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Send/i }));
