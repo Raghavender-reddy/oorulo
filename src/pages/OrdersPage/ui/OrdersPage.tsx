@@ -22,6 +22,7 @@ import { useTownContext } from '@/features/town-discovery';
 import { orderRepository, paymentGateway } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
+import { SectionLoader } from '@/shared/ui/Spinner';
 import { LiveOrderTrackingCard } from './LiveOrderTrackingCard';
 
 interface SubstitutionRow {
@@ -533,11 +534,7 @@ export function OrdersPage() {
 
       <section className="space-y-3">
         {ordersQuery.isLoading ? (
-          <div className="space-y-2.5">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="h-28 animate-pulse rounded-2xl bg-white" />
-            ))}
-          </div>
+          <SectionLoader label="Loading your orders…" />
         ) : orders.length === 0 ? (
           <div className="rounded-2xl border border-line bg-white p-8 text-center">
             <Package className="mx-auto h-9 w-9 text-brand/40" aria-hidden="true" />

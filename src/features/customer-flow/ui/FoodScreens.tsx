@@ -4,6 +4,7 @@ import type { Town } from '@/entities/town';
 import type { ShopConflictPrompt } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import { SectionLoader } from '@/shared/ui/Spinner';
 import { useStorefront } from '../model/useStorefront';
 import {
   AddControl,
@@ -94,11 +95,7 @@ export function RestaurantsScreen({ town }: { readonly town: Town }) {
             {chip ? `${chip} near you` : 'Popular dishes'}
           </h2>
           {store.isLoading ? (
-            <div className="space-y-2">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="h-20 animate-pulse rounded-2xl bg-white" />
-              ))}
-            </div>
+            <SectionLoader label="Loading dishes…" />
           ) : dishes.length > 0 ? (
             <div className="rounded-2xl border border-line bg-white px-3">
               {dishes.map((item) => (
@@ -157,11 +154,7 @@ export function FoodMenuScreen({ town }: { readonly town: Town; readonly restaur
         </div>
 
         {store.isLoading ? (
-          <div className="space-y-2">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="h-24 animate-pulse rounded-2xl bg-white" />
-            ))}
-          </div>
+          <SectionLoader label="Loading menu…" />
         ) : store.food.length > 0 ? (
           <div className="space-y-2">
             {store.food.map((item) => {

@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react';
 import { useAuth } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { TownHomePage } from '@/pages/TownHomePage';
-import { WELCOME_SEEN_KEY, WelcomePage } from '@/pages/WelcomePage';
+import { WelcomePage } from '@/pages/WelcomePage';
+import { PageLoader } from '@/shared/ui/Spinner';
 
 export interface HomePageProps {
   readonly forceStoreHome?: boolean;
@@ -15,7 +16,7 @@ export interface HomePageProps {
  * "Get Started" / "Browse OoruLo store", then loads their resolved town store home.
  */
 export function HomePage({ forceStoreHome = false }: HomePageProps = {}) {
-  const { user, profile, isLoading: isAuthLoading } = useAuth();
+  const { profile, isLoading: isAuthLoading } = useAuth();
   const {
     launchedTowns,
     isLoadingTowns,
@@ -29,13 +30,6 @@ export function HomePage({ forceStoreHome = false }: HomePageProps = {}) {
   } = useTownContext();
 
   const attemptedAutoGeo = useRef(false);
-
-  let welcomeAlreadyEntered = false;
-  try {
-    welcomeAlreadyEntered = sessionStorage.getItem(WELCOME_SEEN_KEY) === '1';
-  } catch {
-    welcomeAlreadyEntered = false;
-  }
 
   const preferredTown = profile?.preferred_town_id
     ? launchedTowns.find((t) => t.id === profile.preferred_town_id) ?? null
@@ -63,20 +57,14 @@ export function HomePage({ forceStoreHome = false }: HomePageProps = {}) {
     void resolveFromGps();
   }, [supabaseConfigured, isAuthLoading, preferredTown, activeTown, resolveFromGps]);
 
-  if (!forceStoreHome && !isAuthLoading && !user && !welcomeAlreadyEntered) {
+  if (!forceStoreHome) {
     return <WelcomePage />;
   }
 
-  if (isLoadingTowns && !resolvedTown) {
+  if (isAuthLoading || (isLoadingTowns && !resolvedTown)) {
     return (
-      <div className="space-y-4">
-        <div className="h-14 animate-pulse rounded-2xl bg-white" />
-        <div className="h-36 animate-pulse rounded-2xl bg-brand/20" />
-        <div className="grid grid-cols-4 gap-3">
-          {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-24 animate-pulse rounded-2xl bg-white" />
-          ))}
-        </div>
+      <div className="rounded-2xl border border-line bg-white">
+        <PageLoader label="Loading your town…" />
       </div>
     );
   }

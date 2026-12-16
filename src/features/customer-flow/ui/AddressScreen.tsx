@@ -1,6 +1,5 @@
 import {
   Clock,
-  Loader2,
   MapPin,
   Navigation,
 } from 'lucide-react';
@@ -17,6 +16,7 @@ import { CheckoutModal } from '@/features/checkout';
 import { orderRepository } from '@/shared/config/container';
 import { getFreshDeviceFix } from '@/shared/lib/deviceLocation';
 import { isSupabaseConfigured, getSupabaseClient } from '@/shared/lib/supabase';
+import { Spinner } from '@/shared/ui/Spinner';
 import {
   CustomerScreen,
   PrimaryButton,
@@ -223,11 +223,7 @@ export function AddressScreen({ town }: { readonly town: Town }) {
 
         <div className="space-y-2">
           <PrimaryButton disabled={submitting} onClick={() => void saveAddress()}>
-            {submitting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              'Save and continue'
-            )}
+            {submitting ? <Spinner size="sm" /> : 'Save and continue'}
           </PrimaryButton>
           <SecondaryButton onClick={() => navigate(`/t/${town.slug}`)}>
             Back to store

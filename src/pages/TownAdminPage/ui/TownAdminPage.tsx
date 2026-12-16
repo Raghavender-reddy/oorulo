@@ -5,6 +5,7 @@ import { useAuth } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { analyticsTracker, shopRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { PageLoader, SectionLoader } from '@/shared/ui/Spinner';
 
 export function TownAdminPage() {
   const { user, openAuthModal } = useAuth();
@@ -108,7 +109,11 @@ export function TownAdminPage() {
         </div>
       ) : null}
 
-      {summaryQuery.error ? (
+      {summaryQuery.isLoading ? (
+        <div className="rounded-2xl border border-slate-200 bg-white">
+          <PageLoader label="Loading town analytics…" />
+        </div>
+      ) : summaryQuery.error ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-900">
           <p className="font-bold">Admin access required</p>
           <p className="mt-1">
@@ -154,6 +159,9 @@ export function TownAdminPage() {
         </h2>
 
         <div className="space-y-2.5">
+          {shopsQuery.isLoading ? (
+            <SectionLoader label="Loading shops…" />
+          ) : null}
           {shops.map((shop) => (
             <div
               key={shop.id}

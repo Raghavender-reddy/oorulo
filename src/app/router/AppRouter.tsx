@@ -28,7 +28,7 @@ import { SupportPage } from '@/pages/SupportPage/ui/SupportPage';
 import { TownAdminPage } from '@/pages/TownAdminPage';
 import { TownHomePage } from '@/pages/TownHomePage';
 import { UiKitPage } from '@/pages/UiKitPage';
-import { WELCOME_SEEN_KEY, WelcomePage } from '@/pages/WelcomePage';
+import { WelcomePage } from '@/pages/WelcomePage';
 import { AdminWorkspacePage } from '@/pages/workspaces/AdminWorkspacePage';
 import { DeliveryWorkspacePage } from '@/pages/workspaces/DeliveryWorkspacePage';
 import { FinanceWorkspacePage } from '@/pages/workspaces/FinanceWorkspacePage';
@@ -40,6 +40,7 @@ import { formatPaiseToInr } from '@/shared/lib/format';
 import { SafeAreaShell } from '@/shared/ui/SafeAreaShell';
 import { CartDrawer, StickyBasketBar } from '@/widgets/CartDrawer';
 import { Navbar } from '@/widgets/Navbar';
+import { GlobalLoadingIndicator } from './GlobalLoadingIndicator';
 
 interface NavTabItem {
   readonly key: string;
@@ -183,21 +184,14 @@ function BottomNavBar() {
 
 export function AppRouter() {
   const location = useLocation();
-  const { user, capabilities, isLoading: isAuthLoading } = useAuth();
+  const { capabilities, isLoading: isAuthLoading } = useAuth();
   const isSuperAdmin = capabilities.roles.includes('SUPER_ADMIN');
 
-  let welcomeEntered = false;
-  try {
-    welcomeEntered = sessionStorage.getItem(WELCOME_SEEN_KEY) === '1';
-  } catch {
-    welcomeEntered = false;
-  }
-
   const isOnboardingRoute =
+    location.pathname === '/' ||
     location.pathname.startsWith('/welcome') ||
     location.pathname.startsWith('/login') ||
-    location.pathname.startsWith('/location') ||
-    (location.pathname === '/' && !isAuthLoading && !user && !welcomeEntered);
+    location.pathname.startsWith('/location');
 
   const isStoreDiscoveryRoute =
     !isOnboardingRoute &&
@@ -267,6 +261,9 @@ export function AppRouter() {
           </Routes>
         </SafeAreaShell>
       )}
+      {location.pathname !== '/' ? (
+        <GlobalLoadingIndicator extraLoading={isAuthLoading} />
+      ) : null}
       <AuthModal />
       <WorkspaceSwitcherModal />
       <WaitlistModal />

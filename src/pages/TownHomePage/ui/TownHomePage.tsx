@@ -7,6 +7,7 @@ import { CustomerFlow } from '@/features/customer-flow/ui/CustomerFlow';
 import { useTownContext } from '@/features/town-discovery';
 import { townRepository } from '@/shared/config/container';
 import { NotFoundError } from '@/shared/lib/result';
+import { PageLoader } from '@/shared/ui/Spinner';
 
 export interface TownHomePageProps {
   readonly townOverride?: Town;
@@ -40,20 +41,7 @@ export function TownHomePage({ townOverride }: TownHomePageProps = {}) {
   if (!townOverride && townQuery.isLoading) {
     return (
       <div className="min-h-[calc(100dvh-5rem)] bg-bg pb-24">
-        <div className="h-[104px] animate-pulse rounded-b-[26px] bg-brand" />
-        <div className="mx-auto max-w-[430px] space-y-4 px-4 pt-4">
-          <div className="h-11 animate-pulse rounded-[14px] bg-gold/60" />
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="h-[104px] animate-pulse rounded-[22px] bg-[#DDF3CF]" />
-            <div className="h-[104px] animate-pulse rounded-[22px] bg-[#EADFF7]" />
-          </div>
-          <div className="h-[134px] animate-pulse rounded-[24px] bg-white" />
-          <div className="grid grid-cols-4 gap-2.5">
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="aspect-square animate-pulse rounded-2xl bg-white" />
-            ))}
-          </div>
-        </div>
+        <PageLoader className="min-h-[55dvh]" label="Loading town…" />
       </div>
     );
   }

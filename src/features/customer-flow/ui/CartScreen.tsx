@@ -5,6 +5,7 @@ import type { Town } from '@/entities/town';
 import { computeCartTotals, useCartStore, type CartItem } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import { SectionLoader } from '@/shared/ui/Spinner';
 import { useStorefront } from '../model/useStorefront';
 import {
   CustomerScreen,
@@ -43,6 +44,17 @@ export function CartScreen({ town }: { readonly town: Town }) {
             body="Add groceries or food to start."
             action={<PrimaryButton onClick={goShopping}>Start shopping</PrimaryButton>}
           />
+        </div>
+      </CustomerScreen>
+    );
+  }
+
+  if (store.isLoading) {
+    return (
+      <CustomerScreen>
+        <ScreenHeader title="Your cart" subtitle={`${totals.itemCount} ${totals.itemCount === 1 ? 'item' : 'items'}`} />
+        <div className="px-4 py-4">
+          <SectionLoader label="Loading cart…" />
         </div>
       </CustomerScreen>
     );

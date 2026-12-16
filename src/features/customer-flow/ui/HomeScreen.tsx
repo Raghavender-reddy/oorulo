@@ -5,6 +5,7 @@ import type { ShopConflictPrompt } from '@/features/cart';
 import { useTownContext } from '@/features/town-discovery';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import { SectionLoader } from '@/shared/ui/Spinner';
 import { STOREFRONT_CATEGORIES } from '../model/storefrontCategories';
 import { useStorefront } from '../model/useStorefront';
 import {
@@ -166,11 +167,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
           </SectionTitle>
 
           {store.isLoading ? (
-            <div className="space-y-2">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="h-20 animate-pulse rounded-2xl bg-white" />
-              ))}
-            </div>
+            <SectionLoader label="Loading today’s savings…" />
           ) : savings.length > 0 ? (
             <div className="rounded-2xl border border-line bg-white px-3">
               {savings.map((item) => (

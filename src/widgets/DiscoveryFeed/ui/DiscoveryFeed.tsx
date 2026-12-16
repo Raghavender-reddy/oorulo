@@ -43,6 +43,7 @@ import {
   resolveProductImageUrl,
 } from '@/shared/lib/productImages';
 import { MART_CATEGORIES } from '@/shared/lib/martCategories';
+import { SectionLoader } from '@/shared/ui/Spinner';
 import {
   TEMPLATE_GROCERY_SPECS,
   buildTemplateListings,
@@ -1488,11 +1489,7 @@ export function DiscoveryFeed({
         </div>
 
         {listingsQuery.isLoading ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-44 animate-pulse rounded-2xl bg-slate-100" />
-            ))}
-          </div>
+          <SectionLoader label="Loading items…" />
         ) : listings.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <ShoppingBag className="mx-auto h-9 w-9 text-slate-300" aria-hidden="true" />

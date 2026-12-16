@@ -4,6 +4,7 @@ import type { Town } from '@/entities/town';
 import { useCartStore, type ShopConflictPrompt } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import { SectionLoader } from '@/shared/ui/Spinner';
 import { useStorefront } from '../model/useStorefront';
 import {
   AddControl,
@@ -49,9 +50,7 @@ export function ProductScreen({
       <CustomerScreen>
         <ScreenHeader title="Product" />
         <div className="space-y-3 p-4">
-          <div className="h-56 animate-pulse rounded-3xl bg-white" />
-          <div className="h-6 w-2/3 animate-pulse rounded bg-white" />
-          <div className="h-4 w-1/3 animate-pulse rounded bg-white" />
+          <SectionLoader label="Loading product…" />
         </div>
       </CustomerScreen>
     );

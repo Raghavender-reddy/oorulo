@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Spinner } from '@/shared/ui/Spinner';
 import { useAuth } from '../model/AuthProvider';
 import { SignInFailScreen } from './SignInFailScreen';
 import { StaffSignInSheet } from './StaffSignInSheet';
@@ -298,11 +299,7 @@ function BusySheet() {
   return (
     <SheetShell label="Signing you in">
       <div className="flex flex-col items-center gap-3 p-5">
-        <span
-          role="img"
-          aria-label="Loading"
-          className="inline-block h-11 w-11 shrink-0 animate-spin rounded-full border-4 border-[#D5EAE8] border-t-[#006D6F] motion-reduce:animate-none"
-        />
+        <Spinner size="lg" />
         <b className="text-base font-bold">Signing you in…</b>
       </div>
     </SheetShell>

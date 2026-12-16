@@ -39,6 +39,7 @@ import {
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
+import { PageLoader, SectionLoader } from '@/shared/ui/Spinner';
 
 // Partner restaurants can accept/reject and mark preparing; fleet riders handle OUT_FOR_DELIVERY & DELIVERED.
 const NEXT_SELLER_STATUSES: Record<OrderStatus, readonly OrderStatus[]> = {
@@ -235,6 +236,14 @@ export function SellerDashboardPage() {
         >
           Register / Sign In
         </button>
+      </div>
+    );
+  }
+
+  if (ownedShopsQuery.isLoading) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white">
+        <PageLoader label="Loading partner portal…" />
       </div>
     );
   }
@@ -850,7 +859,9 @@ export function SellerDashboardPage() {
       {/* TAB 2: Live Seller Order Board (Template F) */}
       {activeShop && activeTab === 'orders' ? (
         <section className="space-y-3.5">
-          {stageOrders.length === 0 ? (
+          {shopOrdersQuery.isLoading ? (
+            <SectionLoader label="Loading orders…" />
+          ) : stageOrders.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-extrabold text-slate-900">
@@ -1225,7 +1236,11 @@ export function SellerDashboardPage() {
           </form>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            {listings.map((item) => {
+            {shopListingsQuery.isLoading ? (
+              <SectionLoader label="Loading catalogue…" className="sm:col-span-2" />
+            ) : null}
+            {!shopListingsQuery.isLoading &&
+              listings.map((item) => {
               const isEditing = editingListingId === item.id;
               return (
                 <div

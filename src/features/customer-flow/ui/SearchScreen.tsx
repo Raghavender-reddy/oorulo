@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Town } from '@/entities/town';
 import type { ShopConflictPrompt } from '@/features/cart';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
+import { SectionLoader } from '@/shared/ui/Spinner';
 import { useStorefront } from '../model/useStorefront';
 import {
   buildConflictPrompt,
@@ -73,7 +74,9 @@ export function SearchScreen({ town }: { readonly town: Town }) {
           />
         </div>
 
-        {normalized.length === 0 ? (
+        {store.isLoading ? (
+          <SectionLoader label="Loading products…" />
+        ) : normalized.length === 0 ? (
           <section className="space-y-2.5">
             <p className="text-[11px] font-extrabold tracking-wider text-muted uppercase">Trending</p>
             <div className="flex flex-wrap gap-2">
@@ -91,7 +94,7 @@ export function SearchScreen({ town }: { readonly town: Town }) {
           </section>
         ) : null}
 
-        {normalized.length > 0 && results.length > 0 ? (
+        {!store.isLoading && normalized.length > 0 && results.length > 0 ? (
           <div className="rounded-2xl border border-line bg-white px-3">
             {results.map((item) => (
               <ProductRow
@@ -104,7 +107,7 @@ export function SearchScreen({ town }: { readonly town: Town }) {
           </div>
         ) : null}
 
-        {normalized.length >= 2 && results.length === 0 ? (
+        {!store.isLoading && normalized.length >= 2 && results.length === 0 ? (
           <EmptyState
             title={`No results for “${query.trim()}”`}
             body="We may still be able to source it. Send a request to the store."

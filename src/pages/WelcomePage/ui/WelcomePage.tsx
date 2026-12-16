@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
+import { Spinner } from '@/shared/ui/Spinner';
 
 export const WELCOME_SEEN_KEY = 'oorulo_welcome_entered_v1';
 
@@ -57,11 +58,7 @@ export function WelcomePage() {
       <span className="text-[14px] leading-[normal] font-medium">
         Grocery and food, delivered home
       </span>
-      <span
-        role="img"
-        aria-label="Loading"
-        className="inline-block h-[34px] w-[34px] shrink-0 animate-spin rounded-full border-4 border-[#D5EAE8] border-t-[#006D6F] motion-reduce:animate-none"
-      />
+      <Spinner />
     </Link>
   );
 }

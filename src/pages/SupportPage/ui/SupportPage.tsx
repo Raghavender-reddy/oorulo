@@ -3,6 +3,7 @@ import { Headphones, MessageSquarePlus, Send } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { SectionLoader, Spinner } from '@/shared/ui/Spinner';
 
 interface SupportTicketRow {
   readonly id: string;
@@ -187,7 +188,9 @@ export function SupportPage() {
 
       <div className="space-y-2">
         <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500">Your Tickets</h2>
-        {tickets.length === 0 ? (
+        {ticketsQuery.isLoading ? (
+          <SectionLoader label="Loading tickets…" />
+        ) : tickets.length === 0 ? (
           <p className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-500">
             No support tickets yet.
           </p>
@@ -212,6 +215,12 @@ export function SupportPage() {
 
               {selectedTicketId === t.id ? (
                 <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+                  {messagesQuery.isLoading ? (
+                    <div className="flex items-center justify-center gap-2 py-2 text-[11px] font-semibold text-slate-500" role="status">
+                      <Spinner size="sm" />
+                      <span>Loading messages…</span>
+                    </div>
+                  ) : null}
                   {(messagesQuery.data ?? []).map((m) => (
                     <div
                       key={m.id}

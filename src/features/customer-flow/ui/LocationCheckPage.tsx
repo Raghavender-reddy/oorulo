@@ -1,7 +1,8 @@
-import { Check, Loader2, MapPin, MapPinOff, Navigation, Settings } from 'lucide-react';
+import { Check, MapPin, MapPinOff, Navigation, Settings } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTownContext } from '@/features/town-discovery';
+import { Spinner } from '@/shared/ui/Spinner';
 import { PrimaryButton, SecondaryButton } from './kit';
 
 type Phase = 'intro' | 'locating' | 'inside' | 'outside' | 'denied' | 'gps_off';
@@ -99,7 +100,7 @@ export function LocationCheckPage() {
         {phase === 'locating' ? (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-full bg-tint text-brand">
-              <Loader2 className="h-7 w-7 animate-spin" aria-hidden="true" />
+              <Spinner />
             </span>
             <h1 className="mt-4 text-xl font-extrabold text-ink">Finding your location…</h1>
             <p className="mt-1.5 max-w-xs text-sm text-muted">
