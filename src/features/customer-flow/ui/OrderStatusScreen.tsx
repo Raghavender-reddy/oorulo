@@ -153,27 +153,18 @@ export function OrderStatusScreen({
       ) : (
         <>
           {stageDerived === 'waiting' && order && (
-            <WaitingState
-              order={order}
-              total={total}
-              navigate={navigate}
-            />
+            <WaitingState total={total} navigate={navigate} />
           )}
           {stageDerived === 'confirmed' && order && (
             <ConfirmedState
               order={order}
-              total={total}
               hasFood={hasFood}
               navigate={navigate}
               orderId={orderIdResolved}
             />
           )}
           {stageDerived === 'tracking' && order && (
-            <TrackingState
-              order={order}
-              total={total}
-              hasFood={hasFood}
-            />
+            <TrackingState order={order} hasFood={hasFood} />
           )}
           {stageDerived === 'upi-door' && (
             <UpiDoorState total={total} />
@@ -191,7 +182,7 @@ export function OrderStatusScreen({
             <DeliveredState total={total} hasFood={hasFood} />
           )}
           {stageDerived === 'cancelled' && (
-            <CancelledState total={total} />
+            <CancelledState />
           )}
           {stageDerived === 'too-late' && (
             <TooLateState />
@@ -215,7 +206,7 @@ export function OrderStatusScreen({
             />
           )}
           {stageDerived === 'problem-sent' && (
-            <ProblemSentState total={total} />
+            <ProblemSentState />
           )}
           {stageDerived === 'not-completed' && (
             <NotCompletedState />
@@ -228,11 +219,9 @@ export function OrderStatusScreen({
 
 /* ---------- waiting for confirmation ---------- */
 function WaitingState({
-  order,
   total,
   navigate,
 }: {
-  readonly order: Order;
   readonly total: string;
   readonly navigate: (to: string) => void;
 }) {
@@ -303,13 +292,11 @@ function WaitingState({
 /* ---------- order confirmed ---------- */
 function ConfirmedState({
   order,
-  total,
   hasFood,
   navigate,
   orderId,
 }: {
   readonly order: Order;
-  readonly total: string;
   readonly hasFood: boolean;
   readonly navigate: (to: string) => void;
   readonly orderId: string;
@@ -636,7 +623,7 @@ function DeliveredState({ total, hasFood }: { readonly total: string; readonly h
 }
 
 /* ---------- cancelled ---------- */
-function CancelledState({ total }: { readonly total: string }) {
+function CancelledState() {
   return (
     <div className="space-y-4 px-4 py-4 text-center">
       <X className="mx-auto h-8 w-8 text-error" aria-hidden="true" />
@@ -827,7 +814,7 @@ function ReportProblemState({
 }
 
 /* ---------- problem sent ---------- */
-function ProblemSentState({ total }: { readonly total: string }) {
+function ProblemSentState() {
   return (
     <div className="space-y-4 px-4 py-4 text-center">
       <CheckCircle2 className="mx-auto h-8 w-8 text-brand" aria-hidden="true" />
