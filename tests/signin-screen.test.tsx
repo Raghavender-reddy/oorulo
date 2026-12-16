@@ -129,7 +129,7 @@ describe('R_SignIn — Mana Oori Google sign-in', () => {
     });
   });
 
-  it('shows an error and never a success state when Google sign-in fails', async () => {
+  it('moves to R_SignInFail instead of a success state when Google sign-in fails', async () => {
     authState.signInWithGoogle.mockResolvedValue('Google did not respond.');
     renderLogin();
 
@@ -137,13 +137,28 @@ describe('R_SignIn — Mana Oori Google sign-in', () => {
       screen.getByRole('button', { name: 'Continue with Google' }),
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Google did not respond.',
-    );
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Could not sign you in',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Google did not respond. Your details are safe.'),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('dialog', { name: 'Signing you in' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Signed in')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Continue with Google' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(
+      screen.getByRole('button', { name: 'Continue with Google' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Could not sign you in')).not.toBeInTheDocument();
   });
 
   it('shows the cancelled notice for an access-denied OAuth redirect', async () => {
