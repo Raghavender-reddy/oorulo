@@ -26,6 +26,7 @@ import {
 } from '@/shared/config/container';
 import { formatMetersToKm, formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import { PageLoader, SectionLoader } from '@/shared/ui/Spinner';
 
 export function ShopDetailPage() {
   const { townSlug = '', shopSlug = '' } = useParams<{ townSlug: string; shopSlug: string }>();
@@ -96,9 +97,8 @@ export function ShopDetailPage() {
 
   if (townQuery.isLoading || shopQuery.isLoading) {
     return (
-      <div className="space-y-4">
-        <div className="h-48 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-        <div className="h-32 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+      <div className="rounded-2xl border border-line bg-white">
+        <PageLoader label="Loading store…" />
       </div>
     );
   }
@@ -237,14 +237,7 @@ export function ShopDetailPage() {
         </h2>
 
         {listingsQuery.isLoading ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {[1, 2, 3, 4].map((n) => (
-              <div
-                key={n}
-                className="h-32 animate-pulse rounded-2xl border border-slate-200 bg-white"
-              />
-            ))}
-          </div>
+          <SectionLoader label="Loading catalogue…" />
         ) : listings.length === 0 ? (
           <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
             No active items listed in this shop yet.

@@ -3,7 +3,6 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  Loader2,
   MapPin,
   Phone,
   X,
@@ -13,6 +12,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Order } from '@/entities/order';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
+import { Spinner } from '@/shared/ui/Spinner';
 import { CustomerScreen, ScreenHeader } from './kit';
 
 type OrderStage =
@@ -133,8 +133,8 @@ export function OrderStatusScreen({
       />
 
       {isLoading ? (
-        <div className="px-4 py-8 text-center">
-          <Loader2 className="mx-auto h-8 w-8 animate-spin text-brand" aria-hidden="true" />
+        <div role="status" className="flex flex-col items-center px-4 py-8 text-center">
+          <Spinner />
           <p className="mt-3 text-xs text-muted">Loading order…</p>
         </div>
       ) : errorMsg ? (

@@ -9,7 +9,6 @@ import {
   Globe,
   History,
   ImagePlus,
-  Loader2,
   PackagePlus,
   RotateCcw,
   ScanBarcode,
@@ -28,6 +27,7 @@ import {
 } from '@/shared/lib/barcodeLookup';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { parseBulkProductCsv } from '@/shared/lib/inventory';
+import { SectionLoader, Spinner } from '@/shared/ui/Spinner';
 import { MART_CATEGORIES } from '@/shared/lib/martCategories';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
@@ -1037,7 +1037,9 @@ export function InventoryWorkspacePage() {
             </div>
           ) : null}
 
-          {filteredRows.length === 0 ? (
+          {inventoryQuery.isLoading ? (
+            <SectionLoader label="Loading inventory…" />
+          ) : filteredRows.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
               No matching inventory items. Tap <strong>Add Product</strong> or <strong>Scan Barcode</strong> to stock your central warehouse.
             </div>
@@ -1342,7 +1344,7 @@ export function InventoryWorkspacePage() {
                 onClick={() => void handleWebSearch()}
                 className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
               >
-                {webSearching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+                {webSearching ? <Spinner size="sm" /> : <Search className="h-3.5 w-3.5" />}
                 Search Web
               </button>
             </div>
@@ -1535,7 +1537,9 @@ export function InventoryWorkspacePage() {
 
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-[280px,1fr]">
             <div className="space-y-1.5">
-              {(stockCountsQuery.data ?? []).length === 0 ? (
+              {stockCountsQuery.isLoading ? (
+                <SectionLoader label="Loading stock counts…" />
+              ) : (stockCountsQuery.data ?? []).length === 0 ? (
                 <p className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-500">
                   No stock counts yet.
                 </p>
@@ -1580,6 +1584,9 @@ export function InventoryWorkspacePage() {
                     </button>
                   </div>
                   <div className="max-h-[28rem] space-y-1.5 overflow-y-auto pr-1">
+                    {countItemsQuery.isLoading ? (
+                      <SectionLoader label="Loading count sheet…" />
+                    ) : null}
                     {(countItemsQuery.data ?? []).map((item) => (
                       <div
                         key={item.id}
@@ -1630,6 +1637,9 @@ export function InventoryWorkspacePage() {
 
       {tab === 'movements' ? (
         <div className="space-y-2">
+          {movementsQuery.isLoading ? (
+            <SectionLoader label="Loading stock movements…" />
+          ) : null}
           {(movementsQuery.data ?? []).map((m) => (
             <div
               key={m.id}

@@ -11,6 +11,7 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { BarcodeScannerModal } from '@/features/barcode-scanner/ui/BarcodeScannerModal';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { SectionLoader, Spinner } from '@/shared/ui/Spinner';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
 const CENTRAL_WAREHOUSE_ID = 'e1000000-0000-4000-8000-000000000001';
@@ -79,7 +80,10 @@ function PickItemLine({ item }: { readonly item: PickItemRow }) {
           {firstBatch.take_qty}
         </p>
       ) : batchesQuery.isLoading ? (
-        <p className="text-[10px] text-slate-400">Checking batches…</p>
+        <span className="inline-flex items-center gap-1 text-[10px] text-slate-400">
+          <Spinner size="sm" />
+          Checking batches…
+        </span>
       ) : (
         <p className="text-[10px] font-semibold text-amber-600">No batch available</p>
       )}
@@ -300,7 +304,9 @@ export function WarehouseWorkspacePage() {
 
       {tab === 'queue' ? (
         <div className="space-y-2.5">
-          {activeTasks.length === 0 ? (
+          {tasksQuery.isLoading || (activeTasks.length > 0 && pickItemsQuery.isLoading) ? (
+            <SectionLoader label="Loading pick & pack queue…" />
+          ) : activeTasks.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
               <PackageCheck className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
               No active pick &amp; pack tasks in queue right now.
@@ -409,6 +415,7 @@ export function WarehouseWorkspacePage() {
       {tab === 'receiving' ? (
         <form onSubmit={handleGoodsReceive} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
           <h2 className="text-sm font-extrabold text-slate-900">Goods Receiving &amp; Batch Verification</h2>
+          {variantsQuery.isLoading ? <SectionLoader label="Loading product variants…" /> : null}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <select
               required
@@ -454,7 +461,9 @@ export function WarehouseWorkspacePage() {
 
       {tab === 'history' ? (
         <div className="space-y-2">
-          {handedOverTasks.length === 0 ? (
+          {tasksQuery.isLoading ? (
+            <SectionLoader label="Loading staff history…" />
+          ) : handedOverTasks.length === 0 ? (
             <p className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
               No completed handovers yet.
             </p>

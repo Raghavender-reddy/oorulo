@@ -32,6 +32,7 @@ import {
   runQaScenario,
 } from '@/features/qa-simulation/model/qaRunner';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
+import { SectionLoader } from '@/shared/ui/Spinner';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
 type QaTab = 'categories' | 'scenarios' | 'matrix' | 'history';
@@ -810,7 +811,9 @@ export function QaWorkspacePage() {
       {/* TAB 4: Execution History */}
       {tab === 'history' ? (
         <div className="space-y-2">
-          {(historyQuery.data ?? []).length === 0 ? (
+          {historyQuery.isLoading ? (
+            <SectionLoader label="Loading execution history…" />
+          ) : (historyQuery.data ?? []).length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
               No QA execution history saved yet. Tap <strong>Run All Tests</strong> to record a run.
             </div>

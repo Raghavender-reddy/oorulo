@@ -5,6 +5,7 @@ import { useAuth } from '@/features/auth';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { isBalancedJournal } from '@/shared/lib/inventory';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { SectionLoader } from '@/shared/ui/Spinner';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
 type FinanceTab = 'payments' | 'settlements' | 'refunds' | 'journals';
@@ -291,7 +292,9 @@ export function FinanceWorkspacePage() {
 
       {tab === 'payments' ? (
         <div className="space-y-2">
-          {payments.length === 0 ? (
+          {paymentsQuery.isLoading ? (
+            <SectionLoader label="Loading payments…" />
+          ) : payments.length === 0 ? (
             <p className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
               No payment transactions recorded yet.
             </p>
@@ -318,7 +321,9 @@ export function FinanceWorkspacePage() {
 
       {tab === 'settlements' ? (
         <div className="space-y-2">
-          {(settlementsQuery.data ?? []).length === 0 ? (
+          {settlementsQuery.isLoading ? (
+            <SectionLoader label="Loading rider settlements…" />
+          ) : (settlementsQuery.data ?? []).length === 0 ? (
             <p className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
               No daily rider cash settlements recorded yet.
             </p>
@@ -383,6 +388,9 @@ export function FinanceWorkspacePage() {
 
       {tab === 'refunds' ? (
         <div className="space-y-2">
+          {refundsQuery.isLoading ? (
+            <SectionLoader label="Loading refunds…" />
+          ) : null}
           {(refundsQuery.data ?? []).map((r) => {
             const isSelfRequested = r.requested_by === user.id;
             return (
@@ -457,6 +465,9 @@ export function FinanceWorkspacePage() {
             </button>
           </form>
           <div className="space-y-2">
+            {journalsQuery.isLoading ? (
+              <SectionLoader label="Loading journals…" />
+            ) : null}
             {(journalsQuery.data ?? []).map((j) => (
               <div
                 key={j.id}

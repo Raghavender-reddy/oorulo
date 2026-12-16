@@ -1,5 +1,6 @@
 import { Navigate } from 'react-router-dom';
 import { useTownContext } from '@/features/town-discovery';
+import { PageLoader } from '@/shared/ui/Spinner';
 import { CartScreen } from '../ui/CartScreen';
 
 /**
@@ -14,8 +15,7 @@ export function CartPage() {
     if (isLoadingTowns) {
       return (
         <div className="space-y-3 p-4">
-          <div className="h-12 animate-pulse rounded-2xl bg-white" />
-          <div className="h-40 animate-pulse rounded-2xl bg-white" />
+          <PageLoader label="Loading cart…" />
         </div>
       );
     }

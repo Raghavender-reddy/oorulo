@@ -22,6 +22,7 @@ import { useAuth } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { SectionLoader } from '@/shared/ui/Spinner';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
 type AdminTab =
@@ -919,9 +920,7 @@ export function AdminWorkspacePage() {
           </div>
 
           {alertsQuery.isLoading ? (
-            <p className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-500">
-              Scanning open alerts…
-            </p>
+            <SectionLoader label="Scanning open alerts…" />
           ) : (alertsQuery.data ?? []).length === 0 ? (
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-center">
               <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600" />
@@ -992,6 +991,9 @@ export function AdminWorkspacePage() {
 
       {tab === 'services' ? (
         <div className="space-y-2.5">
+          {servicesQuery.isLoading ? (
+            <SectionLoader label="Loading services…" />
+          ) : null}
           {services.map((s) => (
             <div
               key={s.id}
@@ -1019,6 +1021,9 @@ export function AdminWorkspacePage() {
 
       {tab === 'catalog' ? (
         <div className="space-y-4">
+          {categoriesQuery.isLoading || brandsQuery.isLoading || productsQuery.isLoading || listingsQuery.isLoading ? (
+            <SectionLoader label="Loading catalog…" />
+          ) : null}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
               <h2 className="text-sm font-extrabold text-slate-900">Categories</h2>
@@ -1369,6 +1374,9 @@ export function AdminWorkspacePage() {
 
       {tab === 'orders' ? (
         <div className="space-y-2">
+          {ordersQuery.isLoading ? (
+            <SectionLoader label="Loading orders…" />
+          ) : null}
           {(ordersQuery.data ?? []).map((o) => (
             <div
               key={o.id}
@@ -1430,6 +1438,9 @@ export function AdminWorkspacePage() {
 
       {tab === 'platform' ? (
         <div className="space-y-3">
+          {paymentConfigQuery.isLoading || bannersQuery.isLoading ? (
+            <SectionLoader label="Loading platform settings…" />
+          ) : null}
           <form onSubmit={saveRadiusConfig} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
             <h2 className="text-sm font-extrabold text-slate-900">PostGIS Serviceability &amp; Platform Config</h2>
             <p className="text-[11px] text-slate-500">
@@ -1589,6 +1600,9 @@ export function AdminWorkspacePage() {
 
       {tab === 'roles' ? (
         <div className="space-y-3">
+          {usersQuery.isLoading || rolesQuery.isLoading || assignmentsQuery.isLoading ? (
+            <SectionLoader label="Loading users and roles…" />
+          ) : null}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
             <h2 className="text-sm font-extrabold text-slate-900">Assign Staff / Multi-Role Access</h2>
             <form onSubmit={assignRole} className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -1693,6 +1707,9 @@ export function AdminWorkspacePage() {
             </button>
           </form>
           <div className="space-y-2">
+            {couponsQuery.isLoading ? (
+              <SectionLoader label="Loading coupons…" />
+            ) : null}
             {(couponsQuery.data ?? []).map((c) => (
               <div
                 key={c.id}
@@ -1723,6 +1740,9 @@ export function AdminWorkspacePage() {
 
       {tab === 'reports' ? (
         <div className="space-y-3">
+          {reportQuery.isLoading ? (
+            <SectionLoader label="Loading business report…" />
+          ) : null}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
             <h2 className="text-sm font-extrabold text-slate-900">Business Report</h2>
             <div className="flex flex-wrap items-end gap-2">
@@ -1814,6 +1834,9 @@ export function AdminWorkspacePage() {
 
       {tab === 'audit' ? (
         <div className="space-y-2">
+          {auditQuery.isLoading ? (
+            <SectionLoader label="Loading audit logs…" />
+          ) : null}
           {(auditQuery.data ?? []).map((a) => (
             <div
               key={a.id}

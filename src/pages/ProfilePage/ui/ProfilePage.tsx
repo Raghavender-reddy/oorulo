@@ -18,6 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth, WORKSPACE_ROUTES, type WorkspaceMode } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { SectionLoader } from '@/shared/ui/Spinner';
 import { KitListRow, KitPrimaryButton, KitSecondaryButton } from '@/shared/ui/uiKit';
 
 interface SavedAddress {
@@ -53,6 +54,7 @@ export function ProfilePage() {
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
 
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
+  const [addressesLoading, setAddressesLoading] = useState(false);
   const [addressMsg, setAddressMsg] = useState<string | null>(null);
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [addrLabel, setAddrLabel] = useState('Home');
@@ -86,14 +88,17 @@ export function ProfilePage() {
   const loadAddresses = useCallback(async () => {
     if (!user) {
       setAddresses([]);
+      setAddressesLoading(false);
       return;
     }
+    setAddressesLoading(true);
     const { data, error } = await getSupabaseClient()
       .from('buyer_addresses')
       .select('id, label, address_line, landmark, phone, lat, lng, is_default, is_deliverable')
       .eq('user_id', user.id)
       .order('is_default', { ascending: false })
       .order('created_at', { ascending: false });
+    setAddressesLoading(false);
     if (error) {
       setAddressMsg(error.message);
       return;
@@ -507,7 +512,9 @@ export function ProfilePage() {
             ) : null}
 
             <div className="space-y-2">
-              {addresses.length === 0 ? (
+              {addressesLoading ? (
+                <SectionLoader label="Loading saved addresses…" className="min-h-[96px]" />
+              ) : addresses.length === 0 ? (
                 <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
                   No saved addresses yet. Add one to check out in a single tap.
                 </p>

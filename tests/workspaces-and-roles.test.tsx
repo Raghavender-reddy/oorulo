@@ -175,9 +175,8 @@ describe('OoruLo Screens — Role-Based Access & Functionality', () => {
     setRole(['PICKER_PACKER']);
     renderWithProviders(<WarehouseWorkspacePage />);
     expect(screen.getByText('Warehouse Operations')).toBeInTheDocument();
-    expect(
-      screen.getByText(/No active pick & pack tasks in queue right now/i),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/Loading pick & pack queue/i);
+    expect(screen.getByRole('img', { name: 'Loading' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Goods Receiving/i }));
     expect(screen.getByRole('button', { name: /Confirm Goods Receipt/i })).toBeInTheDocument();

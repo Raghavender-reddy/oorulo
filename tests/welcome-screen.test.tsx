@@ -82,4 +82,18 @@ describe('R_Splash — WelcomePage', () => {
     expect(sessionStorage.getItem(WELCOME_SEEN_KEY)).toBe('1');
     expect(screen.getByText('Sign in screen')).toBeInTheDocument();
   });
+
+  it('keeps showing the splash spinner while auth is still loading', () => {
+    vi.useFakeTimers();
+    authState.isLoading = true;
+    renderSplash();
+
+    expect(screen.getByRole('img', { name: 'Loading' })).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+
+    expect(screen.getByText('Mana Oori')).toBeInTheDocument();
+    expect(screen.queryByText('Sign in screen')).not.toBeInTheDocument();
+  });
 });

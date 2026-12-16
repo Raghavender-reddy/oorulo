@@ -1,5 +1,6 @@
 import { useTownContext } from '@/features/town-discovery';
 import { FoodMenuScreen } from '@/features/customer-flow/ui/FoodScreens';
+import { PageLoader } from '@/shared/ui/Spinner';
 
 /**
  * Food menu route. In the hub model every town has one Oorulo-owned kitchen,
@@ -13,10 +14,7 @@ export function RestaurantMenuPage() {
     return (
       <div className="space-y-3 p-4">
         {isLoadingTowns ? (
-          <>
-            <div className="h-12 animate-pulse rounded-2xl bg-white" />
-            <div className="h-40 animate-pulse rounded-2xl bg-white" />
-          </>
+          <PageLoader label="Loading kitchen…" />
         ) : (
           <div className="rounded-2xl border border-line bg-white p-6 text-center">
             <h1 className="text-base font-extrabold text-ink">Choose your town first</h1>
