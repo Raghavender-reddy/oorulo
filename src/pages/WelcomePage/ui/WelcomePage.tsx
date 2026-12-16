@@ -1,63 +1,67 @@
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
 
 export const WELCOME_SEEN_KEY = 'oorulo_welcome_entered_v1';
 
+function markWelcomeSeen() {
+  try {
+    sessionStorage.setItem(WELCOME_SEEN_KEY, '1');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 /**
- * Splash screen (template 1). Brand-first, then hands over to sign-in.
- * Guests can skip straight to the store; the choice is remembered for the session.
+ * R_Splash — Mana Oori splash screen.
+ * Brand-first, then hands over to sign-in (or the store for signed-in users).
  */
 export function WelcomePage() {
   const navigate = useNavigate();
   const { user, isLoading } = useAuth();
-
-  const enterStore = () => {
-    try {
-      sessionStorage.setItem(WELCOME_SEEN_KEY, '1');
-    } catch {
-      // ignore storage errors
-    }
-    navigate(user ? '/home' : '/login', { replace: true });
-  };
+  const destination = user ? '/home' : '/login';
 
   useEffect(() => {
     if (isLoading) {
       return;
     }
     const timer = window.setTimeout(() => {
-      try {
-        sessionStorage.setItem(WELCOME_SEEN_KEY, '1');
-      } catch {
-        // ignore storage errors
-      }
-      navigate(user ? '/home' : '/login', { replace: true });
+      markWelcomeSeen();
+      navigate(destination, { replace: true });
     }, 1600);
     return () => window.clearTimeout(timer);
-  }, [isLoading, user, navigate]);
+  }, [isLoading, user, navigate, destination]);
 
   return (
-    <button
-      type="button"
-      onClick={enterStore}
-      className="flex min-h-dvh w-full flex-col items-center justify-center bg-brand px-6 text-center text-white"
-      aria-label="Continue to Mana Oori"
+    <Link
+      to={destination}
+      onClick={markWelcomeSeen}
+      aria-label="Open Mana Oori"
+      className="flex min-h-dvh w-full flex-col items-center justify-center gap-4 bg-brand text-white"
     >
-      <span className="flex h-20 w-20 items-center justify-center rounded-[26px] bg-white/12 text-3xl font-extrabold text-gold">
-        MO
+      <svg
+        width="120"
+        height="132"
+        viewBox="0 0 132 150"
+        aria-hidden="true"
+        className="h-[132px] w-[120px] shrink-0"
+      >
+        <path
+          d="M66 4C31 4 8 30 8 62c0 38 44 68 58 84 14-16 58-46 58-84C124 30 101 4 66 4z"
+          fill="#F5C451"
+        />
+        <path d="M36 68l30-27 30 27v30H36z" fill="#006D6F" />
+        <path d="M58 98V78h16v20" fill="#F5C451" />
+      </svg>
+      <span className="text-[38px] leading-[normal] font-bold">Mana Oori</span>
+      <span className="text-[14px] leading-[normal] font-medium">
+        Grocery and food, delivered home
       </span>
-      <h1 className="mt-6 text-[32px] leading-9 font-extrabold tracking-tight">Mana Oori</h1>
-      <p className="mt-2 text-sm text-white/75">Grocery and food, delivered home</p>
-
-      <span className="mt-10 inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-[12px] font-extrabold text-ink">
-        Tap to continue
-      </span>
-
-      <div className="mt-10 flex flex-wrap justify-center gap-2 text-[10px] font-extrabold text-white/70">
-        <span className="rounded-full border border-white/20 px-3 py-1.5">Within 5 km</span>
-        <span className="rounded-full border border-white/20 px-3 py-1.5">Cash / UPI</span>
-        <span className="rounded-full border border-white/20 px-3 py-1.5">7am–7pm</span>
-      </div>
-    </button>
+      <span
+        role="img"
+        aria-label="Loading"
+        className="inline-block h-[34px] w-[34px] shrink-0 animate-spin rounded-full border-4 border-[#D5EAE8] border-t-[#006D6F] motion-reduce:animate-none"
+      />
+    </Link>
   );
 }
