@@ -1,18 +1,14 @@
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../model/AuthProvider';
+import { SignInFailScreen } from './SignInFailScreen';
 import { StaffSignInSheet } from './StaffSignInSheet';
 
-type SignInStep = 'idle' | 'busy' | 'ok' | 'cancel';
+type SignInStep = 'idle' | 'busy' | 'ok' | 'cancel' | 'fail';
 
-interface InitialOAuthState {
-  readonly step: SignInStep;
-  readonly errorMsg: string | null;
-}
-
-function readOAuthState(): InitialOAuthState {
+function readOAuthState(): SignInStep {
   if (typeof window === 'undefined') {
-    return { step: 'idle', errorMsg: null };
+    return 'idle';
   }
 
   const query = new URLSearchParams(window.location.search);
@@ -22,20 +18,14 @@ function readOAuthState(): InitialOAuthState {
   const errorCode = query.get('error') ?? hash.get('error');
 
   if (!errorCode) {
-    return { step: 'idle', errorMsg: null };
+    return 'idle';
   }
 
   if (errorCode === 'access_denied') {
-    return { step: 'cancel', errorMsg: null };
+    return 'cancel';
   }
 
-  return {
-    step: 'idle',
-    errorMsg:
-      query.get('error_description') ??
-      hash.get('error_description') ??
-      'Google sign-in could not be completed. Please try again.',
-  };
+  return 'fail';
 }
 
 export interface SignInScreenProps {
@@ -56,9 +46,8 @@ export function SignInScreen({
   initialStaffMode = null,
 }: SignInScreenProps) {
   const { user, signInWithGoogle } = useAuth();
-  const [initialOAuth] = useState(readOAuthState);
   const [step, setStep] = useState<SignInStep>(() =>
-    user ? 'ok' : initialOAuth.step,
+    user ? 'ok' : readOAuthState(),
   );
   const [sheet, setSheet] = useState<'staff' | null>(() =>
     !user && initialStaffMode ? 'staff' : null,
@@ -66,7 +55,6 @@ export function SignInScreen({
   const [staffMode, setStaffMode] = useState<'signin' | 'signup'>(
     initialStaffMode ?? 'signin',
   );
-  const [errorMsg, setErrorMsg] = useState<string | null>(initialOAuth.errorMsg);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -114,26 +102,18 @@ export function SignInScreen({
     if (step === 'busy') {
       return;
     }
-    setErrorMsg(null);
     setStep('busy');
     try {
       const err = await signInWithGoogle();
       if (err) {
-        setErrorMsg(err);
-        setStep('idle');
+        setStep('fail');
       }
-    } catch (error) {
-      setErrorMsg(
-        error instanceof Error
-          ? error.message
-          : 'Google sign-in could not start. Please try again.',
-      );
-      setStep('idle');
+    } catch {
+      setStep('fail');
     }
   };
 
   const openStaffSheet = () => {
-    setErrorMsg(null);
     setStaffMode('signin');
     setSheet('staff');
   };
@@ -141,6 +121,12 @@ export function SignInScreen({
   const continueAfterSignIn = () => {
     onContinue?.();
   };
+
+  if (step === 'fail') {
+    return (
+      <SignInFailScreen onTryAgain={() => setStep('idle')} onClose={onClose} />
+    );
+  }
 
   return (
     <div
@@ -176,15 +162,6 @@ export function SignInScreen({
             className="flex-none rounded-[14px] bg-warn-bg px-3.5 py-3 text-[13px] leading-[18px] font-bold text-warn-ink"
           >
             Sign-in cancelled. Please sign in to order.
-          </div>
-        ) : null}
-
-        {errorMsg ? (
-          <div
-            role="alert"
-            className="flex-none rounded-[14px] bg-error-bg px-3.5 py-3 text-[13px] leading-[18px] font-bold text-error"
-          >
-            {errorMsg}
           </div>
         ) : null}
 
