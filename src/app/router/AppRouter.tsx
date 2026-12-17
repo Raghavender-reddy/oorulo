@@ -41,7 +41,6 @@ import { SafeAreaShell } from '@/shared/ui/SafeAreaShell';
 import { BottomNav, type BottomNavItem } from '@/shared/ui/manaOoriKit';
 import { CartDrawer, StickyBasketBar } from '@/widgets/CartDrawer';
 import { Navbar } from '@/widgets/Navbar';
-import { GlobalLoadingIndicator } from './GlobalLoadingIndicator';
 
 function BottomNavBar() {
   const location = useLocation();
@@ -135,7 +134,7 @@ function BottomNavBar() {
 
 export function AppRouter() {
   const location = useLocation();
-  const { capabilities, isLoading: isAuthLoading } = useAuth();
+  const { capabilities } = useAuth();
   const isSuperAdmin = capabilities.roles.includes('SUPER_ADMIN');
 
   const isOnboardingRoute =
@@ -212,9 +211,6 @@ export function AppRouter() {
           </Routes>
         </SafeAreaShell>
       )}
-      {location.pathname !== '/' ? (
-        <GlobalLoadingIndicator extraLoading={isAuthLoading} />
-      ) : null}
       <AuthModal />
       <WorkspaceSwitcherModal />
       <WaitlistModal />

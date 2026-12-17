@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Town } from '@/entities/town';
 import type { ShopConflictPrompt } from '@/features/cart';
-import { SectionLoader } from '@/shared/ui/Spinner';
+import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
 import {
   matchesStorefrontCategory,
   STOREFRONT_CATEGORIES,
@@ -76,7 +76,7 @@ export function CategoryScreen({
 
       <div className="px-4">
         {store.isLoading ? (
-          <SectionLoader label="Loading items…" />
+          <ProductRowSkeleton label="Loading items…" count={4} />
         ) : items.length > 0 ? (
           <div className="rounded-2xl border border-line bg-white px-3">
             {items.map((item) => (

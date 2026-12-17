@@ -4,7 +4,7 @@ import type { Town } from '@/entities/town';
 import { useCartStore, type ShopConflictPrompt } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
-import { SectionLoader } from '@/shared/ui/Spinner';
+import { LoadingRegion, ProductRowSkeleton, Skeleton } from '@/shared/ui/Skeleton';
 import { useStorefront } from '../model/useStorefront';
 import {
   AddControl,
@@ -49,9 +49,17 @@ export function ProductScreen({
     return (
       <CustomerScreen>
         <ScreenHeader title="Product" />
-        <div className="space-y-3 p-4">
-          <SectionLoader label="Loading product…" />
-        </div>
+        <LoadingRegion label="Loading product…" className="space-y-4 px-4 py-4">
+          <Skeleton className="h-64 w-full rounded-3xl" />
+          <div className="space-y-2">
+            <Skeleton className="h-2.5 w-1/4 rounded-full" />
+            <Skeleton className="h-6 w-3/4 rounded-full" />
+            <Skeleton className="h-3 w-1/3 rounded-full" />
+            <Skeleton className="h-5 w-1/4 rounded-full" />
+          </div>
+          <Skeleton className="h-12 w-full rounded-xl" />
+          <ProductRowSkeleton label="Loading related items…" count={2} withRegion={false} />
+        </LoadingRegion>
       </CustomerScreen>
     );
   }

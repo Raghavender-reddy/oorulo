@@ -5,7 +5,7 @@ import type { Town } from '@/entities/town';
 import { computeCartTotals, useCartStore, type CartItem } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
-import { SectionLoader } from '@/shared/ui/Spinner';
+import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { useStorefront } from '../model/useStorefront';
 import {
   CustomerScreen,
@@ -53,9 +53,22 @@ export function CartScreen({ town }: { readonly town: Town }) {
     return (
       <CustomerScreen>
         <ScreenHeader title="Your cart" subtitle={`${totals.itemCount} ${totals.itemCount === 1 ? 'item' : 'items'}`} />
-        <div className="px-4 py-4">
-          <SectionLoader label="Loading cart…" />
-        </div>
+        <LoadingRegion label="Loading cart…" className="space-y-4 px-4 py-4">
+          <div className="space-y-2 rounded-2xl border border-line bg-white p-3">
+            {Array.from({ length: Math.max(2, items.length) }, (_, index) => (
+              <div key={index} className="flex items-center gap-3 py-2">
+                <Skeleton className="h-14 w-14 shrink-0 rounded-xl" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-3 w-2/3 rounded-full" />
+                  <Skeleton className="h-2.5 w-1/3 rounded-full" />
+                </div>
+                <Skeleton className="h-8 w-20 shrink-0 rounded-lg" />
+              </div>
+            ))}
+          </div>
+          <Skeleton className="h-28 w-full rounded-2xl" />
+          <Skeleton className="h-11 w-full rounded-xl" />
+        </LoadingRegion>
       </CustomerScreen>
     );
   }

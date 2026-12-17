@@ -4,7 +4,7 @@ import { useAuth } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { TownHomePage } from '@/pages/TownHomePage';
 import { WelcomePage } from '@/pages/WelcomePage';
-import { PageLoader } from '@/shared/ui/Spinner';
+import { StorefrontSkeleton } from '@/shared/ui/Skeleton';
 
 export interface HomePageProps {
   readonly forceStoreHome?: boolean;
@@ -62,11 +62,7 @@ export function HomePage({ forceStoreHome = false }: HomePageProps = {}) {
   }
 
   if (isAuthLoading || (isLoadingTowns && !resolvedTown)) {
-    return (
-      <div className="rounded-2xl border border-line bg-white">
-        <PageLoader label="Loading your town…" />
-      </div>
-    );
+    return <StorefrontSkeleton label="Loading your town…" />;
   }
 
   if (resolvedTown) {

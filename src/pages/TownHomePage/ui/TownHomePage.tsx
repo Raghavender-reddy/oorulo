@@ -7,7 +7,7 @@ import { CustomerFlow } from '@/features/customer-flow/ui/CustomerFlow';
 import { useTownContext } from '@/features/town-discovery';
 import { townRepository } from '@/shared/config/container';
 import { NotFoundError } from '@/shared/lib/result';
-import { PageLoader } from '@/shared/ui/Spinner';
+import { StorefrontSkeleton } from '@/shared/ui/Skeleton';
 
 export interface TownHomePageProps {
   readonly townOverride?: Town;
@@ -39,11 +39,7 @@ export function TownHomePage({ townOverride }: TownHomePageProps = {}) {
   }, [town, selectTown, distanceKm]);
 
   if (!townOverride && townQuery.isLoading) {
-    return (
-      <div className="min-h-[calc(100dvh-5rem)] bg-bg pb-24">
-        <PageLoader className="min-h-[55dvh]" label="Loading town…" />
-      </div>
-    );
+    return <StorefrontSkeleton label="Loading town…" />;
   }
 
   if ((!townOverride && townQuery.error) || !town) {

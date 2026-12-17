@@ -22,7 +22,12 @@ import { useAuth } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient } from '@/shared/lib/supabase';
-import { SectionLoader } from '@/shared/ui/Spinner';
+import {
+  CardListSkeleton,
+  LoadingRegion,
+  Skeleton,
+  StatCardsSkeleton,
+} from '@/shared/ui/Skeleton';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
 type AdminTab =
@@ -920,7 +925,7 @@ export function AdminWorkspacePage() {
           </div>
 
           {alertsQuery.isLoading ? (
-            <SectionLoader label="Scanning open alerts…" />
+            <CardListSkeleton label="Scanning open alerts…" count={3} rows={2} />
           ) : (alertsQuery.data ?? []).length === 0 ? (
             <div className="rounded-2xl border border-line bg-tint/70 p-5 text-center">
               <CheckCircle2 className="mx-auto h-8 w-8 text-brand" />
@@ -992,7 +997,7 @@ export function AdminWorkspacePage() {
       {tab === 'services' ? (
         <div className="space-y-2.5">
           {servicesQuery.isLoading ? (
-            <SectionLoader label="Loading services…" />
+            <CardListSkeleton label="Loading services…" count={3} compact />
           ) : null}
           {services.map((s) => (
             <div
@@ -1022,7 +1027,16 @@ export function AdminWorkspacePage() {
       {tab === 'catalog' ? (
         <div className="space-y-4">
           {categoriesQuery.isLoading || brandsQuery.isLoading || productsQuery.isLoading || listingsQuery.isLoading ? (
-            <SectionLoader label="Loading catalog…" />
+            <LoadingRegion label="Loading catalog…" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {Array.from({ length: 2 }, (_, index) => (
+                <div key={index} className="space-y-3 rounded-2xl border border-line bg-white p-4">
+                  <Skeleton className="h-4 w-1/3 rounded-full" />
+                  <Skeleton className="h-3 w-2/3 rounded-full" />
+                  <Skeleton className="h-10 w-full rounded-xl" />
+                  <Skeleton className="h-24 w-full rounded-xl" />
+                </div>
+              ))}
+            </LoadingRegion>
           ) : null}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-3 rounded-2xl border border-line bg-white p-4">
@@ -1375,7 +1389,7 @@ export function AdminWorkspacePage() {
       {tab === 'orders' ? (
         <div className="space-y-2">
           {ordersQuery.isLoading ? (
-            <SectionLoader label="Loading orders…" />
+            <CardListSkeleton label="Loading orders…" count={3} compact />
           ) : null}
           {(ordersQuery.data ?? []).map((o) => (
             <div
@@ -1439,7 +1453,10 @@ export function AdminWorkspacePage() {
       {tab === 'platform' ? (
         <div className="space-y-3">
           {paymentConfigQuery.isLoading || bannersQuery.isLoading ? (
-            <SectionLoader label="Loading platform settings…" />
+            <LoadingRegion label="Loading platform settings…" className="space-y-3">
+              <Skeleton className="h-44 w-full rounded-2xl" />
+              <Skeleton className="h-28 w-full rounded-2xl" />
+            </LoadingRegion>
           ) : null}
           <form onSubmit={saveRadiusConfig} className="space-y-3 rounded-2xl border border-line bg-white p-4">
             <h2 className="text-sm font-extrabold text-ink">PostGIS Serviceability &amp; Platform Config</h2>
@@ -1601,7 +1618,14 @@ export function AdminWorkspacePage() {
       {tab === 'roles' ? (
         <div className="space-y-3">
           {usersQuery.isLoading || rolesQuery.isLoading || assignmentsQuery.isLoading ? (
-            <SectionLoader label="Loading users and roles…" />
+            <LoadingRegion label="Loading users and roles…" className="space-y-2.5">
+              <Skeleton className="h-44 w-full rounded-2xl" />
+              <div className="space-y-2">
+                {Array.from({ length: 3 }, (_, index) => (
+                  <Skeleton key={index} className="h-14 w-full rounded-2xl" />
+                ))}
+              </div>
+            </LoadingRegion>
           ) : null}
           <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
             <h2 className="text-sm font-extrabold text-ink">Assign Staff / Multi-Role Access</h2>
@@ -1708,7 +1732,7 @@ export function AdminWorkspacePage() {
           </form>
           <div className="space-y-2">
             {couponsQuery.isLoading ? (
-              <SectionLoader label="Loading coupons…" />
+              <CardListSkeleton label="Loading coupons…" count={3} compact />
             ) : null}
             {(couponsQuery.data ?? []).map((c) => (
               <div
@@ -1741,7 +1765,7 @@ export function AdminWorkspacePage() {
       {tab === 'reports' ? (
         <div className="space-y-3">
           {reportQuery.isLoading ? (
-            <SectionLoader label="Loading business report…" />
+            <StatCardsSkeleton label="Loading business report…" />
           ) : null}
           <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
             <h2 className="text-sm font-extrabold text-ink">Business Report</h2>
@@ -1835,7 +1859,7 @@ export function AdminWorkspacePage() {
       {tab === 'audit' ? (
         <div className="space-y-2">
           {auditQuery.isLoading ? (
-            <SectionLoader label="Loading audit logs…" />
+            <CardListSkeleton label="Loading audit logs…" count={4} compact />
           ) : null}
           {(auditQuery.data ?? []).map((a) => (
             <div

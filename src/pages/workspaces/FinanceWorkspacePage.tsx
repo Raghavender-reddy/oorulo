@@ -5,7 +5,7 @@ import { useAuth } from '@/features/auth';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { isBalancedJournal } from '@/shared/lib/inventory';
 import { getSupabaseClient } from '@/shared/lib/supabase';
-import { SectionLoader } from '@/shared/ui/Spinner';
+import { CardListSkeleton } from '@/shared/ui/Skeleton';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
 type FinanceTab = 'payments' | 'settlements' | 'refunds' | 'journals';
@@ -293,7 +293,7 @@ export function FinanceWorkspacePage() {
       {tab === 'payments' ? (
         <div className="space-y-2">
           {paymentsQuery.isLoading ? (
-            <SectionLoader label="Loading payments…" />
+            <CardListSkeleton label="Loading payments…" count={4} rows={2} />
           ) : payments.length === 0 ? (
             <p className="rounded-2xl border border-line bg-white p-5 text-xs text-muted">
               No payment transactions recorded yet.
@@ -322,7 +322,7 @@ export function FinanceWorkspacePage() {
       {tab === 'settlements' ? (
         <div className="space-y-2">
           {settlementsQuery.isLoading ? (
-            <SectionLoader label="Loading rider settlements…" />
+            <CardListSkeleton label="Loading rider settlements…" count={3} rows={2} />
           ) : (settlementsQuery.data ?? []).length === 0 ? (
             <p className="rounded-2xl border border-line bg-white p-5 text-xs text-muted">
               No daily rider cash settlements recorded yet.
@@ -389,7 +389,7 @@ export function FinanceWorkspacePage() {
       {tab === 'refunds' ? (
         <div className="space-y-2">
           {refundsQuery.isLoading ? (
-            <SectionLoader label="Loading refunds…" />
+            <CardListSkeleton label="Loading refunds…" count={3} rows={2} />
           ) : null}
           {(refundsQuery.data ?? []).map((r) => {
             const isSelfRequested = r.requested_by === user.id;
@@ -466,7 +466,7 @@ export function FinanceWorkspacePage() {
           </form>
           <div className="space-y-2">
             {journalsQuery.isLoading ? (
-              <SectionLoader label="Loading journals…" />
+              <CardListSkeleton label="Loading journals…" count={3} rows={2} />
             ) : null}
             {(journalsQuery.data ?? []).map((j) => (
               <div

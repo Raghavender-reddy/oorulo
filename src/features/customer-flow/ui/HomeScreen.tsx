@@ -5,7 +5,7 @@ import type { ShopConflictPrompt } from '@/features/cart';
 import { useTownContext } from '@/features/town-discovery';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
-import { SectionLoader } from '@/shared/ui/Spinner';
+import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
 import { STOREFRONT_CATEGORIES } from '../model/storefrontCategories';
 import { useStorefront } from '../model/useStorefront';
 import {
@@ -167,7 +167,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
           </SectionTitle>
 
           {store.isLoading ? (
-            <SectionLoader label="Loading today’s savings…" />
+            <ProductRowSkeleton label="Loading today’s savings…" />
           ) : savings.length > 0 ? (
             <div className="rounded-2xl border border-line bg-white px-3">
               {savings.map((item) => (

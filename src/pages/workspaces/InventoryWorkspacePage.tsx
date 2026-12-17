@@ -27,7 +27,8 @@ import {
 } from '@/shared/lib/barcodeLookup';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { parseBulkProductCsv } from '@/shared/lib/inventory';
-import { SectionLoader, Spinner } from '@/shared/ui/Spinner';
+import { CardListSkeleton, LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
+import { Spinner } from '@/shared/ui/Spinner';
 import { MART_CATEGORIES } from '@/shared/lib/martCategories';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
@@ -1038,7 +1039,7 @@ export function InventoryWorkspacePage() {
           ) : null}
 
           {inventoryQuery.isLoading ? (
-            <SectionLoader label="Loading inventory…" />
+            <CardListSkeleton label="Loading inventory…" count={4} rows={2} />
           ) : filteredRows.length === 0 ? (
             <div className="rounded-2xl border border-line bg-white p-6 text-center text-xs text-muted">
               No matching inventory items. Tap <strong>Add Product</strong> or <strong>Scan Barcode</strong> to stock your central warehouse.
@@ -1538,7 +1539,11 @@ export function InventoryWorkspacePage() {
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-[280px,1fr]">
             <div className="space-y-1.5">
               {stockCountsQuery.isLoading ? (
-                <SectionLoader label="Loading stock counts…" />
+                <LoadingRegion label="Loading stock counts…" className="space-y-1.5">
+                  {Array.from({ length: 3 }, (_, index) => (
+                    <Skeleton key={index} className="h-16 w-full rounded-xl" />
+                  ))}
+                </LoadingRegion>
               ) : (stockCountsQuery.data ?? []).length === 0 ? (
                 <p className="rounded-2xl border border-line bg-white p-4 text-xs text-muted">
                   No stock counts yet.
@@ -1585,7 +1590,11 @@ export function InventoryWorkspacePage() {
                   </div>
                   <div className="max-h-[28rem] space-y-1.5 overflow-y-auto pr-1">
                     {countItemsQuery.isLoading ? (
-                      <SectionLoader label="Loading count sheet…" />
+                      <LoadingRegion label="Loading count sheet…" className="space-y-1.5">
+                        {Array.from({ length: 4 }, (_, index) => (
+                          <Skeleton key={index} className="h-14 w-full rounded-xl" />
+                        ))}
+                      </LoadingRegion>
                     ) : null}
                     {(countItemsQuery.data ?? []).map((item) => (
                       <div
@@ -1638,7 +1647,7 @@ export function InventoryWorkspacePage() {
       {tab === 'movements' ? (
         <div className="space-y-2">
           {movementsQuery.isLoading ? (
-            <SectionLoader label="Loading stock movements…" />
+            <CardListSkeleton label="Loading stock movements…" count={4} compact rows={2} />
           ) : null}
           {(movementsQuery.data ?? []).map((m) => (
             <div
