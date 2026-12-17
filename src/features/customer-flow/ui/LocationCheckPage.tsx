@@ -5,6 +5,7 @@ import { useTownContext } from '@/features/town-discovery';
 import { LocAskScreen } from './LocAskScreen';
 import { LocFindScreen } from './LocFindScreen';
 import { LocOkScreen } from './LocOkScreen';
+import { LocOutScreen } from './LocOutScreen';
 import { PrimaryButton, SecondaryButton } from './kit';
 
 type Phase = 'intro' | 'locating' | 'inside' | 'outside' | 'denied' | 'gps_off';
@@ -75,6 +76,16 @@ export function LocationCheckPage() {
     return <LocOkScreen townName={town?.name} onStartShopping={startShopping} />;
   }
 
+  if (phase === 'outside') {
+    return (
+      <LocOutScreen
+        townName={town?.name}
+        onCheckAgain={() => void checkLocation()}
+        onNotify={() => setWaitlistOpen(true)}
+      />
+    );
+  }
+
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-bg">
       <div className="rounded-b-[26px] bg-brand px-5 pt-6 pb-8 text-white">
@@ -95,28 +106,6 @@ export function LocationCheckPage() {
       </div>
 
       <div className="flex flex-1 flex-col justify-between px-5 py-6">
-        {phase === 'outside' ? (
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-warn-bg text-warn-ink">
-              <MapPinOff className="h-8 w-8" aria-hidden="true" />
-            </span>
-            <h1 className="mt-4 text-xl font-extrabold text-ink">
-              We are not in your area yet
-            </h1>
-            <p className="mt-1.5 max-w-xs text-sm text-muted">
-              We deliver only within 5 km of the {town?.name ?? 'town'} hub.
-            </p>
-            <div className="mt-6 w-full space-y-2">
-              <PrimaryButton onClick={() => void checkLocation()}>
-                Check my location again
-              </PrimaryButton>
-              <SecondaryButton onClick={() => setWaitlistOpen(true)}>
-                Tell me when you arrive
-              </SecondaryButton>
-            </div>
-          </div>
-        ) : null}
-
         {phase === 'denied' ? (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-full bg-error-bg text-error">
