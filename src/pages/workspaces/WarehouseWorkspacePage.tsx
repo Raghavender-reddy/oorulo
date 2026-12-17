@@ -70,23 +70,23 @@ function PickItemLine({ item }: { readonly item: PickItemRow }) {
   const firstBatch = (batchesQuery.data ?? []).find((b) => b.take_qty > 0);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5">
-      <p className="text-[11px] font-semibold text-slate-700">
+    <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-line bg-tint px-2.5 py-1.5">
+      <p className="text-[11px] font-semibold text-ink">
         {item.item_title} × {item.expected_qty}
-        {item.is_damaged ? <span className="ml-1 text-rose-600">• shortage reported</span> : null}
+        {item.is_damaged ? <span className="ml-1 text-error">• shortage reported</span> : null}
       </p>
       {firstBatch ? (
-        <p className="text-[10px] font-bold text-emerald-700">
+        <p className="text-[10px] font-bold text-brand">
           FEFO: {firstBatch.batch_number} ({firstBatch.expiry_date ?? 'no expiry'}) · take{' '}
           {firstBatch.take_qty}
         </p>
       ) : batchesQuery.isLoading ? (
-        <span className="inline-flex items-center gap-1 text-[10px] text-slate-400">
+        <span className="inline-flex items-center gap-1 text-[10px] text-muted/60">
           <Spinner size="sm" />
           Checking batches…
         </span>
       ) : (
-        <p className="text-[10px] font-semibold text-amber-600">No batch available</p>
+        <p className="text-[10px] font-semibold text-gold">No batch available</p>
       )}
     </div>
   );
@@ -269,7 +269,7 @@ export function WarehouseWorkspacePage() {
           type="button"
           onClick={() => setTab('queue')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-            tab === 'queue' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+            tab === 'queue' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
           }`}
         >
           <PackageCheck className="h-3.5 w-3.5" />
@@ -279,7 +279,7 @@ export function WarehouseWorkspacePage() {
           type="button"
           onClick={() => setTab('receiving')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-            tab === 'receiving' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+            tab === 'receiving' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
           }`}
         >
           <PackagePlus className="h-3.5 w-3.5" />
@@ -289,7 +289,7 @@ export function WarehouseWorkspacePage() {
           type="button"
           onClick={() => setTab('history')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-            tab === 'history' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+            tab === 'history' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
           }`}
         >
           <ClipboardList className="h-3.5 w-3.5" />
@@ -298,7 +298,7 @@ export function WarehouseWorkspacePage() {
       </div>
 
       {feedback ? (
-        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
           {feedback}
         </p>
       ) : null}
@@ -308,36 +308,36 @@ export function WarehouseWorkspacePage() {
           {tasksQuery.isLoading || (activeTasks.length > 0 && pickItemsQuery.isLoading) ? (
             <CardListSkeleton label="Loading pick & pack queue…" count={2} rows={3} />
           ) : activeTasks.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
-              <PackageCheck className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
+            <div className="rounded-2xl border border-line bg-white p-6 text-center text-xs text-muted">
+              <PackageCheck className="mx-auto mb-2 h-8 w-8 text-brand" />
               No active pick &amp; pack tasks in queue right now.
             </div>
           ) : (
             activeTasks.map((t) => (
-              <div key={t.id} className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4">
+              <div key={t.id} className="space-y-2.5 rounded-2xl border border-line bg-white p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-extrabold text-slate-900">
+                    <p className="text-sm font-extrabold text-ink">
                       Order #{t.order_id.slice(0, 8).toUpperCase()}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-muted">
                       Created {new Date(t.created_at).toLocaleString('en-IN')}
                     </p>
                   </div>
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                  <span className="rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold text-brand">
                     {t.status}
                   </span>
                 </div>
 
                 {t.notes ? (
-                  <p className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-800">
+                  <p className="rounded-lg bg-warn-bg px-2.5 py-1 text-[11px] font-medium text-warn-ink">
                     {t.notes}
                   </p>
                 ) : null}
 
                 {(pickItemsQuery.data ?? []).filter((i) => i.pick_task_id === t.id).length > 0 ? (
                   <div className="space-y-1.5">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-muted/60">
                       Earliest-expiry-first pick list
                     </p>
                     {(pickItemsQuery.data ?? [])
@@ -350,7 +350,7 @@ export function WarehouseWorkspacePage() {
                           <button
                             type="button"
                             onClick={() => void reportShortage(t, item)}
-                            className="shrink-0 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700"
+                            className="shrink-0 rounded-lg border border-warn-ink/25 bg-warn-bg px-2 py-1 text-[10px] font-bold text-warn-ink"
                           >
                             Shortage
                           </button>
@@ -364,7 +364,7 @@ export function WarehouseWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void transitionTask(t.id, 'PICKING')}
-                      className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                      className="rounded-xl bg-cta px-3 py-1.5 text-xs font-bold text-white"
                     >
                       Start Picking
                     </button>
@@ -373,7 +373,7 @@ export function WarehouseWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => setScannerTaskId(t.id)}
-                      className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
+                      className="inline-flex items-center gap-1 rounded-xl bg-ink px-3 py-1.5 text-xs font-bold text-white"
                     >
                       <ScanBarcode className="h-3.5 w-3.5" />
                       Verify via Barcode
@@ -383,7 +383,7 @@ export function WarehouseWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void transitionTask(t.id, 'PACKED')}
-                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                      className="inline-flex items-center gap-1 rounded-xl bg-cta px-3 py-1.5 text-xs font-bold text-white"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Mark Packed
@@ -393,7 +393,7 @@ export function WarehouseWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void transitionTask(t.id, 'HANDED_OVER')}
-                      className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white"
+                      className="rounded-xl bg-brand px-3 py-1.5 text-xs font-bold text-white"
                     >
                       Hand Over to Fleet
                     </button>
@@ -401,7 +401,7 @@ export function WarehouseWorkspacePage() {
                   <button
                     type="button"
                     onClick={() => void handleReportDamage(t.id)}
-                    className="inline-flex items-center gap-1 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700"
+                    className="inline-flex items-center gap-1 rounded-xl bg-warn-bg px-3 py-1.5 text-xs font-bold text-warn-ink"
                   >
                     <AlertTriangle className="h-3.5 w-3.5" />
                     Report Damage
@@ -414,20 +414,19 @@ export function WarehouseWorkspacePage() {
       ) : null}
 
       {tab === 'receiving' ? (
-        <form onSubmit={handleGoodsReceive} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-          <h2 className="text-sm font-extrabold text-slate-900">Goods Receiving &amp; Batch Verification</h2>
+        <form onSubmit={handleGoodsReceive} className="space-y-3 rounded-2xl border border-line bg-white p-4">
+          <h2 className="text-sm font-extrabold text-ink">Goods Receiving &amp; Batch Verification</h2>
           {variantsQuery.isLoading ? (
             <LoadingRegion label="Loading product variants…" className="space-y-2">
               <Skeleton className="h-10 w-full rounded-xl" />
               <Skeleton className="h-10 w-2/3 rounded-xl" />
             </LoadingRegion>
-          ) : null}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          ) : null}          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <select
               required
               value={receiveVariantId}
               onChange={(e) => setReceiveVariantId(e.target.value)}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             >
               <option value="">Select Product Variant</option>
               {(variantsQuery.data ?? []).map((v) => (
@@ -443,23 +442,23 @@ export function WarehouseWorkspacePage() {
               value={receiveQty}
               onChange={(e) => setReceiveQty(e.target.value)}
               placeholder="Received Qty"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
             <input
               type="text"
               value={receiveBatch}
               onChange={(e) => setReceiveBatch(e.target.value)}
               placeholder="Batch Number"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
             <input
               type="date"
               value={receiveExpiry}
               onChange={(e) => setReceiveExpiry(e.target.value)}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
           </div>
-          <button type="submit" className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white">
+          <button type="submit" className="rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white">
             Confirm Goods Receipt
           </button>
         </form>
@@ -470,17 +469,17 @@ export function WarehouseWorkspacePage() {
           {tasksQuery.isLoading ? (
             <CardListSkeleton label="Loading staff history…" count={3} compact rows={1} />
           ) : handedOverTasks.length === 0 ? (
-            <p className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
+            <p className="rounded-2xl border border-line bg-white p-5 text-xs text-muted">
               No completed handovers yet.
             </p>
           ) : (
             handedOverTasks.map((t) => (
               <div
                 key={t.id}
-                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
+                className="flex items-center justify-between rounded-2xl border border-line bg-white p-3.5 text-xs"
               >
-                <span className="font-bold text-slate-900">Order #{t.order_id.slice(0, 8).toUpperCase()}</span>
-                <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                <span className="font-bold text-ink">Order #{t.order_id.slice(0, 8).toUpperCase()}</span>
+                <span className="rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold text-brand">
                   HANDED_OVER
                 </span>
               </div>

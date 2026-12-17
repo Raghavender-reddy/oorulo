@@ -167,9 +167,9 @@ export function ListingDetailModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${item.title} details`}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-0 sm:items-center sm:p-4"
     >
-      <div className="flex max-h-[95dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-[#f5faf7] shadow-2xl sm:rounded-3xl">
+      <div className="flex max-h-[95dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-tint shadow-2xl sm:rounded-3xl">
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto pb-4">
           {/* Pure White Showcase Header */}
@@ -179,7 +179,7 @@ export function ListingDetailModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Back"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 shadow-2xs hover:bg-slate-50"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-ink shadow-2xs hover:bg-tint"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -192,7 +192,7 @@ export function ListingDetailModal({
                     navigate(`/t/${townSlug}?view=search`);
                   }}
                   aria-label="Search store"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-ink hover:bg-tint"
                 >
                   <Search className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -200,7 +200,7 @@ export function ListingDetailModal({
                   type="button"
                   onClick={() => void navigator.clipboard?.writeText(window.location.href)}
                   aria-label="Share product"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-ink hover:bg-tint"
                 >
                   <Share2 className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -208,10 +208,10 @@ export function ListingDetailModal({
                   type="button"
                   onClick={handleToggleFavorite}
                   aria-label={saved ? 'Remove from saved' : 'Save product'}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-ink hover:bg-tint"
                 >
                   <Heart
-                    className={`h-4 w-4 ${saved ? 'fill-rose-500 text-rose-500' : ''}`}
+                    className={`h-4 w-4 ${saved ? 'fill-error text-error' : ''}`}
                     aria-hidden="true"
                   />
                 </button>
@@ -219,8 +219,8 @@ export function ListingDetailModal({
             </div>
 
             <div className="relative mt-2 flex flex-col items-center">
-              <span className="self-start rounded-full bg-[#e6f6ec] px-2.5 py-1 text-[10px] font-extrabold text-[#144d29]">
-                ⚡ 15 MINS DELIVERY
+              <span className="self-start rounded-full bg-tint px-2.5 py-1 text-[10px] font-extrabold text-brand">
+                15 MINS DELIVERY
               </span>
               <img
                 src={mainImg}
@@ -228,46 +228,46 @@ export function ListingDetailModal({
                 className="my-2 h-48 w-full object-contain"
               />
               <div className="flex items-center gap-1.5" aria-hidden="true">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#144d29]" />
-                <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
-                <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
-                <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
+                <span className="h-1.5 w-1.5 rounded-full bg-brand" />
+                <span className="h-1.5 w-1.5 rounded-full bg-line" />
+                <span className="h-1.5 w-1.5 rounded-full bg-line" />
+                <span className="h-1.5 w-1.5 rounded-full bg-line" />
               </div>
             </div>
           </div>
 
           <div className="space-y-3 px-4 pt-3">
             {/* Product Header Card */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-              <p className="text-[10px] font-extrabold tracking-wider text-slate-500 uppercase">
-                FRESH HARVEST • DIRECT FROM LOCAL OORU FARMS
+            <div className="rounded-2xl border border-line bg-white p-4 shadow-2xs">
+              <p className="text-[10px] font-extrabold tracking-wider text-muted uppercase">
+                FRESH HARVEST • DIRECT FROM LOCAL FARMS
               </p>
-              <h2 className="mt-1 text-lg font-extrabold leading-tight text-[#144d29]">
+              <h2 className="mt-1 text-lg font-extrabold leading-tight text-brand">
                 {item.title}
               </h2>
-              <p className="mt-0.5 text-xs font-medium text-slate-500">{item.unit_label}</p>
+              <p className="mt-0.5 text-xs font-medium text-muted">{item.unit_label}</p>
 
-              <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-                <span className="inline-flex items-center gap-0.5 font-extrabold text-slate-900">
-                  4.7 <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+              <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-muted">
+                <span className="inline-flex items-center gap-0.5 font-extrabold text-ink">
+                  4.7 <Star className="h-3 w-3 fill-gold text-gold" />
                 </span>
                 <span>(12.4k ratings) • Bestseller •</span>
                 <span className="inline-flex items-center gap-0.5">
-                  <Flame className="h-3 w-3 fill-orange-500 text-orange-500" /> 2.1k ordered this week
+                  <Flame className="h-3 w-3 fill-gold text-gold" /> 2.1k ordered this week
                 </span>
               </p>
 
               <div className="mt-2.5 flex items-center gap-2">
-                <span className="text-xl font-extrabold text-slate-900">
+                <span className="text-xl font-extrabold text-ink">
                   {formatPaiseToInr(activePricePaise)}
                 </span>
                 {activeMrpPaise > activePricePaise ? (
-                  <span className="text-sm text-slate-400 line-through">
+                  <span className="text-sm text-muted/60 line-through">
                     {formatPaiseToInr(activeMrpPaise)}
                   </span>
                 ) : null}
                 {discountPct > 0 ? (
-                  <span className="rounded-md bg-[#16a34a] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                  <span className="rounded-md bg-cta px-2 py-0.5 text-[10px] font-extrabold text-white">
                     {discountPct}% OFF
                   </span>
                 ) : null}
@@ -275,8 +275,8 @@ export function ListingDetailModal({
             </div>
 
             {/* Select Pack Size Card */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-              <h3 className="text-xs font-extrabold text-slate-900">Select Pack Size</h3>
+            <div className="rounded-2xl border border-line bg-white p-4 shadow-2xs">
+              <h3 className="text-xs font-extrabold text-ink">Select Pack Size</h3>
               <div className="mt-2.5 grid grid-cols-3 gap-2">
                 {PACK_MULTIPLIERS.map((pack, idx) => {
                   const pPrice = Math.max(
@@ -291,22 +291,22 @@ export function ListingDetailModal({
                       onClick={() => setPackIdx(idx)}
                       className={`relative rounded-xl border px-2.5 py-2.5 text-center transition ${
                         selected
-                          ? 'border-[#16a34a] bg-[#e6f6ec]/50 shadow-2xs'
-                          : 'border-slate-200 bg-white hover:border-emerald-300'
+                          ? 'border-cta bg-tint/50 shadow-2xs'
+                          : 'border-line bg-white hover:border-brand/40'
                       }`}
                     >
-                      <span className="flex items-center justify-center gap-1 text-xs font-extrabold text-slate-900">
+                      <span className="flex items-center justify-center gap-1 text-xs font-extrabold text-ink">
                         {idx === 1 ? item.unit_label.split(' ')[0] + ' ' + (item.unit_label.split(' ')[1] ?? '') : pack.label}
                         {' • '}
                         {formatPaiseToInr(pPrice)}
                         {selected ? (
-                          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#16a34a] text-white">
+                          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-cta text-white">
                             <Check className="h-2.5 w-2.5" aria-hidden="true" />
                           </span>
                         ) : null}
                       </span>
                       {pack.recommended ? (
-                        <span className="mt-1 inline-block rounded-full bg-[#dcfce7] px-2 py-0.5 text-[9px] font-bold text-[#144d29]">
+                        <span className="mt-1 inline-block rounded-full bg-tint px-2 py-0.5 text-[9px] font-bold text-brand">
                           Recommended
                         </span>
                       ) : null}
@@ -317,60 +317,60 @@ export function ListingDetailModal({
             </div>
 
             {/* 2x2 Quality Pillars */}
-            <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+            <div className="grid grid-cols-2 gap-3 rounded-2xl border border-line bg-white p-3.5 shadow-2xs">
               <div className="flex items-start gap-2">
-                <Leaf className="mt-0.5 h-4 w-4 shrink-0 text-[#16a34a]" aria-hidden="true" />
+                <Leaf className="mt-0.5 h-4 w-4 shrink-0 text-cta" aria-hidden="true" />
                 <div>
-                  <p className="text-xs font-extrabold text-slate-900">Farm Sourced</p>
-                  <p className="text-[10px] text-slate-500">Direct from local ooru farmers</p>
+                  <p className="text-xs font-extrabold text-ink">Farm Sourced</p>
+                  <p className="text-[10px] text-muted">Direct from local farmers</p>
                 </div>
               </div>
               <div className="flex items-start gap-2">
-                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#16a34a]" aria-hidden="true" />
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-cta" aria-hidden="true" />
                 <div>
-                  <p className="text-xs font-extrabold text-slate-900">Fresh &amp; Crisp</p>
-                  <p className="text-[10px] text-slate-500">Grade-A handpicked quality</p>
+                  <p className="text-xs font-extrabold text-ink">Fresh &amp; Crisp</p>
+                  <p className="text-[10px] text-muted">Grade-A handpicked quality</p>
                 </div>
               </div>
               <div className="flex items-start gap-2">
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#16a34a]" aria-hidden="true" />
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-cta" aria-hidden="true" />
                 <div>
-                  <p className="text-xs font-extrabold text-slate-900">Shelf Life</p>
-                  <p className="text-[10px] text-slate-500">Best within 5 days</p>
+                  <p className="text-xs font-extrabold text-ink">Shelf Life</p>
+                  <p className="text-[10px] text-muted">Best within 5 days</p>
                 </div>
               </div>
               <div className="flex items-start gap-2">
-                <Snowflake className="mt-0.5 h-4 w-4 shrink-0 text-[#16a34a]" aria-hidden="true" />
+                <Snowflake className="mt-0.5 h-4 w-4 shrink-0 text-cta" aria-hidden="true" />
                 <div>
-                  <p className="text-xs font-extrabold text-slate-900">Cold-Chain Stored</p>
-                  <p className="text-[10px] text-slate-500">Hygienically sorted &amp; packed</p>
+                  <p className="text-xs font-extrabold text-ink">Cold-Chain Stored</p>
+                  <p className="text-[10px] text-muted">Hygienically sorted &amp; packed</p>
                 </div>
               </div>
             </div>
 
             {/* Frequently Bought Together */}
             <div>
-              <h3 className="mb-2 text-xs font-extrabold text-slate-900">
+              <h3 className="mb-2 text-xs font-extrabold text-ink">
                 Frequently Bought Together
               </h3>
               <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
                 {FREQUENTLY_BOUGHT.map((freq) => (
                   <div
                     key={freq.id}
-                    className="flex w-[190px] shrink-0 items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5"
+                    className="flex w-[190px] shrink-0 items-center justify-between gap-2 rounded-2xl border border-line bg-white p-2.5"
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       <img
                         src={freq.imageUrl}
                         alt={freq.title}
-                        className="h-10 w-10 shrink-0 rounded-lg bg-slate-50 object-contain p-0.5"
+                        className="h-10 w-10 shrink-0 rounded-lg bg-tint object-contain p-0.5"
                       />
                       <div className="min-w-0">
-                        <p className="truncate text-[11px] font-extrabold text-slate-900">
+                        <p className="truncate text-[11px] font-extrabold text-ink">
                           {freq.title}
                         </p>
-                        <p className="text-[10px] text-slate-500">{freq.unit}</p>
-                        <p className="text-xs font-extrabold text-slate-900">
+                        <p className="text-[10px] text-muted">{freq.unit}</p>
+                        <p className="text-xs font-extrabold text-ink">
                           {formatPaiseToInr(freq.pricePaise)}
                         </p>
                       </div>
@@ -378,7 +378,7 @@ export function ListingDetailModal({
                     <button
                       type="button"
                       onClick={() => handleAddFrequent(freq)}
-                      className="shrink-0 rounded-lg border border-[#144d29] px-2 py-1 text-[10px] font-extrabold text-[#144d29] hover:bg-emerald-50"
+                      className="shrink-0 rounded-lg border border-brand px-2 py-1 text-[10px] font-extrabold text-brand hover:bg-tint"
                     >
                       ADD +
                     </button>
@@ -390,26 +390,26 @@ export function ListingDetailModal({
         </div>
 
         {/* Green Express Strip + Sticky Bottom Add CTA */}
-        <div className="bg-[#16a34a] px-4 py-1.5 text-center text-[11px] font-bold text-white">
-          <Zap className="mr-1 inline h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
-          Delivery to your ooru in <span className="font-extrabold">15 MINS</span>
+        <div className="bg-cta px-4 py-1.5 text-center text-[11px] font-bold text-white">
+          <Zap className="mr-1 inline h-3 w-3 fill-gold text-gold" aria-hidden="true" />
+          Delivery to your town in <span className="font-extrabold">15 MINS</span>
         </div>
         <div className="flex items-center gap-3 bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          <div className="inline-flex h-11 items-center rounded-xl border border-slate-200 bg-white px-1.5">
+          <div className="inline-flex h-11 items-center rounded-xl border border-line bg-white px-1.5">
             <button
               type="button"
               onClick={() => setQty((q) => Math.max(1, q - 1))}
               aria-label="Decrease quantity"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-ink hover:bg-tint"
             >
               <Minus className="h-4 w-4" aria-hidden="true" />
             </button>
-            <span className="w-7 text-center text-sm font-extrabold text-slate-900">{qty}</span>
+            <span className="w-7 text-center text-sm font-extrabold text-ink">{qty}</span>
             <button
               type="button"
               onClick={() => setQty((q) => q + 1)}
               aria-label="Increase quantity"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-ink hover:bg-tint"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -419,7 +419,7 @@ export function ListingDetailModal({
             type="button"
             disabled={disabled}
             onClick={handleAddToCart}
-            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#144d29] text-sm font-extrabold text-white shadow-sm transition hover:bg-[#0f3d20] disabled:opacity-50"
+            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand text-sm font-extrabold text-white shadow-sm transition hover:bg-ink disabled:opacity-50"
           >
             {outOfStock
               ? 'Out of stock'

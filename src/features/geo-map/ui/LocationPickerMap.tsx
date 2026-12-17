@@ -88,7 +88,7 @@ export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps
       const marker = L.circleMarker([lat, lng], {
         radius: 10,
         color: '#FFFFFF',
-        fillColor: '#059669',
+        fillColor: '#006D6F',
         fillOpacity: 1,
         weight: 3,
       }).addTo(map);
@@ -151,12 +151,12 @@ export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps
             }
           }}
           placeholder="Search street, landmark, or PIN code (Photon / OSM)"
-          className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+          className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-1.5 text-xs focus:border-brand focus:outline-none"
         />
         <button
           type="button"
           onClick={() => void handleAddressSearch()}
-          className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
+          className="inline-flex items-center gap-1 rounded-xl bg-ink px-3 py-1.5 text-xs font-bold text-white hover:bg-ink"
         >
           <Search className="h-3.5 w-3.5" />
           Find
@@ -164,29 +164,29 @@ export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps
       </div>
 
       {suggestions.length > 0 ? (
-        <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
+        <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-sm">
           {suggestions.map((s, idx) => (
             <button
               key={`${s.lat}-${s.lng}-${idx}`}
               type="button"
               onClick={() => handleSelectSuggestion(s)}
-              className="flex w-full items-start gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] hover:bg-emerald-50"
+              className="flex w-full items-start gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] hover:bg-tint"
             >
-              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-              <span className="min-w-0 flex-1 text-slate-800">{s.displayName}</span>
+              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" />
+              <span className="min-w-0 flex-1 text-ink">{s.displayName}</span>
             </button>
           ))}
         </div>
       ) : null}
 
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-slate-700">
+        <span className="text-xs font-semibold text-ink">
           Pin Location ({lat.toFixed(4)}, {lng.toFixed(4)})
         </span>
         <button
           type="button"
           onClick={handleUseCurrentGps}
-          className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+          className="inline-flex items-center gap-1 rounded-lg border border-line bg-tint px-2.5 py-1 text-[11px] font-semibold text-brand hover:bg-tint"
         >
           <LocateFixed className="h-3 w-3" />
           Use Current GPS
@@ -194,9 +194,9 @@ export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps
       </div>
       <div
         ref={mapElRef}
-        className="h-52 w-full overflow-hidden rounded-xl border border-slate-300 bg-slate-100"
+        className="h-52 w-full overflow-hidden rounded-xl border border-line bg-tint"
       />
-      <p className="text-[11px] text-slate-500">
+      <p className="text-[11px] text-muted">
         {isGeocoding
           ? 'Looking up street address via OpenStreetMap / Photon...'
           : geoMessage ?? 'Search above or tap anywhere on the map to set verified coordinates.'}

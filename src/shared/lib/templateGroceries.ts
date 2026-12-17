@@ -246,7 +246,7 @@ export const TEMPLATE_GROCERY_SPECS: readonly TemplateListingSpec[] = [
     category: 'Groceries',
     pricePaise: 11500,
     mrpPaise: 13500,
-    badgeText: 'Ooru Special',
+    badgeText: 'Daily Special',
     badgeTone: 'orange',
     imageUrl: '/images/grocery/spices-masala.webp',
     description: 'Authentic spiced raw mango pickle prepared in gingelly oil.',
@@ -507,8 +507,8 @@ export function buildTemplateListings(
   anchorShop?: Shop | null,
 ): readonly NearbyListing[] {
   const shopId = anchorShop?.id ?? `template-shop-${town.id}`;
-  const shopName = anchorShop?.name ?? 'OoruLo Mart';
-  const shopSlug = anchorShop?.slug ?? 'oorulo-mart';
+  const shopName = anchorShop?.name ?? 'Mana Oori Mart';
+  const shopSlug = anchorShop?.slug ?? 'mana-oori-mart';
 
   return TEMPLATE_GROCERY_SPECS.map((spec) => ({
     id: spec.id,
@@ -532,7 +532,7 @@ export function buildTemplateListings(
     shop_category: spec.category,
     shop_phone_whatsapp: anchorShop?.phone_whatsapp ?? '919876543210',
     shop_upi_id: anchorShop?.upi_id ?? null,
-    shop_address_line: anchorShop?.address_line ?? `OoruLo Mart Hub, ${town.name}`,
+    shop_address_line: anchorShop?.address_line ?? `Mana Oori Mart Hub, ${town.name}`,
     shop_landmark: anchorShop?.landmark ?? `${town.name} Center`,
     shop_delivery_radius_meters: anchorShop?.delivery_radius_meters ?? 10000,
     shop_min_order_paise: anchorShop?.min_order_paise ?? 0,

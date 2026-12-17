@@ -337,14 +337,14 @@ export function OrdersPage() {
       .join('');
     win.document.write(`<!doctype html><html><head><title>${escape(order.order_number)}</title>
       <style>
-        body{font-family:system-ui,sans-serif;padding:16px;font-size:12px;color:#111}
+        body{font-family:system-ui,sans-serif;padding:16px;font-size:12px;color:#06282B}
         h1{font-size:15px;margin:0 0 2px}
-        .muted{color:#555;font-size:10px}
+        .muted{color:#4C6A6C;font-size:10px}
         table{width:100%;border-collapse:collapse;margin-top:10px}
-        td,th{padding:4px 0;border-bottom:1px dashed #ddd;font-size:11px}
+        td,th{padding:4px 0;border-bottom:1px dashed #E0EEEC;font-size:11px}
         th{text-align:left}
         .totals td{font-weight:600;border:none;padding-top:8px}
-        .tag{margin-top:6px;display:inline-block;border:1px solid #999;border-radius:4px;padding:2px 6px;font-size:9px}
+        .tag{margin-top:6px;display:inline-block;border:1px solid #4C6A6C;border-radius:4px;padding:2px 6px;font-size:9px}
       </style></head><body>
       <h1>Mana Oori • ${escape(shopName)}</h1>
       <div class="muted">Order ${escape(order.order_number)} • ${new Date(order.created_at).toLocaleString('en-IN')}</div>

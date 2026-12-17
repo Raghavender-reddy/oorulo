@@ -15,12 +15,12 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
-        name: "OoruLo — Your Ooru's Superfast Grocery Store",
-        short_name: 'OoruLo',
+        name: 'Mana Oori — Local Groceries & Food',
+        short_name: 'Mana Oori',
         description:
-          'OoruLo (mee oori app) — Fresh vegetables, dairy, staples & daily essentials delivered from local ooru stores.',
-        theme_color: '#059669',
-        background_color: '#FFFFFF',
+          'Mana Oori — Fresh vegetables, dairy, staples & restaurant food delivered in your town.',
+        theme_color: '#006D6F',
+        background_color: '#F4F9F9',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',

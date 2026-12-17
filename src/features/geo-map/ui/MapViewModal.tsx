@@ -51,16 +51,16 @@ export function MapViewModal({
 
       L.circle([centerLat, centerLng], {
         radius: radiusMeters,
-        color: '#059669',
-        fillColor: '#059669',
+        color: '#006D6F',
+        fillColor: '#006D6F',
         fillOpacity: 0.08,
         weight: 2,
       }).addTo(map);
 
       L.circleMarker([centerLat, centerLng], {
         radius: 7,
-        color: '#0F172A',
-        fillColor: '#2563EB',
+        color: '#06282B',
+        fillColor: '#006D6F',
         fillOpacity: 1,
         weight: 2,
       })
@@ -71,7 +71,7 @@ export function MapViewModal({
         const marker = L.circleMarker([shop.lat, shop.lng], {
           radius: 9,
           color: '#FFFFFF',
-          fillColor: shop.is_open ? '#059669' : '#64748B',
+          fillColor: shop.is_open ? '#006D6F' : '#64748B',
           fillOpacity: 1,
           weight: 2,
         }).addTo(map);
@@ -80,19 +80,19 @@ export function MapViewModal({
         popupNode.className = 'text-xs space-y-1';
 
         const titleEl = document.createElement('p');
-        titleEl.className = 'font-bold text-slate-900 m-0';
+        titleEl.className = 'font-bold text-ink m-0';
         titleEl.textContent = shop.name;
         popupNode.appendChild(titleEl);
 
         const metaEl = document.createElement('p');
-        metaEl.className = 'text-slate-600 m-0';
+        metaEl.className = 'text-muted m-0';
         metaEl.textContent = `${shop.category} • ${shop.is_open ? 'Open' : 'Closed'}`;
         popupNode.appendChild(metaEl);
 
         const btnEl = document.createElement('button');
         btnEl.type = 'button';
         btnEl.className =
-          'mt-1.5 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white';
+          'mt-1.5 rounded-md bg-cta px-2.5 py-1 text-[11px] font-semibold text-white';
         btnEl.textContent = 'Open Storefront';
         btnEl.onclick = () => {
           onClose();
@@ -123,17 +123,17 @@ export function MapViewModal({
       role="dialog"
       aria-modal="true"
       aria-label="Map view of nearby shops"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-3 sm:p-6"
     >
       <div className="flex h-[80dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+        <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <div className="flex items-center gap-2">
-            <MapPin className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+            <MapPin className="h-4 w-4 text-brand" aria-hidden="true" />
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-ink">
                 Nearby Shops &amp; Service Providers ({formatMetersToKm(radiusMeters)} radius)
               </h2>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-muted">
                 Green pins are open now • Tap any pin to open storefront
               </p>
             </div>
@@ -142,13 +142,13 @@ export function MapViewModal({
             type="button"
             onClick={onClose}
             aria-label="Close map"
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            className="rounded-lg p-1.5 text-muted hover:bg-tint"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div ref={containerRef} className="w-full flex-1 bg-slate-100" />
+        <div ref={containerRef} className="w-full flex-1 bg-tint" />
       </div>
     </div>
   );

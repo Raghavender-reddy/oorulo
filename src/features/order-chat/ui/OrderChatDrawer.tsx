@@ -114,34 +114,34 @@ export function OrderChatDrawer({
       role="dialog"
       aria-modal="true"
       aria-label="Order chat"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-0 sm:items-center sm:p-4"
     >
       <div className="flex h-[75dvh] w-full max-w-md flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <div className="flex items-center gap-2">
-            <MessageSquare className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+            <MessageSquare className="h-4 w-4 text-brand" aria-hidden="true" />
             <div>
-              <h3 className="text-sm font-bold text-slate-900">{peerLabel}</h3>
-              <p className="text-[11px] text-slate-500">Order {orderNumber} • Live Chat</p>
+              <h3 className="text-sm font-bold text-ink">{peerLabel}</h3>
+              <p className="text-[11px] text-muted">Order {orderNumber} • Live Chat</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close order chat"
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            className="rounded-lg p-1.5 text-muted hover:bg-tint"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-2.5 overflow-y-auto bg-slate-50 p-4">
+        <div className="flex-1 space-y-2.5 overflow-y-auto bg-tint p-4">
           {isLoading ? (
             <div className="flex justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
+              <Loader2 className="h-5 w-5 animate-spin text-brand" />
             </div>
           ) : messages.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-500">
+            <p className="py-8 text-center text-xs text-muted">
               No messages yet. Ask about item substitutions, ETA, or service details.
             </p>
           ) : (
@@ -152,14 +152,14 @@ export function OrderChatDrawer({
                   key={msg.id}
                   className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
                 >
-                  <span className="mb-0.5 text-[10px] font-medium text-slate-500">
+                  <span className="mb-0.5 text-[10px] font-medium text-muted">
                     {isMine ? 'You' : msg.sender_name}
                   </span>
                   <div
                     className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
                       isMine
-                        ? 'bg-emerald-600 text-white'
-                        : 'border border-slate-200 bg-white text-slate-900'
+                        ? 'bg-cta text-white'
+                        : 'border border-line bg-white text-ink'
                     }`}
                   >
                     {msg.body}
@@ -172,26 +172,26 @@ export function OrderChatDrawer({
         </div>
 
         {errorMsg ? (
-          <p className="border-t border-red-200 bg-red-50 px-4 py-1.5 text-xs text-red-700">
+          <p className="border-t border-error/30 bg-error-bg px-4 py-1.5 text-xs text-error">
             {errorMsg}
           </p>
         ) : null}
 
         <form
           onSubmit={(e) => void handleSend(e)}
-          className="flex items-center gap-2 border-t border-slate-200 bg-white p-3"
+          className="flex items-center gap-2 border-t border-line bg-white p-3"
         >
           <input
             type="text"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Write a message..."
-            className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+            className="flex-1 rounded-xl border border-line px-3.5 py-2 text-sm focus:border-brand focus:outline-none"
           />
           <button
             type="submit"
             disabled={isSending || !draft.trim()}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-cta text-white hover:bg-cta disabled:opacity-50"
           >
             <Send className="h-4 w-4" aria-hidden="true" />
           </button>

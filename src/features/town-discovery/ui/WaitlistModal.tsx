@@ -72,19 +72,19 @@ export function WaitlistModal() {
       role="dialog"
       aria-modal="true"
       aria-label="Request Town Launch"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-0 sm:items-center sm:p-4"
     >
       <div className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex items-center justify-between border-b border-line pb-3">
           <div className="flex items-center gap-2">
-            <MapPinPlus className="h-5 w-5 text-emerald-600" aria-hidden="true" />
-            <h2 className="text-base font-bold text-slate-900">Bring OoruLo to Your Ooru</h2>
+            <MapPinPlus className="h-5 w-5 text-brand" aria-hidden="true" />
+            <h2 className="text-base font-bold text-ink">Bring Mana Oori to Your Town</h2>
           </div>
           <button
             type="button"
             onClick={resetAndClose}
             aria-label="Close waitlist modal"
-            className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+            className="rounded-lg p-1.5 text-muted transition hover:bg-tint hover:text-ink"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -92,17 +92,17 @@ export function WaitlistModal() {
 
         {submittedTown ? (
           <div className="py-6 text-center">
-            <CheckCircle2 className="mx-auto h-11 w-11 text-emerald-600" aria-hidden="true" />
-            <h3 className="mt-3 text-lg font-bold text-slate-900">You&apos;re on the list!</h3>
-            <p className="mt-1.5 text-sm text-slate-600">
+            <CheckCircle2 className="mx-auto h-11 w-11 text-brand" aria-hidden="true" />
+            <h3 className="mt-3 text-lg font-bold text-ink">You&apos;re on the list!</h3>
+            <p className="mt-1.5 text-sm text-muted">
               We&apos;ve logged your launch request for{' '}
-              <span className="font-semibold text-slate-900">{submittedTown}</span>. We notify
+              <span className="font-semibold text-ink">{submittedTown}</span>. We notify
               early residents and shop owners first when a town goes live.
             </p>
             <button
               type="button"
               onClick={resetAndClose}
-              className="mt-5 w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+              className="mt-5 w-full rounded-xl bg-cta px-4 py-3 text-sm font-semibold text-white transition hover:bg-cta"
             >
               Done
             </button>
@@ -110,7 +110,7 @@ export function WaitlistModal() {
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3.5">
             <div>
-              <label htmlFor="waitlist-town" className="block text-xs font-semibold text-slate-700">
+              <label htmlFor="waitlist-town" className="block text-xs font-semibold text-ink">
                 Town / City Name *
               </label>
               <input
@@ -120,12 +120,12 @@ export function WaitlistModal() {
                 value={requestedTownName}
                 onChange={(e) => setRequestedTownName(e.target.value)}
                 placeholder="e.g. Satara"
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="waitlist-state" className="block text-xs font-semibold text-slate-700">
+              <label htmlFor="waitlist-state" className="block text-xs font-semibold text-ink">
                 State (Optional)
               </label>
               <input
@@ -134,14 +134,14 @@ export function WaitlistModal() {
                 value={stateName}
                 onChange={(e) => setStateName(e.target.value)}
                 placeholder="e.g. Maharashtra"
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="waitlist-contact"
-                className="block text-xs font-semibold text-slate-700"
+                className="block text-xs font-semibold text-ink"
               >
                 WhatsApp Number or Email *
               </label>
@@ -152,12 +152,12 @@ export function WaitlistModal() {
                 value={contactHandle}
                 onChange={(e) => setContactHandle(e.target.value)}
                 placeholder="+9198XXXXXXXX or you@example.com"
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none"
               />
             </div>
 
             <div>
-              <span className="block text-xs font-semibold text-slate-700">I am interested as</span>
+              <span className="block text-xs font-semibold text-ink">I am interested as</span>
               <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {INTEREST_OPTIONS.map((option) => (
                   <button
@@ -166,8 +166,8 @@ export function WaitlistModal() {
                     onClick={() => setInterestType(option.value)}
                     className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                       interestType === option.value
-                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-brand bg-tint text-brand'
+                        : 'border-line bg-white text-ink hover:bg-tint'
                     }`}
                   >
                     {option.label}
@@ -177,7 +177,7 @@ export function WaitlistModal() {
             </div>
 
             {errorMessage ? (
-              <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              <p className="rounded-xl border border-error/30 bg-error-bg px-3 py-2 text-xs font-medium text-error">
                 {errorMessage}
               </p>
             ) : null}
@@ -185,7 +185,7 @@ export function WaitlistModal() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-cta px-4 py-3 text-sm font-semibold text-white transition hover:bg-cta disabled:opacity-60"
             >
               {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
               {isSubmitting ? 'Submitting...' : 'Submit Town Request'}

@@ -442,13 +442,13 @@ export async function runQaScenario(
           {
             id: 'shop-qa',
             townId: 'town-qa',
-            name: 'OoruLo Mart',
-            slug: 'oorulo-mart',
+            name: 'Mana Oori Mart',
+            slug: 'mana-oori-mart',
             minOrderPaise: 9900,
             deliveryFeePaise: 2000,
             freeDeliveryAbovePaise: 29900,
             phoneWhatsapp: '919999999999',
-            upiId: 'oorulo@upi',
+            upiId: 'manaoori@upi',
           },
           3000,
         );

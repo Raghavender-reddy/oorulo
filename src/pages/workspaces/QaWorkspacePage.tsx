@@ -40,13 +40,13 @@ type QaTab = 'categories' | 'scenarios' | 'matrix' | 'history';
 const LOCAL_DISABLED_KEY = 'oorulo_qa_disabled_scenarios_v1';
 
 const STATUS_BADGE: Record<QaRunStatus, string> = {
-  PASSED: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  FAILED: 'bg-rose-50 text-rose-800 border-rose-200',
-  BLOCKED: 'bg-amber-50 text-amber-800 border-amber-200',
-  SKIPPED: 'bg-slate-100 text-slate-600 border-slate-200',
-  DISABLED: 'bg-slate-200 text-slate-600 border-slate-300',
-  MANUAL_REQUIRED: 'bg-sky-50 text-sky-800 border-sky-200',
-  NOT_IMPLEMENTED: 'bg-purple-50 text-purple-800 border-purple-200',
+  PASSED: 'bg-tint text-brand border-line',
+  FAILED: 'bg-error-bg text-error border-error/30',
+  BLOCKED: 'bg-warn-bg text-warn-ink border-warn-ink/25',
+  SKIPPED: 'bg-tint text-muted border-line',
+  DISABLED: 'bg-tint text-muted border-line',
+  MANUAL_REQUIRED: 'bg-tint text-brand border-line',
+  NOT_IMPLEMENTED: 'bg-food-bg text-food border-food/30',
 };
 
 interface RunHistoryRow {
@@ -332,7 +332,7 @@ export function QaWorkspacePage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `oorulo-qa-report-${lastRunCode}.json`;
+    a.download = `mana-oori-qa-report-${lastRunCode}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -343,7 +343,7 @@ export function QaWorkspacePage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `oorulo-qa-report-${lastRunCode}.csv`;
+    a.download = `mana-oori-qa-report-${lastRunCode}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -372,13 +372,13 @@ export function QaWorkspacePage() {
       />
 
       {/* Action Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white p-3.5">
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             disabled={running}
             onClick={() => void executeBatch(QA_SCENARIOS, 'ALL_22_SUITES')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-cta px-3.5 py-2 text-xs font-extrabold text-white hover:bg-cta disabled:opacity-60"
           >
             <Play className="h-3.5 w-3.5" />
             {running ? `Running ${runningScenarioId ?? ''}...` : 'Run All Tests'}
@@ -392,7 +392,7 @@ export function QaWorkspacePage() {
                 'FAILED_RETEST',
               )
             }
-            className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-error-bg px-3 py-2 text-xs font-bold text-error disabled:opacity-40"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Run Failed ({summary.failed})
@@ -400,7 +400,7 @@ export function QaWorkspacePage() {
           <button
             type="button"
             onClick={() => void handleCleanupQaData()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-xs font-bold text-ink hover:bg-tint"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Clean QA Data
@@ -408,14 +408,14 @@ export function QaWorkspacePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800">
+          <span className="rounded-full bg-tint px-2.5 py-1 text-[10px] font-bold text-brand">
             Env: {environmentLabel}
           </span>
           <button
             type="button"
             disabled={allResults.length === 0}
             onClick={exportJsonReport}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-bold text-ink disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5" />
             Export JSON
@@ -424,7 +424,7 @@ export function QaWorkspacePage() {
             type="button"
             disabled={allResults.length === 0}
             onClick={exportCsvReport}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-bold text-ink disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV
@@ -434,41 +434,41 @@ export function QaWorkspacePage() {
 
       {/* Overview KPI Grid */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-6">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-semibold text-slate-500">Scenarios</p>
-          <p className="text-lg font-extrabold text-slate-900">{summary.total}</p>
+        <div className="rounded-2xl border border-line bg-white p-3">
+          <p className="text-[11px] font-semibold text-muted">Scenarios</p>
+          <p className="text-lg font-extrabold text-ink">{summary.total}</p>
         </div>
-        <div className="rounded-2xl border border-emerald-200 bg-white p-3">
-          <p className="text-[11px] font-semibold text-slate-500">Passed ({summary.passRate}%)</p>
-          <p className="text-lg font-extrabold text-emerald-700">{summary.passed}</p>
+        <div className="rounded-2xl border border-line bg-white p-3">
+          <p className="text-[11px] font-semibold text-muted">Passed ({summary.passRate}%)</p>
+          <p className="text-lg font-extrabold text-brand">{summary.passed}</p>
         </div>
-        <div className="rounded-2xl border border-rose-200 bg-white p-3">
-          <p className="text-[11px] font-semibold text-slate-500">Failed</p>
-          <p className="text-lg font-extrabold text-rose-600">{summary.failed}</p>
+        <div className="rounded-2xl border border-error/30 bg-white p-3">
+          <p className="text-[11px] font-semibold text-muted">Failed</p>
+          <p className="text-lg font-extrabold text-error">{summary.failed}</p>
         </div>
-        <div className="rounded-2xl border border-amber-200 bg-white p-3">
-          <p className="text-[11px] font-semibold text-slate-500">Blocked / Manual</p>
-          <p className="text-lg font-extrabold text-amber-700">{summary.blocked}</p>
+        <div className="rounded-2xl border border-warn-ink/25 bg-white p-3">
+          <p className="text-[11px] font-semibold text-muted">Blocked / Manual</p>
+          <p className="text-lg font-extrabold text-warn-ink">{summary.blocked}</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-semibold text-slate-500">Crit / High Defects</p>
-          <p className="text-lg font-extrabold text-slate-900">
+        <div className="rounded-2xl border border-line bg-white p-3">
+          <p className="text-[11px] font-semibold text-muted">Crit / High Defects</p>
+          <p className="text-lg font-extrabold text-ink">
             {summary.criticalDefects} / {summary.highDefects}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-semibold text-slate-500">Duration / Regress</p>
-          <p className="text-sm font-extrabold text-slate-900">
+        <div className="rounded-2xl border border-line bg-white p-3">
+          <p className="text-[11px] font-semibold text-muted">Duration / Regress</p>
+          <p className="text-sm font-extrabold text-ink">
             {totalDurationMs}ms • {summary.regressionFailures} reg
           </p>
-          <p className="truncate text-[10px] text-slate-400">
+          <p className="truncate text-[10px] text-muted/60">
             {lastExecutedAt ? new Date(lastExecutedAt).toLocaleTimeString('en-IN') : 'Not run yet'}
           </p>
         </div>
       </div>
 
       {feedback ? (
-        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
           {feedback}
         </p>
       ) : null}
@@ -489,8 +489,8 @@ export function QaWorkspacePage() {
               onClick={() => setTab(t.id)}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
                 tab === t.id
-                  ? 'bg-emerald-600 text-white'
-                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'bg-cta text-white'
+                  : 'border border-line bg-white text-ink hover:bg-tint'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -502,18 +502,18 @@ export function QaWorkspacePage() {
 
       {/* Filters */}
       {tab === 'scenarios' ? (
-        <div className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-5">
+        <div className="grid grid-cols-1 gap-2 rounded-2xl border border-line bg-white p-3 sm:grid-cols-5">
           <input
             type="text"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             placeholder="Filter by ID or title..."
-            className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+            className="rounded-xl border border-line px-3 py-1.5 text-xs"
           />
           <select
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
-            className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
+            className="rounded-xl border border-line px-2.5 py-1.5 text-xs"
           >
             <option value="ALL">All 22 Categories</option>
             {QA_CATEGORIES.map((c) => (
@@ -525,7 +525,7 @@ export function QaWorkspacePage() {
           <select
             value={filterRole}
             onChange={(e) => setFilterRole(e.target.value)}
-            className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
+            className="rounded-xl border border-line px-2.5 py-1.5 text-xs"
           >
             <option value="ALL">All 12 Roles</option>
             {rolesList.map((r) => (
@@ -537,7 +537,7 @@ export function QaWorkspacePage() {
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
+            className="rounded-xl border border-line px-2.5 py-1.5 text-xs"
           >
             <option value="ALL">All Statuses</option>
             <option value="PASSED">PASSED</option>
@@ -550,7 +550,7 @@ export function QaWorkspacePage() {
           <select
             value={filterSeverity}
             onChange={(e) => setFilterSeverity(e.target.value)}
-            className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
+            className="rounded-xl border border-line px-2.5 py-1.5 text-xs"
           >
             <option value="ALL">All Severities</option>
             {(['CRITICAL', 'HIGH', 'MEDIUM'] as readonly QaSeverity[]).map((sev) => (
@@ -573,24 +573,24 @@ export function QaWorkspacePage() {
             return (
               <div
                 key={cat.id}
-                className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5"
+                className="flex items-start justify-between gap-3 rounded-2xl border border-line bg-white p-3.5"
               >
                 <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-slate-900">
+                  <p className="text-xs font-extrabold text-ink">
                     {cat.index}. {cat.name}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">{cat.description}</p>
+                  <p className="mt-0.5 text-[11px] text-muted">{cat.description}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold">
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
+                    <span className="rounded-full bg-tint px-2 py-0.5 text-ink">
                       {catScenarios.length} scenario(s)
                     </span>
                     {catPassed > 0 ? (
-                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">
+                      <span className="rounded-full bg-tint px-2 py-0.5 text-brand">
                         {catPassed} Passed
                       </span>
                     ) : null}
                     {catFailed > 0 ? (
-                      <span className="rounded-full bg-rose-50 px-2 py-0.5 text-rose-700">
+                      <span className="rounded-full bg-error-bg px-2 py-0.5 text-error">
                         {catFailed} Failed
                       </span>
                     ) : null}
@@ -601,7 +601,7 @@ export function QaWorkspacePage() {
                     type="button"
                     disabled={running}
                     onClick={() => void executeBatch(catScenarios, cat.id)}
-                    className="rounded-xl bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100"
+                    className="rounded-xl bg-tint px-3 py-1.5 text-[11px] font-bold text-brand hover:bg-tint"
                   >
                     Run Suite
                   </button>
@@ -611,7 +611,7 @@ export function QaWorkspacePage() {
                       setFilterCategory(cat.id);
                       setTab('scenarios');
                     }}
-                    className="rounded-xl border border-slate-200 px-3 py-1 text-[10px] font-semibold text-slate-600"
+                    className="rounded-xl border border-line px-3 py-1 text-[10px] font-semibold text-muted"
                   >
                     Details
                   </button>
@@ -634,23 +634,23 @@ export function QaWorkspacePage() {
             const expanded = Boolean(expandedIds[sc.id]);
 
             return (
-              <div key={sc.id} className="rounded-2xl border border-slate-200 bg-white p-3.5">
+              <div key={sc.id} className="rounded-2xl border border-line bg-white p-3.5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">
+                      <span className="rounded bg-tint px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">
                         {sc.id}
                       </span>
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
+                      <span className="rounded bg-tint px-1.5 py-0.5 text-[10px] font-bold text-ink">
                         {sc.role}
                       </span>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                           sc.severity === 'CRITICAL'
-                            ? 'bg-rose-50 text-rose-700'
+                            ? 'bg-error-bg text-error'
                             : sc.severity === 'HIGH'
-                              ? 'bg-amber-50 text-amber-800'
-                              : 'bg-slate-100 text-slate-600'
+                              ? 'bg-warn-bg text-warn-ink'
+                              : 'bg-tint text-muted'
                         }`}
                       >
                         {sc.severity}
@@ -658,19 +658,19 @@ export function QaWorkspacePage() {
                       <span
                         className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                           displayStatus === 'NOT_RUN'
-                            ? 'border-slate-200 bg-slate-50 text-slate-500'
+                            ? 'border-line bg-tint text-muted'
                             : STATUS_BADGE[displayStatus]
                         }`}
                       >
                         {displayStatus}
                       </span>
                       {res ? (
-                        <span className="text-[10px] text-slate-400">{res.durationMs}ms</span>
+                        <span className="text-[10px] text-muted/60">{res.durationMs}ms</span>
                       ) : null}
                     </div>
-                    <p className="mt-1 text-xs font-extrabold text-slate-900">{sc.title}</p>
+                    <p className="mt-1 text-xs font-extrabold text-ink">{sc.title}</p>
                     {res ? (
-                      <p className="mt-0.5 text-[11px] text-slate-600">{res.actualResult}</p>
+                      <p className="mt-0.5 text-[11px] text-muted">{res.actualResult}</p>
                     ) : null}
                   </div>
 
@@ -680,8 +680,8 @@ export function QaWorkspacePage() {
                       onClick={() => void toggleScenarioEnabled(sc.id)}
                       className={`rounded-xl px-2.5 py-1 text-[10px] font-bold ${
                         isDisabled
-                          ? 'bg-slate-200 text-slate-700'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          ? 'bg-tint text-ink'
+                          : 'bg-tint text-ink hover:bg-tint'
                       }`}
                     >
                       {isDisabled ? 'Enable' : 'Disable'}
@@ -690,7 +690,7 @@ export function QaWorkspacePage() {
                       type="button"
                       disabled={running}
                       onClick={() => void executeBatch([sc], sc.id)}
-                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-xl bg-cta px-2.5 py-1 text-[10px] font-bold text-white disabled:opacity-50"
                     >
                       <Play className="h-3 w-3" />
                       {res ? 'Re-run' : 'Run'}
@@ -700,7 +700,7 @@ export function QaWorkspacePage() {
                       onClick={() =>
                         setExpandedIds((prev) => ({ ...prev, [sc.id]: !prev[sc.id] }))
                       }
-                      className="rounded-xl border border-slate-200 p-1 text-slate-600"
+                      className="rounded-xl border border-line p-1 text-muted"
                       aria-label={`Inspect ${sc.id}`}
                     >
                       {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -709,9 +709,9 @@ export function QaWorkspacePage() {
                 </div>
 
                 {expanded ? (
-                  <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-[11px] text-slate-700">
+                  <div className="mt-3 space-y-2 border-t border-line pt-3 text-[11px] text-ink">
                     <div>
-                      <p className="font-bold text-slate-900">Execution Steps:</p>
+                      <p className="font-bold text-ink">Execution Steps:</p>
                       <ol className="list-decimal pl-4">
                         {sc.steps.map((step, i) => (
                           <li key={i}>{step}</li>
@@ -731,15 +731,15 @@ export function QaWorkspacePage() {
                       <strong>Realtime Verification:</strong> {res?.realtimeVerification ?? 'Pending execution'}
                     </p>
                     {res?.failureReason ? (
-                      <p className="rounded-lg bg-rose-50 px-2.5 py-1.5 text-rose-800">
+                      <p className="rounded-lg bg-error-bg px-2.5 py-1.5 text-error">
                         <strong>Failure Reason:</strong> {res.failureReason}
                       </p>
                     ) : null}
-                    <p className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-slate-700">
+                    <p className="rounded-lg bg-tint px-2.5 py-1.5 text-ink">
                       <strong>Recommended Fix:</strong> {sc.recommendedFix}
                     </p>
                     {res?.logs ? (
-                      <pre className="max-h-32 overflow-x-auto rounded-lg bg-slate-900 p-2 font-mono text-[10px] text-emerald-300">
+                      <pre className="max-h-32 overflow-x-auto rounded-lg bg-ink p-2 font-mono text-[10px] text-tint">
                         {res.logs}
                       </pre>
                     ) : null}
@@ -753,9 +753,9 @@ export function QaWorkspacePage() {
 
       {/* TAB 3: Workflow Coverage Matrix */}
       {tab === 'matrix' ? (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-line bg-white">
           <table className="w-full min-w-[680px] text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-extrabold text-slate-600">
+            <thead className="border-b border-line bg-tint text-[11px] font-extrabold text-muted">
               <tr>
                 <th className="px-3.5 py-2.5">Workflow / Feature</th>
                 <th className="px-2.5 py-2.5">UI</th>
@@ -766,10 +766,10 @@ export function QaWorkspacePage() {
                 <th className="px-3.5 py-2.5">Classification</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {coverageRows.map((row) => (
                 <tr key={row.feature}>
-                  <td className="px-3.5 py-2.5 font-bold text-slate-900">{row.feature}</td>
+                  <td className="px-3.5 py-2.5 font-bold text-ink">{row.feature}</td>
                   <td className="px-2.5 py-2.5">{row.ui}</td>
                   <td className="px-2.5 py-2.5">{row.backend}</td>
                   <td className="px-2.5 py-2.5">{row.db}</td>
@@ -779,14 +779,14 @@ export function QaWorkspacePage() {
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                         row.classification === 'IMPLEMENTED_AND_VERIFIED'
-                          ? 'bg-emerald-50 text-emerald-700'
+                          ? 'bg-tint text-brand'
                           : row.classification === 'IMPLEMENTED_BUT_FAILING'
-                            ? 'bg-rose-50 text-rose-700'
+                            ? 'bg-error-bg text-error'
                             : row.classification === 'BLOCKED_BY_EXTERNAL_DEPENDENCY'
-                              ? 'bg-amber-50 text-amber-800'
+                              ? 'bg-warn-bg text-warn-ink'
                               : row.classification === 'MANUAL_VERIFICATION_REQUIRED'
-                                ? 'bg-sky-50 text-sky-700'
-                                : 'bg-slate-100 text-slate-700'
+                                ? 'bg-tint text-brand'
+                                : 'bg-tint text-ink'
                       }`}
                     >
                       {row.classification === 'IMPLEMENTED_AND_VERIFIED' ? (
@@ -814,31 +814,31 @@ export function QaWorkspacePage() {
           {historyQuery.isLoading ? (
             <CardListSkeleton label="Loading execution history…" count={4} rows={2} />
           ) : (historyQuery.data ?? []).length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+            <div className="rounded-2xl border border-line bg-white p-6 text-center text-xs text-muted">
               No QA execution history saved yet. Tap <strong>Run All Tests</strong> to record a run.
             </div>
           ) : (
             (historyQuery.data ?? []).map((h) => (
               <div
                 key={h.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white p-3.5 text-xs"
               >
                 <div>
-                  <p className="font-extrabold text-slate-900">
-                    {h.run_code} • <span className="font-normal text-slate-500">{h.environment}</span>
+                  <p className="font-extrabold text-ink">
+                    {h.run_code} • <span className="font-normal text-muted">{h.environment}</span>
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-muted">
                     {new Date(h.started_at).toLocaleString('en-IN')} • {h.duration_ms}ms
                   </p>
                 </div>
                 <div className="flex gap-1.5 text-[10px] font-bold">
-                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">
+                  <span className="rounded-full bg-tint px-2 py-0.5 text-brand">
                     {h.passed_count} Passed
                   </span>
-                  <span className="rounded-full bg-rose-50 px-2 py-0.5 text-rose-700">
+                  <span className="rounded-full bg-error-bg px-2 py-0.5 text-error">
                     {h.failed_count} Failed
                   </span>
-                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">
+                  <span className="rounded-full bg-warn-bg px-2 py-0.5 text-warn-ink">
                     {h.blocked_count} Blocked
                   </span>
                 </div>

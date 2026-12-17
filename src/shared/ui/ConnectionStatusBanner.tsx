@@ -22,7 +22,7 @@ export function ConnectionStatusBanner() {
   return (
     <div
       role="status"
-      className="flex items-center justify-center gap-2 bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white"
+      className="flex items-center justify-center gap-2 bg-warn-ink px-3 py-1.5 text-xs font-semibold text-white"
     >
       <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>You are offline. Cached catalog is visible; live checkout &amp; stock sync require internet.</span>

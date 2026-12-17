@@ -1,3 +1,4 @@
+import { UtensilsCrossed } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Town } from '@/entities/town';
@@ -70,8 +71,8 @@ export function RestaurantsScreen({ town }: { readonly town: Town }) {
             onClick={() => navigate(`/restaurant/${kitchenSlug}`)}
             className="flex w-full items-center gap-3 rounded-[22px] border border-line bg-white p-3 text-left"
           >
-            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-food-bg text-2xl">
-              🍛
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-food-bg">
+              <UtensilsCrossed className="h-7 w-7 text-food" aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-extrabold text-ink">{kitchenName}</span>

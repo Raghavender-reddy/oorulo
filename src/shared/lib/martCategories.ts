@@ -138,7 +138,7 @@ export const TEMPLATE_RESTAURANT_MENU_ITEMS: readonly RestaurantMenuItem[] = [
     id: 'template-food-andhra-veg-thali',
     restaurantSlug: 'sri-sai-tiffins-meals',
     menuSection: 'Full Meals',
-    title: 'Traditional Ooru Veg Thali',
+    title: 'Traditional Veg Thali',
     description: 'Steamed rice, pappu, sambar, rasam, 2 curries, curd, papad, and sweet.',
     isVeg: true,
     pricePaise: 14500,
