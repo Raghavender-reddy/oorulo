@@ -18,7 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth, WORKSPACE_ROUTES, type WorkspaceMode } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { getSupabaseClient } from '@/shared/lib/supabase';
-import { SectionLoader } from '@/shared/ui/Spinner';
+import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { KitListRow, KitPrimaryButton, KitSecondaryButton } from '@/shared/ui/uiKit';
 
 interface SavedAddress {
@@ -513,7 +513,23 @@ export function ProfilePage() {
 
             <div className="space-y-2">
               {addressesLoading ? (
-                <SectionLoader label="Loading saved addresses…" className="min-h-[96px]" />
+                <LoadingRegion label="Loading saved addresses…" className="space-y-2">
+                  {Array.from({ length: 2 }, (_, index) => (
+                    <div
+                      key={index}
+                      className="rounded-2xl border border-slate-100 bg-slate-50 p-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <Skeleton className="h-3 w-1/3 rounded-full" />
+                          <Skeleton className="h-2.5 w-4/5 rounded-full" />
+                          <Skeleton className="h-2.5 w-1/2 rounded-full" />
+                        </div>
+                        <Skeleton className="h-7 w-16 shrink-0 rounded-lg" />
+                      </div>
+                    </div>
+                  ))}
+                </LoadingRegion>
               ) : addresses.length === 0 ? (
                 <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
                   No saved addresses yet. Add one to check out in a single tap.

@@ -40,7 +40,6 @@ import { formatPaiseToInr } from '@/shared/lib/format';
 import { SafeAreaShell } from '@/shared/ui/SafeAreaShell';
 import { CartDrawer, StickyBasketBar } from '@/widgets/CartDrawer';
 import { Navbar } from '@/widgets/Navbar';
-import { GlobalLoadingIndicator } from './GlobalLoadingIndicator';
 
 interface NavTabItem {
   readonly key: string;
@@ -184,7 +183,7 @@ function BottomNavBar() {
 
 export function AppRouter() {
   const location = useLocation();
-  const { capabilities, isLoading: isAuthLoading } = useAuth();
+  const { capabilities } = useAuth();
   const isSuperAdmin = capabilities.roles.includes('SUPER_ADMIN');
 
   const isOnboardingRoute =
@@ -261,9 +260,6 @@ export function AppRouter() {
           </Routes>
         </SafeAreaShell>
       )}
-      {location.pathname !== '/' ? (
-        <GlobalLoadingIndicator extraLoading={isAuthLoading} />
-      ) : null}
       <AuthModal />
       <WorkspaceSwitcherModal />
       <WaitlistModal />

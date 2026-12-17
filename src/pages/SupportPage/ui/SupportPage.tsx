@@ -3,7 +3,7 @@ import { Headphones, MessageSquarePlus, Send } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { getSupabaseClient } from '@/shared/lib/supabase';
-import { SectionLoader, Spinner } from '@/shared/ui/Spinner';
+import { CardListSkeleton, LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 
 interface SupportTicketRow {
   readonly id: string;
@@ -189,7 +189,7 @@ export function SupportPage() {
       <div className="space-y-2">
         <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500">Your Tickets</h2>
         {ticketsQuery.isLoading ? (
-          <SectionLoader label="Loading tickets…" />
+          <CardListSkeleton label="Loading tickets…" count={3} compact />
         ) : tickets.length === 0 ? (
           <p className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-500">
             No support tickets yet.
@@ -216,10 +216,10 @@ export function SupportPage() {
               {selectedTicketId === t.id ? (
                 <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
                   {messagesQuery.isLoading ? (
-                    <div className="flex items-center justify-center gap-2 py-2 text-[11px] font-semibold text-slate-500" role="status">
-                      <Spinner size="sm" />
-                      <span>Loading messages…</span>
-                    </div>
+                    <LoadingRegion label="Loading messages…" className="space-y-2 py-1">
+                      <Skeleton className="h-10 w-4/5 rounded-xl" />
+                      <Skeleton className="ml-auto h-10 w-3/4 rounded-xl" />
+                    </LoadingRegion>
                   ) : null}
                   {(messagesQuery.data ?? []).map((m) => (
                     <div

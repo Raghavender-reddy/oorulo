@@ -12,7 +12,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Order } from '@/entities/order';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
-import { Spinner } from '@/shared/ui/Spinner';
+import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { CustomerScreen, ScreenHeader } from './kit';
 
 type OrderStage =
@@ -133,10 +133,29 @@ export function OrderStatusScreen({
       />
 
       {isLoading ? (
-        <div role="status" className="flex flex-col items-center px-4 py-8 text-center">
-          <Spinner />
-          <p className="mt-3 text-xs text-muted">Loading order…</p>
-        </div>
+        <LoadingRegion label="Loading order…" className="space-y-4 px-4 py-4">
+          <div className="rounded-2xl border border-line bg-white p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="space-y-2">
+                <Skeleton className="h-3 w-24 rounded-full" />
+                <Skeleton className="h-4 w-32 rounded-full" />
+              </div>
+              <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+            </div>
+            <Skeleton className="mt-4 h-2 w-full rounded-full" />
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              <Skeleton className="h-14 rounded-xl" />
+              <Skeleton className="h-14 rounded-xl" />
+              <Skeleton className="h-14 rounded-xl" />
+            </div>
+          </div>
+          <div className="space-y-2 rounded-2xl border border-line bg-white p-4">
+            <Skeleton className="h-3 w-1/3 rounded-full" />
+            <Skeleton className="h-3 w-2/3 rounded-full" />
+            <Skeleton className="h-3 w-1/2 rounded-full" />
+          </div>
+          <Skeleton className="h-28 w-full rounded-2xl" />
+        </LoadingRegion>
       ) : errorMsg ? (
         <div className="px-4 py-8 text-center">
           <X className="mx-auto h-8 w-8 text-error" aria-hidden="true" />

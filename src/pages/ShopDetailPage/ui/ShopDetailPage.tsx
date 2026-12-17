@@ -26,7 +26,7 @@ import {
 } from '@/shared/config/container';
 import { formatMetersToKm, formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
-import { PageLoader, SectionLoader } from '@/shared/ui/Spinner';
+import { LoadingRegion, ProductGridSkeleton, Skeleton } from '@/shared/ui/Skeleton';
 
 export function ShopDetailPage() {
   const { townSlug = '', shopSlug = '' } = useParams<{ townSlug: string; shopSlug: string }>();
@@ -97,9 +97,30 @@ export function ShopDetailPage() {
 
   if (townQuery.isLoading || shopQuery.isLoading) {
     return (
-      <div className="rounded-2xl border border-line bg-white">
-        <PageLoader label="Loading store…" />
-      </div>
+      <LoadingRegion label="Loading store…" className="space-y-4">
+        <div className="overflow-hidden rounded-2xl border border-line bg-white">
+          <Skeleton className="h-40 w-full rounded-none" />
+          <div className="space-y-2.5 p-4">
+            <Skeleton className="h-5 w-1/2 rounded-full" />
+            <Skeleton className="h-3 w-2/3 rounded-full" />
+            <Skeleton className="h-3 w-1/3 rounded-full" />
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="rounded-2xl border border-line bg-white p-4">
+              <div className="flex gap-3">
+                <Skeleton className="h-16 w-16 shrink-0 rounded-xl" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-2.5 w-1/4 rounded-full" />
+                  <Skeleton className="h-4 w-3/4 rounded-full" />
+                  <Skeleton className="h-2.5 w-1/2 rounded-full" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </LoadingRegion>
     );
   }
 
@@ -237,7 +258,11 @@ export function ShopDetailPage() {
         </h2>
 
         {listingsQuery.isLoading ? (
-          <SectionLoader label="Loading catalogue…" />
+          <ProductGridSkeleton
+            label="Loading catalogue…"
+            count={4}
+            className="grid gap-3 sm:grid-cols-2"
+          />
         ) : listings.length === 0 ? (
           <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
             No active items listed in this shop yet.

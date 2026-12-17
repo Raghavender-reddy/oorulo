@@ -3,7 +3,7 @@ import { CheckCircle2, ClipboardList, MapPin, Navigation, Power, Truck } from 'l
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { getSupabaseClient } from '@/shared/lib/supabase';
-import { SectionLoader } from '@/shared/ui/Spinner';
+import { CardListSkeleton, LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
 type DeliveryTab = 'runs' | 'dispatch' | 'history';
@@ -309,7 +309,7 @@ export function DeliveryWorkspacePage() {
       {tab === 'runs' ? (
         <div className="space-y-3">
           {runsQuery.isLoading ? (
-            <SectionLoader label="Loading delivery runs…" />
+            <CardListSkeleton label="Loading delivery runs…" count={2} rows={3} />
           ) : activeRuns.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
               <Truck className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
@@ -519,7 +519,11 @@ export function DeliveryWorkspacePage() {
         <form onSubmit={handleAssignRun} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
           <h2 className="text-sm font-extrabold text-slate-900">Assign Separate / Consolidated Run</h2>
           {partnersQuery.isLoading || fulfillmentsQuery.isLoading ? (
-            <SectionLoader label="Loading available partners and fulfillments…" className="border-0 p-2" />
+            <LoadingRegion label="Loading available partners and fulfillments…" className="space-y-2">
+              <Skeleton className="h-10 w-full rounded-xl" />
+              <Skeleton className="h-10 w-full rounded-xl" />
+              <Skeleton className="h-16 w-full rounded-xl" />
+            </LoadingRegion>
           ) : null}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <select
@@ -571,7 +575,7 @@ export function DeliveryWorkspacePage() {
       {tab === 'history' ? (
         <div className="space-y-2">
           {runsQuery.isLoading ? (
-            <SectionLoader label="Loading delivery history…" />
+            <CardListSkeleton label="Loading delivery history…" count={3} compact rows={1} />
           ) : completedRuns.length === 0 ? (
             <p className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
               No completed delivery runs yet.
