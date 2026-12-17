@@ -1,6 +1,6 @@
 import { useTownContext } from '@/features/town-discovery';
 import { FoodMenuScreen } from '@/features/customer-flow/ui/FoodScreens';
-import { PageLoader } from '@/shared/ui/Spinner';
+import { LoadingRegion, ProductRowSkeleton, Skeleton } from '@/shared/ui/Skeleton';
 
 /**
  * Food menu route. In the hub model every town has one Oorulo-owned kitchen,
@@ -14,7 +14,21 @@ export function RestaurantMenuPage() {
     return (
       <div className="space-y-3 p-4">
         {isLoadingTowns ? (
-          <PageLoader label="Loading kitchen…" />
+          <LoadingRegion label="Loading kitchen…" className="space-y-3">
+            <div className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3.5">
+              <Skeleton className="h-14 w-14 shrink-0 rounded-2xl" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-4 w-1/2 rounded-full" />
+                <Skeleton className="h-2.5 w-2/3 rounded-full" />
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Skeleton className="h-8 w-24 rounded-full" />
+              <Skeleton className="h-8 w-16 rounded-full" />
+              <Skeleton className="h-8 w-20 rounded-full" />
+            </div>
+            <ProductRowSkeleton label="Loading menu…" imageClassName="h-20 w-20" withRegion={false} />
+          </LoadingRegion>
         ) : (
           <div className="rounded-2xl border border-line bg-white p-6 text-center">
             <h1 className="text-base font-extrabold text-ink">Choose your town first</h1>

@@ -43,7 +43,7 @@ import {
   resolveProductImageUrl,
 } from '@/shared/lib/productImages';
 import { MART_CATEGORIES } from '@/shared/lib/martCategories';
-import { SectionLoader } from '@/shared/ui/Spinner';
+import { ProductGridSkeleton } from '@/shared/ui/Skeleton';
 import {
   TEMPLATE_GROCERY_SPECS,
   buildTemplateListings,
@@ -1489,7 +1489,7 @@ export function DiscoveryFeed({
         </div>
 
         {listingsQuery.isLoading ? (
-          <SectionLoader label="Loading items…" />
+          <ProductGridSkeleton label="Loading items…" count={6} />
         ) : listings.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <ShoppingBag className="mx-auto h-9 w-9 text-slate-300" aria-hidden="true" />

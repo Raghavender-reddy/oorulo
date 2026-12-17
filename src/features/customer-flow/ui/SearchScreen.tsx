@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Town } from '@/entities/town';
 import type { ShopConflictPrompt } from '@/features/cart';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
-import { SectionLoader } from '@/shared/ui/Spinner';
+import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
 import { useStorefront } from '../model/useStorefront';
 import {
   buildConflictPrompt,
@@ -75,7 +75,7 @@ export function SearchScreen({ town }: { readonly town: Town }) {
         </div>
 
         {store.isLoading ? (
-          <SectionLoader label="Loading products…" />
+          <ProductRowSkeleton label="Loading products…" />
         ) : normalized.length === 0 ? (
           <section className="space-y-2.5">
             <p className="text-[11px] font-extrabold tracking-wider text-muted uppercase">Trending</p>

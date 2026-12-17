@@ -39,7 +39,7 @@ import {
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
-import { PageLoader, SectionLoader } from '@/shared/ui/Spinner';
+import { CardListSkeleton, LoadingRegion, ProductGridSkeleton, Skeleton } from '@/shared/ui/Skeleton';
 
 // Partner restaurants can accept/reject and mark preparing; fleet riders handle OUT_FOR_DELIVERY & DELIVERED.
 const NEXT_SELLER_STATUSES: Record<OrderStatus, readonly OrderStatus[]> = {
@@ -242,9 +242,41 @@ export function SellerDashboardPage() {
 
   if (ownedShopsQuery.isLoading) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white">
-        <PageLoader label="Loading partner portal…" />
-      </div>
+      <LoadingRegion label="Loading partner portal…" className="space-y-4 pb-8">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-40 rounded-full" />
+              <Skeleton className="h-3 w-64 rounded-full" />
+            </div>
+            <Skeleton className="h-8 w-24 shrink-0 rounded-xl" />
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Skeleton className="h-9 w-32 rounded-xl" />
+          <Skeleton className="h-9 w-32 rounded-xl" />
+          <Skeleton className="h-9 w-36 rounded-xl" />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+            <Skeleton className="h-4 w-1/3 rounded-full" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+          </div>
+          <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+            <Skeleton className="h-4 w-1/2 rounded-full" />
+            <div className="grid grid-cols-2 gap-2">
+              <Skeleton className="h-10 rounded-xl" />
+              <Skeleton className="h-10 rounded-xl" />
+              <Skeleton className="h-10 rounded-xl" />
+              <Skeleton className="h-10 rounded-xl" />
+            </div>
+            <Skeleton className="h-20 w-full rounded-xl" />
+          </div>
+        </div>
+      </LoadingRegion>
     );
   }
 
@@ -860,7 +892,7 @@ export function SellerDashboardPage() {
       {activeShop && activeTab === 'orders' ? (
         <section className="space-y-3.5">
           {shopOrdersQuery.isLoading ? (
-            <SectionLoader label="Loading orders…" />
+            <CardListSkeleton label="Loading orders…" count={3} rows={3} />
           ) : stageOrders.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
               <div className="flex items-center justify-between">
@@ -1237,7 +1269,11 @@ export function SellerDashboardPage() {
 
           <div className="grid gap-3 sm:grid-cols-2">
             {shopListingsQuery.isLoading ? (
-              <SectionLoader label="Loading catalogue…" className="sm:col-span-2" />
+              <ProductGridSkeleton
+                label="Loading catalogue…"
+                count={4}
+                className="grid gap-3 sm:col-span-2 sm:grid-cols-2"
+              />
             ) : null}
             {!shopListingsQuery.isLoading &&
               listings.map((item) => {

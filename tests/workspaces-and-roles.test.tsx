@@ -176,7 +176,7 @@ describe('OoruLo Screens — Role-Based Access & Functionality', () => {
     renderWithProviders(<WarehouseWorkspacePage />);
     expect(screen.getByText('Warehouse Operations')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/Loading pick & pack queue/i);
-    expect(screen.getByRole('img', { name: 'Loading' })).toBeInTheDocument();
+    expect(screen.getByRole('status').querySelector('[data-skeleton]')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Goods Receiving/i }));
     expect(screen.getByRole('button', { name: /Confirm Goods Receipt/i })).toBeInTheDocument();

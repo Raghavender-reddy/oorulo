@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useAuth } from '@/features/auth';
 import { notificationProvider } from '@/shared/config/container';
 import { getSupabaseClient } from '@/shared/lib/supabase';
-import { SectionLoader } from '@/shared/ui/Spinner';
+import { CardListSkeleton } from '@/shared/ui/Skeleton';
 
 interface NotificationRow {
   readonly id: string;
@@ -106,7 +106,7 @@ export function NotificationsPage() {
 
       <div className="space-y-2">
         {notifQuery.isLoading ? (
-          <SectionLoader label="Loading notifications…" />
+          <CardListSkeleton label="Loading notifications…" count={3} compact />
         ) : rows.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
             You are all caught up! Order and delivery updates will appear here.
