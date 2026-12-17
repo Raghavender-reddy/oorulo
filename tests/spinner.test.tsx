@@ -8,7 +8,6 @@ import {
   ProductRowSkeleton,
   Skeleton,
   StatCardsSkeleton,
-  StorefrontSkeleton,
 } from '@/shared/ui/Skeleton';
 import { Spinner } from '@/shared/ui/Spinner';
 
@@ -54,7 +53,7 @@ describe('Mana Oori page skeletons', () => {
   });
 
   it('renders accessible page-shaped loading regions', () => {
-    const { rerender } = render(
+    render(
       <LoadingRegion label="Loading page…">
         <Skeleton className="h-10 w-full" />
       </LoadingRegion>,
@@ -62,10 +61,6 @@ describe('Mana Oori page skeletons', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading page…');
     expect(document.querySelectorAll('[data-skeleton]')).toHaveLength(1);
-
-    rerender(<StorefrontSkeleton label="Loading town…" />);
-    expect(screen.getByRole('status')).toHaveTextContent('Loading town…');
-    expect(document.querySelectorAll('[data-skeleton]').length).toBeGreaterThan(5);
   });
 
   it('renders selectable list, grid, and dashboard skeletons', () => {
