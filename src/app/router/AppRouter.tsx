@@ -38,17 +38,9 @@ import { SupportDeskPage } from '@/pages/workspaces/SupportDeskPage';
 import { WarehouseWorkspacePage } from '@/pages/workspaces/WarehouseWorkspacePage';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { SafeAreaShell } from '@/shared/ui/SafeAreaShell';
+import { BottomNav, type BottomNavItem } from '@/shared/ui/manaOoriKit';
 import { CartDrawer, StickyBasketBar } from '@/widgets/CartDrawer';
 import { Navbar } from '@/widgets/Navbar';
-
-interface NavTabItem {
-  readonly key: string;
-  readonly label: string;
-  readonly active: boolean;
-  readonly onClick: () => void;
-  readonly icon: typeof Home;
-  readonly pillText?: string;
-}
 
 function BottomNavBar() {
   const location = useLocation();
@@ -77,38 +69,38 @@ function BottomNavBar() {
   const isSeller = location.pathname.startsWith('/seller');
   const isAdmin = location.pathname.startsWith('/town-admin');
 
-  const tabs: NavTabItem[] = [
+  const tabs: BottomNavItem[] = [
     {
       key: 'home',
       label: 'Home',
+      icon: <Home className="h-5 w-5" aria-hidden="true" />,
       active: isHome,
       onClick: () => navigate(discoverPath),
-      icon: Home,
     },
     {
       key: 'food',
       label: 'Food',
+      icon: <UtensilsCrossed className="h-5 w-5" aria-hidden="true" />,
       active: isFood,
       onClick: () => navigate(`${discoverPath}?view=food`),
-      icon: UtensilsCrossed,
     },
     {
       key: 'orders',
       label: 'Orders',
+      icon: <ClipboardList className="h-5 w-5" aria-hidden="true" />,
       active: isOrders,
       onClick: () => navigate('/orders'),
-      icon: ClipboardList,
     },
     {
       key: 'cart',
       label: 'Cart',
+      icon: <ShoppingBag className="h-5 w-5" aria-hidden="true" />,
       active: isCart,
-      onClick: () => navigate('/cart'),
-      icon: ShoppingBag,
-      pillText:
+      badge:
         totals.itemCount > 0
-          ? `${totals.itemCount} ${totals.itemCount === 1 ? 'item' : 'items'} • ${formatPaiseToInr(totals.subtotalPaise)}`
+          ? `${totals.itemCount} ${totals.itemCount === 1 ? 'item' : 'items'} · ${formatPaiseToInr(totals.subtotalPaise)}`
           : undefined,
+      onClick: () => navigate('/cart'),
     },
   ];
 
@@ -121,9 +113,9 @@ function BottomNavBar() {
     tabs.push({
       key: 'seller',
       label: 'Seller',
+      icon: <Store className="h-5 w-5" aria-hidden="true" />,
       active: isSeller,
       onClick: () => navigate('/seller'),
-      icon: Store,
     });
   }
 
@@ -131,54 +123,13 @@ function BottomNavBar() {
     tabs.push({
       key: 'admin',
       label: 'Admin',
+      icon: <ShieldCheck className="h-5 w-5" aria-hidden="true" />,
       active: isAdmin,
       onClick: () => navigate('/town-admin'),
-      icon: ShieldCheck,
     });
   }
 
-  return (
-    <nav
-      aria-label="Primary navigation"
-      className="mx-auto grid h-16 max-w-4xl grid-flow-col auto-cols-fr items-center border-t border-line bg-white px-2"
-    >
-      {tabs.map((tab) => {
-        const Icon = tab.icon;
-        return (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={tab.onClick}
-            className={`relative flex h-full flex-col items-center justify-center gap-1 text-[11px] leading-none font-bold transition-colors ${
-              tab.active
-                ? 'text-brand'
-                : 'text-muted hover:text-ink'
-            }`}
-          >
-            {tab.pillText ? (
-              <span className="absolute -top-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-cta px-2 py-0.5 text-[9px] font-bold text-white shadow-xs">
-                {tab.pillText}
-              </span>
-            ) : null}
-            <span
-              className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors ${
-                tab.active
-                  ? 'bg-tint text-brand'
-                  : 'bg-transparent'
-              }`}
-            >
-              <Icon
-                className="h-5 w-5"
-                strokeWidth={tab.active ? 2 : 1.75}
-                aria-hidden="true"
-              />
-            </span>
-            <span className="truncate text-center">{tab.label}</span>
-          </button>
-        );
-      })}
-    </nav>
-  );
+  return <BottomNav items={tabs} layout="icons" ariaLabel="Primary navigation" />;
 }
 
 export function AppRouter() {

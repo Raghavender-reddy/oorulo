@@ -168,9 +168,9 @@ export function SupportDeskPage() {
         badgeText="Support"
       />
 
-      <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-3">
-        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 px-3 py-1.5">
-          <Search className="h-3.5 w-3.5 text-slate-400" />
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-line bg-white p-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-line px-3 py-1.5">
+          <Search className="h-3.5 w-3.5 text-muted/60" />
           <input
             type="text"
             value={searchQuery}
@@ -182,7 +182,7 @@ export function SupportDeskPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-bold"
+          className="rounded-xl border border-line px-2.5 py-1.5 text-xs font-bold"
         >
           <option value="ALL">All Statuses</option>
           <option value="OPEN">OPEN</option>
@@ -193,7 +193,7 @@ export function SupportDeskPage() {
       </div>
 
       {feedback ? (
-        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
           {feedback}
         </p>
       ) : null}
@@ -202,21 +202,21 @@ export function SupportDeskPage() {
         {ticketsQuery.isLoading ? (
           <CardListSkeleton label="Loading support tickets…" count={3} rows={2} />
         ) : tickets.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
-            <Headphones className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
+          <div className="rounded-2xl border border-line bg-white p-6 text-center text-xs text-muted">
+            <Headphones className="mx-auto mb-2 h-8 w-8 text-brand" />
             No support tickets in queue.
           </div>
         ) : (
           tickets.map((t) => (
-            <div key={t.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
+            <div key={t.id} className="rounded-2xl border border-line bg-white p-4 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => setSelectedId(selectedId === t.id ? null : t.id)}
                   className="text-left"
                 >
-                  <p className="text-sm font-extrabold text-slate-900">{t.subject}</p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-sm font-extrabold text-ink">{t.subject}</p>
+                  <p className="text-[11px] text-muted">
                     {t.ticket_number} • {t.category} • Priority: {t.priority}
                   </p>
                 </button>
@@ -224,7 +224,7 @@ export function SupportDeskPage() {
                   <button
                     type="button"
                     onClick={() => void escalateTicket(t.id)}
-                    className="inline-flex items-center gap-1 rounded-xl bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800"
+                    className="inline-flex items-center gap-1 rounded-xl bg-warn-bg px-2.5 py-1 text-[11px] font-bold text-warn-ink"
                   >
                     <AlertTriangle className="h-3 w-3" />
                     Escalate
@@ -239,19 +239,19 @@ export function SupportDeskPage() {
                           placeholder="Rs"
                           value={refundAmountInr}
                           onChange={(e) => setRefundAmountInr(e.target.value)}
-                          className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                          className="w-20 rounded-lg border border-line px-2 py-1 text-xs"
                         />
                         <button
                           type="button"
                           onClick={() => void initiateRefund(t)}
-                          className="rounded-lg bg-sky-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                          className="rounded-lg bg-brand px-2.5 py-1 text-[11px] font-bold text-white"
                         >
                           Submit
                         </button>
                         <button
                           type="button"
                           onClick={() => setRefundTicketId(null)}
-                          className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600"
+                          className="rounded-lg bg-tint px-2 py-1 text-[11px] font-semibold text-muted"
                         >
                           Cancel
                         </button>
@@ -263,7 +263,7 @@ export function SupportDeskPage() {
                           setRefundTicketId(t.id);
                           setRefundAmountInr('');
                         }}
-                        className="inline-flex items-center gap-1 rounded-xl bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700"
+                        className="inline-flex items-center gap-1 rounded-xl bg-tint px-2.5 py-1 text-[11px] font-bold text-brand"
                       >
                         <RotateCcw className="h-3 w-3" />
                         Initiate Refund
@@ -273,7 +273,7 @@ export function SupportDeskPage() {
                   <select
                     value={t.status}
                     onChange={(e) => void updateStatus(t.id, e.target.value)}
-                    className="rounded-xl border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-700"
+                    className="rounded-xl border border-line px-2.5 py-1 text-xs font-bold text-ink"
                   >
                   <option value="OPEN">OPEN</option>
                   <option value="IN_PROGRESS">IN_PROGRESS</option>
@@ -284,21 +284,20 @@ export function SupportDeskPage() {
               </div>
 
               {selectedId === t.id ? (
-                <div className="space-y-2 border-t border-slate-100 pt-2.5">
+                <div className="space-y-2 border-t border-line pt-2.5">
                   {messagesQuery.isLoading ? (
                     <LoadingRegion label="Loading messages…" className="space-y-2 py-1">
                       <Skeleton className="h-10 w-4/5 rounded-xl" />
                       <Skeleton className="ml-auto h-10 w-3/4 rounded-xl" />
-                    </LoadingRegion>
-                  ) : null}
+                    </LoadingRegion>                  ) : null}
                   {(messagesQuery.data ?? []).map((m) => (
                     <div
                       key={m.id}
                       className={`rounded-xl px-3 py-2 text-xs ${
-                        m.is_staff ? 'bg-emerald-50 text-emerald-950' : 'bg-slate-100 text-slate-900'
+                        m.is_staff ? 'bg-tint text-ink' : 'bg-tint text-ink'
                       }`}
                     >
-                      <span className="block text-[10px] font-bold text-slate-500">
+                      <span className="block text-[10px] font-bold text-muted">
                         {m.is_staff ? 'Support Staff' : 'Customer'}
                       </span>
                       {m.body}
@@ -310,11 +309,11 @@ export function SupportDeskPage() {
                       value={reply}
                       onChange={(e) => setReply(e.target.value)}
                       placeholder="Reply as Mana Oori Support..."
-                      className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                      className="min-w-0 flex-1 rounded-xl border border-line px-3 py-2 text-xs"
                     />
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
+                      className="inline-flex items-center gap-1 rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white"
                     >
                       <Send className="h-3.5 w-3.5" />
                       Send

@@ -144,7 +144,7 @@ export function CartScreen({ town }: { readonly town: Town }) {
 
         {shortfallPaise === 0 ? (
           <p className="flex items-center gap-1.5 text-[12px] font-bold text-cta">
-            ✓ Above {formatPaiseToInr(minOrderPaise)} minimum
+            Above {formatPaiseToInr(minOrderPaise)} minimum
           </p>
         ) : null}
 

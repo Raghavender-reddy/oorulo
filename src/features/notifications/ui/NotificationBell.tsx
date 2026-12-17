@@ -70,7 +70,7 @@ export function NotificationBell() {
   const handleEnablePush = async () => {
     const res = await notificationProvider.registerDeviceToken(user.id);
     if (res.ok) {
-      setPushStatus('Order alerts enabled ✓');
+      setPushStatus('Order alerts enabled');
     } else {
       setPushStatus(res.error.message);
     }
@@ -82,24 +82,24 @@ export function NotificationBell() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Notifications"
-        className="relative rounded-full border border-slate-200 bg-white p-2 text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
+        className="relative rounded-full border border-line bg-white p-2 text-ink hover:border-brand/40 hover:text-brand"
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
         {alerts.length > 0 ? (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-cta px-1 text-[10px] font-bold text-white">
             {alerts.length}
           </span>
         ) : null}
       </button>
 
       {open ? (
-        <div className="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-            <span className="text-xs font-bold text-slate-900">Order Alerts</span>
+        <div className="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-line bg-white p-3.5 shadow-xl">
+          <div className="flex items-center justify-between border-b border-line pb-2">
+            <span className="text-xs font-bold text-ink">Order Alerts</span>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded p-1 text-slate-400 hover:text-slate-700"
+              className="rounded p-1 text-muted/60 hover:text-ink"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -109,7 +109,7 @@ export function NotificationBell() {
             <button
               type="button"
               onClick={() => void handleEnablePush()}
-              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-line bg-tint px-3 py-2 text-xs font-semibold text-brand hover:bg-tint"
             >
               <BellRing className="h-3.5 w-3.5" />
               Enable Order Alerts
@@ -117,14 +117,14 @@ export function NotificationBell() {
           ) : null}
 
           {pushStatus ? (
-            <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+            <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-brand">
               <Check className="h-3 w-3" /> {pushStatus}
             </p>
           ) : null}
 
           <div className="mt-3 max-h-56 space-y-2 overflow-y-auto">
             {alerts.length === 0 ? (
-              <p className="py-4 text-center text-xs text-slate-500">
+              <p className="py-4 text-center text-xs text-muted">
                 Real-time order updates appear here automatically.
               </p>
             ) : (
@@ -133,10 +133,10 @@ export function NotificationBell() {
                   key={alert.id}
                   to={alert.link}
                   onClick={() => setOpen(false)}
-                  className="block rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs hover:border-emerald-300"
+                  className="block rounded-xl border border-line bg-tint p-2.5 text-xs hover:border-brand/40"
                 >
-                  <p className="font-semibold text-slate-900">{alert.title}</p>
-                  <p className="mt-0.5 text-[10px] text-slate-500">{alert.time}</p>
+                  <p className="font-semibold text-ink">{alert.title}</p>
+                  <p className="mt-0.5 text-[10px] text-muted">{alert.time}</p>
                 </Link>
               ))
             )}

@@ -45,16 +45,16 @@ export function TownAdminPage() {
 
   if (!user) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-        <ShieldAlert className="mx-auto h-10 w-10 text-emerald-600" />
-        <h1 className="mt-3 text-lg font-bold text-slate-900">Town Admin Console</h1>
-        <p className="mt-1 text-xs text-slate-600">
+      <div className="rounded-2xl border border-line bg-white p-8 text-center shadow-xs">
+        <ShieldAlert className="mx-auto h-10 w-10 text-brand" />
+        <h1 className="mt-3 text-lg font-bold text-ink">Town Admin Console</h1>
+        <p className="mt-1 text-xs text-muted">
           Sign in with a Town Manager or Super Admin account to moderate shops and view analytics.
         </p>
         <button
           type="button"
           onClick={() => openAuthModal('signin')}
-          className="mt-4 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white"
+          className="mt-4 rounded-xl bg-cta px-5 py-2.5 text-sm font-semibold text-white"
         >
           Sign In
         </button>
@@ -84,8 +84,8 @@ export function TownAdminPage() {
     <div className="space-y-6 pb-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold text-slate-900">Town Admin &amp; Analytics</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="text-xl font-extrabold text-ink">Town Admin &amp; Analytics</h1>
+          <p className="text-xs text-muted">
             Verify local shops, promote featured partners, and monitor town GMV
           </p>
         </div>
@@ -93,7 +93,7 @@ export function TownAdminPage() {
         <select
           value={townId}
           onChange={(e) => setSelectedTownId(e.target.value)}
-          className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+          className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink"
         >
           {launchedTowns.map((t) => (
             <option key={t.id} value={t.id}>
@@ -104,15 +104,14 @@ export function TownAdminPage() {
       </div>
 
       {actionMsg ? (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
+        <div className="rounded-xl border border-line bg-tint px-4 py-2.5 text-xs font-semibold text-brand">
           {actionMsg}
         </div>
       ) : null}
 
       {summaryQuery.isLoading ? (
-        <StatCardsSkeleton label="Loading town analytics…" />
-      ) : summaryQuery.error ? (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-900">
+        <StatCardsSkeleton label="Loading town analytics…" />      ) : summaryQuery.error ? (
+        <div className="rounded-2xl border border-warn-ink/25 bg-warn-bg p-5 text-xs text-warn-ink">
           <p className="font-bold">Admin access required</p>
           <p className="mt-1">
             {summaryQuery.error instanceof Error
@@ -122,37 +121,37 @@ export function TownAdminPage() {
         </div>
       ) : summary ? (
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <p className="text-[11px] font-medium text-slate-500">Total Shops</p>
-            <p className="mt-1 text-xl font-extrabold text-slate-900">{summary.total_shops}</p>
-            <p className="text-[11px] text-emerald-700">{summary.verified_shops} verified</p>
+          <div className="rounded-2xl border border-line bg-white p-4">
+            <p className="text-[11px] font-medium text-muted">Total Shops</p>
+            <p className="mt-1 text-xl font-extrabold text-ink">{summary.total_shops}</p>
+            <p className="text-[11px] text-brand">{summary.verified_shops} verified</p>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <p className="text-[11px] font-medium text-slate-500">Orders</p>
-            <p className="mt-1 text-xl font-extrabold text-slate-900">{summary.total_orders}</p>
-            <p className="text-[11px] text-emerald-700">{summary.delivered_orders} delivered</p>
+          <div className="rounded-2xl border border-line bg-white p-4">
+            <p className="text-[11px] font-medium text-muted">Orders</p>
+            <p className="mt-1 text-xl font-extrabold text-ink">{summary.total_orders}</p>
+            <p className="text-[11px] text-brand">{summary.delivered_orders} delivered</p>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <p className="text-[11px] font-medium text-slate-500">Town GMV</p>
-            <p className="mt-1 text-xl font-extrabold text-emerald-700">
+          <div className="rounded-2xl border border-line bg-white p-4">
+            <p className="text-[11px] font-medium text-muted">Town GMV</p>
+            <p className="mt-1 text-xl font-extrabold text-brand">
               {formatPaiseToInr(summary.gmv_paise)}
             </p>
-            <p className="text-[11px] text-slate-500">{summary.total_listings} listings</p>
+            <p className="text-[11px] text-muted">{summary.total_listings} listings</p>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <p className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
-              <BarChart3 className="h-3.5 w-3.5 text-emerald-600" />
+          <div className="rounded-2xl border border-line bg-white p-4">
+            <p className="flex items-center gap-1 text-[11px] font-medium text-muted">
+              <BarChart3 className="h-3.5 w-3.5 text-brand" />
               7d Events
             </p>
-            <p className="mt-1 text-xl font-extrabold text-slate-900">{summary.events_7d}</p>
-            <p className="text-[11px] text-slate-500">{summary.waitlist_count} waitlist leads</p>
+            <p className="mt-1 text-xl font-extrabold text-ink">{summary.events_7d}</p>
+            <p className="text-[11px] text-muted">{summary.waitlist_count} waitlist leads</p>
           </div>
         </section>
       ) : null}
 
       <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-          <Store className="h-4 w-4 text-emerald-600" />
+        <h2 className="flex items-center gap-2 text-sm font-bold text-ink">
+          <Store className="h-4 w-4 text-brand" />
           Town Shops &amp; Service Providers ({shops.length})
         </h2>
 
@@ -163,11 +162,11 @@ export function TownAdminPage() {
           {shops.map((shop) => (
             <div
               key={shop.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4"
             >
               <div>
-                <p className="text-sm font-bold text-slate-900">{shop.name}</p>
-                <p className="text-xs text-slate-500">
+                <p className="text-sm font-bold text-ink">{shop.name}</p>
+                <p className="text-xs text-muted">
                   {shop.shop_kind} • {shop.category} • {shop.address_line}
                 </p>
               </div>
@@ -180,8 +179,8 @@ export function TownAdminPage() {
                   }
                   className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold ${
                     shop.is_verified
-                      ? 'bg-emerald-600 text-white'
-                      : 'border border-slate-300 text-slate-800'
+                      ? 'bg-cta text-white'
+                      : 'border border-line text-ink'
                   }`}
                 >
                   <BadgeCheck className="h-3.5 w-3.5" />
@@ -194,8 +193,8 @@ export function TownAdminPage() {
                   }
                   className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold ${
                     shop.is_featured
-                      ? 'bg-slate-900 text-white'
-                      : 'border border-slate-300 text-slate-800'
+                      ? 'bg-ink text-white'
+                      : 'border border-line text-ink'
                   }`}
                 >
                   <Sparkles className="h-3.5 w-3.5" />

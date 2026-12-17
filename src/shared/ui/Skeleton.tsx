@@ -13,7 +13,7 @@ export function Skeleton({ className = '', ...props }: SkeletonProps) {
       aria-hidden="true"
       data-skeleton="true"
       {...props}
-      className={`animate-pulse bg-slate-200/75 motion-reduce:animate-none ${className}`}
+      className={`animate-pulse bg-line/70 motion-reduce:animate-none ${className}`}
     />
   );
 }
@@ -106,7 +106,7 @@ export function ProductGridSkeleton({
       {Array.from({ length: count }, (_, index) => (
         <div
           key={index}
-          className="rounded-2xl border border-slate-200 bg-white p-2.5"
+          className="rounded-2xl border border-line bg-white p-2.5"
         >
           <Skeleton className="h-24 w-full rounded-xl" />
           <div className="mt-2.5 space-y-1.5">
@@ -147,7 +147,7 @@ export function CardListSkeleton({
       {Array.from({ length: count }, (_, index) => (
         <div
           key={index}
-          className={`rounded-2xl border border-slate-200 bg-white ${
+          className={`rounded-2xl border border-line bg-white ${
             compact ? 'p-3' : 'p-3.5'
           }`}
         >
@@ -189,7 +189,7 @@ export function StatCardsSkeleton({
       {Array.from({ length: count }, (_, index) => (
         <div
           key={index}
-          className="rounded-2xl border border-slate-200 bg-white p-4"
+          className="rounded-2xl border border-line bg-white p-4"
         >
           <Skeleton className="h-2.5 w-1/2 rounded-full" />
           <Skeleton className="mt-3 h-6 w-2/3 rounded-full" />
@@ -225,7 +225,7 @@ export function StorefrontSkeleton({ label = 'Loading town…' }: StorefrontSkel
         <div className="grid grid-cols-2 gap-2.5">
           <Skeleton
             className="h-[104px] rounded-[22px]"
-            style={{ backgroundColor: '#DDF3CF' }}
+            style={{ backgroundColor: '#E9F6F5' }}
           />
           <Skeleton
             className="h-[104px] rounded-[22px]"

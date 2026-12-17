@@ -12,8 +12,8 @@ export interface HomePageProps {
 
 /**
  * Default landing route (`/`).
- * Shows the OoruLo Welcome screen by default until the visitor logs in or chooses
- * "Get Started" / "Browse OoruLo store", then loads their resolved town store home.
+ * Shows the Mana Oori Welcome screen by default until the visitor logs in or chooses
+ * "Get Started" / "Browse Mana Oori store", then loads their resolved town store home.
  */
 export function HomePage({ forceStoreHome = false }: HomePageProps = {}) {
   const { profile, isLoading: isAuthLoading } = useAuth();

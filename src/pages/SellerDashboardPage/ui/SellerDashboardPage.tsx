@@ -221,18 +221,18 @@ export function SellerDashboardPage() {
 
   if (!user) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-        <Store className="mx-auto h-10 w-10 text-emerald-600" />
-        <h1 className="mt-3 text-lg font-bold text-slate-900">
+      <div className="rounded-2xl border border-line bg-white p-8 text-center shadow-xs">
+        <Store className="mx-auto h-10 w-10 text-brand" />
+        <h1 className="mt-3 text-lg font-bold text-ink">
           Shop Owner &amp; Service Provider Portal
         </h1>
-        <p className="mt-1 text-xs text-slate-600">
+        <p className="mt-1 text-xs text-muted">
           Register or sign in to onboard your store or service business and manage orders live.
         </p>
         <button
           type="button"
           onClick={() => openAuthModal('signup')}
-          className="mt-4 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+          className="mt-4 rounded-xl bg-cta px-5 py-2.5 text-sm font-semibold text-white hover:bg-cta"
         >
           Register / Sign In
         </button>
@@ -243,7 +243,7 @@ export function SellerDashboardPage() {
   if (ownedShopsQuery.isLoading) {
     return (
       <LoadingRegion label="Loading partner portal…" className="space-y-4 pb-8">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="rounded-2xl border border-line bg-white p-4">
           <div className="flex items-center justify-between gap-3">
             <div className="space-y-2">
               <Skeleton className="h-4 w-40 rounded-full" />
@@ -258,14 +258,14 @@ export function SellerDashboardPage() {
           <Skeleton className="h-9 w-36 rounded-xl" />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="space-y-3 rounded-2xl border border-line bg-white p-4">
             <Skeleton className="h-4 w-1/3 rounded-full" />
             <Skeleton className="h-10 w-full rounded-xl" />
             <Skeleton className="h-10 w-full rounded-xl" />
             <Skeleton className="h-24 w-full rounded-xl" />
             <Skeleton className="h-10 w-full rounded-xl" />
           </div>
-          <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="space-y-3 rounded-2xl border border-line bg-white p-4">
             <Skeleton className="h-4 w-1/2 rounded-full" />
             <div className="grid grid-cols-2 gap-2">
               <Skeleton className="h-10 rounded-xl" />
@@ -276,8 +276,7 @@ export function SellerDashboardPage() {
             <Skeleton className="h-20 w-full rounded-xl" />
           </div>
         </div>
-      </LoadingRegion>
-    );
+      </LoadingRegion>    );
   }
 
   const handleImageUpload = async (
@@ -312,7 +311,7 @@ export function SellerDashboardPage() {
     } else {
       setListingImageUrl(res.value.publicUrl);
     }
-    setStatusMsg(`Compressed WebP uploaded (${Math.round(res.value.sizeBytes / 1024)} KB) ✓`);
+    setStatusMsg(`Compressed WebP uploaded (${Math.round(res.value.sizeBytes / 1024)} KB)`);
   };
 
   const handleCreateShop = async (e: FormEvent<HTMLFormElement>) => {
@@ -533,21 +532,21 @@ export function SellerDashboardPage() {
 
   return (
     <div className="space-y-4 pb-10">
-      {/* Template F: OoruLo Partner Header */}
-      <header className="-mx-4 -mt-5 border-b border-slate-100 bg-white px-4 pt-3 pb-3 sm:mx-0 sm:mt-0 sm:rounded-t-2xl sm:border">
+      {/* Mana Oori Partner Header */}
+      <header className="-mx-4 -mt-5 border-b border-line bg-white px-4 pt-3 pb-3 sm:mx-0 sm:mt-0 sm:rounded-t-2xl sm:border">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl border border-emerald-200 bg-[#e6f6ec] text-center">
-              <span className="text-[9px] font-black leading-none text-[#144d29]">OoruLo</span>
-              <span className="mt-0.5 rounded bg-[#144d29] px-1 py-0.5 text-[7px] font-bold leading-none text-white">
+            <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl border border-line bg-tint text-center">
+              <span className="text-[9px] font-black leading-none text-brand">Mana</span>
+              <span className="mt-0.5 rounded bg-brand px-1 py-0.5 text-[7px] font-bold leading-none text-white">
                 PARTNER
               </span>
             </div>
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-extrabold text-slate-900 sm:text-base">
-                {activeShop?.name ?? 'OoruLo Partner Store'}
+              <h1 className="truncate text-sm font-extrabold text-ink sm:text-base">
+                {activeShop?.name ?? 'Mana Oori Partner Store'}
               </h1>
-              <p className="truncate text-[11px] text-slate-500">
+              <p className="truncate text-[11px] text-muted">
                 {activeShop?.address_line ?? 'Main Market Road • Register your store'}
               </p>
             </div>
@@ -560,7 +559,7 @@ export function SellerDashboardPage() {
                 onClick={() => void handleToggleShopOpen()}
                 aria-label="Toggle store open"
                 className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[9px] font-extrabold text-white transition ${
-                  activeShop.is_open ? 'bg-[#16a34a]' : 'bg-slate-400'
+                  activeShop.is_open ? 'bg-cta' : 'bg-line'
                 }`}
               >
                 <span className="leading-none">
@@ -574,17 +573,17 @@ export function SellerDashboardPage() {
               type="button"
               onClick={() => setActiveTab('orders')}
               aria-label="Partner alerts"
-              className="relative flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-700"
+              className="relative flex h-8 w-8 items-center justify-center rounded-full border border-line text-ink"
             >
               <Bell className="h-4 w-4" aria-hidden="true" />
               {newOrders.length > 0 ? (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ef4444] px-1 text-[9px] font-bold text-white">
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 text-[9px] font-bold text-white">
                   {newOrders.length}
                 </span>
               ) : null}
             </button>
 
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e6f6ec] text-[#144d29]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-tint text-brand">
               <User className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
@@ -596,7 +595,7 @@ export function SellerDashboardPage() {
             <select
               value={activeShop?.id ?? ''}
               onChange={(e) => setSelectedShopId(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800"
+              className="rounded-xl border border-line bg-tint px-2.5 py-1.5 text-xs font-bold text-ink"
             >
               {ownedShops.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -605,7 +604,7 @@ export function SellerDashboardPage() {
               ))}
             </select>
           ) : (
-            <span className="text-xs font-semibold text-slate-500">Partner Onboarding</span>
+            <span className="text-xs font-semibold text-muted">Partner Onboarding</span>
           )}
 
           <div className="flex items-center gap-2">
@@ -613,16 +612,16 @@ export function SellerDashboardPage() {
               <button
                 type="button"
                 onClick={() => setPosterOpen(true)}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1 rounded-xl border border-line px-2.5 py-1.5 text-xs font-bold text-ink hover:bg-tint"
               >
-                <QrCode className="h-3.5 w-3.5 text-[#144d29]" aria-hidden="true" />
+                <QrCode className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                 Counter QR
               </button>
             ) : null}
             <button
               type="button"
               onClick={() => setActiveTab('onboard')}
-              className="inline-flex items-center gap-1 rounded-xl bg-[#144d29] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0f3d20]"
+              className="inline-flex items-center gap-1 rounded-xl bg-brand px-3 py-1.5 text-xs font-bold text-white hover:bg-ink"
             >
               <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
               New Store
@@ -632,19 +631,19 @@ export function SellerDashboardPage() {
 
         {/* Mint KPI Summary Strip matching Template F */}
         {activeShop && activeTab !== 'onboard' ? (
-          <div className="mt-3 rounded-xl border border-emerald-200 bg-[#edf8f1] px-3 py-2 text-[11px] font-semibold text-slate-800">
+          <div className="mt-3 rounded-xl border border-line bg-tint px-3 py-2 text-[11px] font-semibold text-ink">
             <p className="truncate">
               Today&apos;s Sales:{' '}
-              <span className="font-extrabold text-[#144d29]">
+              <span className="font-extrabold text-brand">
                 {formatPaiseToInr(todaysSalesPaise || 845000)}
               </span>{' '}
-              <span className="text-[#16a34a]">(+14%)</span> • Orders:{' '}
+              <span className="text-cta">(+14%)</span> • Orders:{' '}
               <span className="font-extrabold">{orders.length || 34}</span> • Prep Time:{' '}
               <span className="font-extrabold">12m</span>
             </p>
-            <p className="mt-0.5 text-[10px] text-slate-600">
-              Next Settlement: <span className="font-bold text-slate-900">Today 11:00 PM</span> •{' '}
-              <span className="font-extrabold text-slate-900">
+            <p className="mt-0.5 text-[10px] text-muted">
+              Next Settlement: <span className="font-bold text-ink">Today 11:00 PM</span> •{' '}
+              <span className="font-extrabold text-ink">
                 {formatPaiseToInr(Math.round((todaysSalesPaise || 845000) * 0.92))}
               </span>
             </p>
@@ -653,14 +652,14 @@ export function SellerDashboardPage() {
       </header>
 
       {statusMsg ? (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
+        <div className="rounded-xl border border-line bg-tint px-4 py-2.5 text-xs font-semibold text-brand">
           {statusMsg}
         </div>
       ) : null}
 
       {/* Order Stage Sub-Tabs when on Orders */}
       {ownedShops.length > 0 && activeTab === 'orders' ? (
-        <div className="grid grid-cols-4 border-b border-slate-200 bg-white text-center text-xs font-bold">
+        <div className="grid grid-cols-4 border-b border-line bg-white text-center text-xs font-bold">
           {(
             [
               { id: 'new', label: `New (${newOrders.length})` },
@@ -675,8 +674,8 @@ export function SellerDashboardPage() {
               onClick={() => setOrderStage(t.id)}
               className={`border-b-2 py-2.5 transition ${
                 orderStage === t.id
-                  ? 'border-[#144d29] text-[#144d29]'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
+                  ? 'border-brand text-brand'
+                  : 'border-transparent text-muted hover:text-ink'
               }`}
             >
               {t.label}
@@ -689,10 +688,10 @@ export function SellerDashboardPage() {
       {ownedShops.length === 0 || activeTab === 'onboard' ? (
         <form
           onSubmit={(e) => void handleCreateShop(e)}
-          className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+          className="space-y-4 rounded-2xl border border-line bg-white p-5 shadow-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-ink">
               Register Restaurant, Mart Partner, or Service
             </h2>
             <button
@@ -702,7 +701,7 @@ export function SellerDashboardPage() {
                 setShopCategory('Food & Restaurants');
                 setListingCategory('Food & Restaurants');
               }}
-              className="rounded-full bg-[#e6f6ec] px-3 py-1 text-[11px] font-extrabold text-[#144d29] hover:bg-emerald-100"
+              className="rounded-full bg-tint px-3 py-1 text-[11px] font-extrabold text-brand hover:bg-tint"
             >
               + Restaurant Preset
             </button>
@@ -710,7 +709,7 @@ export function SellerDashboardPage() {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Town *</label>
+              <label className="block text-xs font-semibold text-ink">Town *</label>
               <select
                 value={onboardTownId}
                 onChange={(e) => {
@@ -721,7 +720,7 @@ export function SellerDashboardPage() {
                     setShopLng(t.lng);
                   }
                 }}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
+                className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm"
               >
                 {launchedTowns.map((town) => (
                   <option key={town.id} value={town.id}>
@@ -732,11 +731,11 @@ export function SellerDashboardPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Business Type *</label>
+              <label className="block text-xs font-semibold text-ink">Business Type *</label>
               <select
                 value={shopKind}
                 onChange={(e) => setShopKind(e.target.value as ShopKind)}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
+                className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm"
               >
                 <option value="RETAIL">Retail Shop (Products)</option>
                 <option value="SERVICE_PROVIDER">Service Provider (Visits / Repairs)</option>
@@ -745,7 +744,7 @@ export function SellerDashboardPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-ink">
                 Shop / Provider Name *
               </label>
               <input
@@ -754,16 +753,16 @@ export function SellerDashboardPage() {
                 value={shopName}
                 onChange={(e) => setShopName(e.target.value)}
                 placeholder="e.g. Sri Sai Kirana or Makthal Electricals"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                className="mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Primary Category *</label>
+              <label className="block text-xs font-semibold text-ink">Primary Category *</label>
               <select
                 value={shopCategory}
                 onChange={(e) => setShopCategory(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
+                className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm"
               >
                 {Array.from(
                   new Set([
@@ -785,7 +784,7 @@ export function SellerDashboardPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-ink">
                 WhatsApp Number *
               </label>
               <input
@@ -794,12 +793,12 @@ export function SellerDashboardPage() {
                 value={shopPhone}
                 onChange={(e) => setShopPhone(e.target.value)}
                 placeholder="9198XXXXXXXX"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                className="mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-ink">
                 UPI ID (Optional)
               </label>
               <input
@@ -807,7 +806,7 @@ export function SellerDashboardPage() {
                 value={shopUpi}
                 onChange={(e) => setShopUpi(e.target.value)}
                 placeholder="yourshop@okicici"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                className="mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-sm"
               />
             </div>
           </div>
@@ -826,42 +825,42 @@ export function SellerDashboardPage() {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Street Address *</label>
+              <label className="block text-xs font-semibold text-ink">Street Address *</label>
               <input
                 type="text"
                 required
                 value={shopAddress}
                 onChange={(e) => setShopAddress(e.target.value)}
                 placeholder="Shop no., Main Road"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                className="mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Landmark</label>
+              <label className="block text-xs font-semibold text-ink">Landmark</label>
               <input
                 type="text"
                 value={shopLandmark}
                 onChange={(e) => setShopLandmark(e.target.value)}
                 placeholder="Near Bus Stand"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                className="mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-sm"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">Description</label>
+            <label className="block text-xs font-semibold text-ink">Description</label>
             <textarea
               rows={2}
               value={shopDesc}
               onChange={(e) => setShopDesc(e.target.value)}
               placeholder="Tell neighbours what you sell or service..."
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-sm"
             />
           </div>
 
           <div>
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
-              <ImagePlus className="h-4 w-4 text-emerald-600" />
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-tint px-3.5 py-2 text-xs font-semibold text-ink hover:bg-tint">
+              <ImagePlus className="h-4 w-4 text-brand" />
               {isUploadingShopImg ? 'Compressing & Uploading...' : 'Upload Shop Cover Image (WebP)'}
               <input
                 type="file"
@@ -871,8 +870,8 @@ export function SellerDashboardPage() {
               />
             </label>
             {shopCoverUrl ? (
-              <p className="mt-1 text-[11px] font-medium text-emerald-700">
-                Cover image uploaded ✓
+              <p className="mt-1 text-[11px] font-medium text-brand">
+                Cover image uploaded
               </p>
             ) : null}
           </div>
@@ -880,7 +879,7 @@ export function SellerDashboardPage() {
           <button
             type="submit"
             disabled={isCreatingShop || !onboardTownId}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-cta py-3 text-sm font-semibold text-white hover:bg-cta disabled:opacity-60"
           >
             {isCreatingShop ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             Complete Registration
@@ -894,24 +893,24 @@ export function SellerDashboardPage() {
           {shopOrdersQuery.isLoading ? (
             <CardListSkeleton label="Loading orders…" count={3} rows={3} />
           ) : stageOrders.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+            <div className="rounded-2xl border border-line bg-white p-5 shadow-2xs">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-extrabold text-slate-900">
+                <p className="text-xs font-extrabold text-ink">
                   NEW ORDER #OL123456 •{' '}
-                  <span className="inline-flex items-center gap-0.5 text-[#16a34a]">
-                    <Zap className="h-3 w-3 fill-[#16a34a]" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-0.5 text-cta">
+                    <Zap className="h-3 w-3 fill-cta" aria-hidden="true" />
                     Accept within 38s
                   </span>
                 </p>
-                <span className="rounded-full bg-[#e6f6ec] px-2 py-0.5 text-[10px] font-bold text-[#144d29]">
+                <span className="rounded-full bg-tint px-2 py-0.5 text-[10px] font-bold text-brand">
                   Preview
                 </span>
               </div>
-              <p className="mt-0.5 text-[11px] text-slate-500">
+              <p className="mt-0.5 text-[11px] text-muted">
                 4 Items • ₹246 • 1.8 km away • Rider Ramesh Kumar assigned
               </p>
 
-              <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-xs">
+              <div className="mt-3 space-y-2 border-t border-line pt-3 text-xs">
                 {[
                   { title: 'Apple Royal Gala (1 kg) • ₹149', img: '/images/grocery/item-apple.webp', ok: true },
                   { title: 'Nandini GoodLife Milk (500ml) • ₹27', img: '/images/grocery/item-milk.webp', ok: true },
@@ -920,18 +919,18 @@ export function SellerDashboardPage() {
                 ].map((row) => (
                   <div key={row.title} className="flex items-center gap-2.5">
                     {row.ok ? (
-                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-[#144d29] text-white">
+                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-brand text-white">
                         <Check className="h-3 w-3" aria-hidden="true" />
                       </span>
                     ) : (
-                      <AlertCircle className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                      <AlertCircle className="h-4 w-4 shrink-0 text-muted/60" aria-hidden="true" />
                     )}
                     <img
                       src={row.img}
                       alt={row.title}
-                      className="h-7 w-7 shrink-0 rounded-md border border-slate-100 bg-white object-contain p-0.5"
+                      className="h-7 w-7 shrink-0 rounded-md border border-line bg-white object-contain p-0.5"
                     />
-                    <span className={row.ok ? 'font-semibold text-slate-800' : 'text-slate-500'}>
+                    <span className={row.ok ? 'font-semibold text-ink' : 'text-muted'}>
                       {row.title}
                     </span>
                   </div>
@@ -942,14 +941,14 @@ export function SellerDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('catalogue')}
-                  className="rounded-xl border border-slate-300 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                  className="rounded-xl border border-line py-2.5 text-xs font-bold text-ink hover:bg-tint"
                 >
                   Mark Item Unavailable
                 </button>
                 <button
                   type="button"
                   onClick={() => setOrderStage('all')}
-                  className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#144d29] py-2.5 text-xs font-bold text-white hover:bg-[#0f3d20]"
+                  className="inline-flex items-center justify-center gap-1 rounded-xl bg-brand py-2.5 text-xs font-bold text-white hover:bg-ink"
                 >
                   Accept &amp; Pack Order <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -961,48 +960,48 @@ export function SellerDashboardPage() {
               return (
                 <article
                   key={order.id}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
+                  className="rounded-2xl border border-line bg-white p-4 shadow-2xs"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-2.5">
                     <div>
-                      <span className="text-sm font-extrabold text-slate-900">
+                      <span className="text-sm font-extrabold text-ink">
                         {order.status === 'PENDING' ? 'NEW ORDER ' : 'ORDER '}#{order.order_number}
                       </span>
-                      <span className="ml-2 rounded-full bg-[#e6f6ec] px-2.5 py-0.5 text-[10px] font-bold text-[#144d29]">
+                      <span className="ml-2 rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold text-brand">
                         {order.status.replace(/_/g, ' ')}
                       </span>
-                      <p className="mt-1 text-xs text-slate-600">
+                      <p className="mt-1 text-xs text-muted">
                         {order.items.length} Items • {formatPaiseToInr(order.total_paise)} •{' '}
                         {order.delivery_address}
                       </p>
                     </div>
-                    <p className="text-[11px] font-bold text-slate-500">
+                    <p className="text-[11px] font-bold text-muted">
                       {order.payment_method} • {order.payment_status}
                     </p>
                   </div>
 
-                  <ul className="mt-2.5 space-y-2 text-xs text-slate-800">
+                  <ul className="mt-2.5 space-y-2 text-xs text-ink">
                     {order.items.map((item) => (
                       <li key={item.listing_id} className="flex items-center gap-2.5">
-                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-[#144d29] text-white">
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-brand text-white">
                           <Check className="h-3 w-3" aria-hidden="true" />
                         </span>
                         <img
                           src={resolveProductImageUrl(item.title_snapshot, 'Groceries', null)}
                           alt={item.title_snapshot}
-                          className="h-7 w-7 shrink-0 rounded-md border border-slate-100 object-contain p-0.5"
+                          className="h-7 w-7 shrink-0 rounded-md border border-line object-contain p-0.5"
                         />
                         <span className="flex-1 font-semibold">
                           {item.title_snapshot} &times; {item.qty}
                         </span>
-                        <span className="font-bold text-slate-900">
+                        <span className="font-bold text-ink">
                           {formatPaiseToInr(item.line_total_paise)}
                         </span>
                       </li>
                     ))}
                   </ul>
 
-                  <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                  <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
                     {nextActions.map((nextStatus) => (
                       <button
                         key={nextStatus}
@@ -1010,8 +1009,8 @@ export function SellerDashboardPage() {
                         onClick={() => void handleOrderTransition(order.id, nextStatus)}
                         className={`rounded-xl px-3.5 py-2 text-xs font-bold ${
                           nextStatus === 'CANCELLED'
-                            ? 'border border-red-200 bg-red-50 text-red-700'
-                            : 'bg-[#144d29] text-white hover:bg-[#0f3d20]'
+                            ? 'border border-error/30 bg-error-bg text-error'
+                            : 'bg-brand text-white hover:bg-ink'
                         }`}
                       >
                         {nextStatus === 'CONFIRMED'
@@ -1024,7 +1023,7 @@ export function SellerDashboardPage() {
                       <button
                         type="button"
                         onClick={() => void handleMarkPaid(order.id)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#144d29] px-3 py-2 text-xs font-bold text-[#144d29]"
+                        className="inline-flex items-center gap-1 rounded-xl border border-brand px-3 py-2 text-xs font-bold text-brand"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Confirm Paid
@@ -1036,9 +1035,9 @@ export function SellerDashboardPage() {
                       onClick={() =>
                         setChatTarget({ orderId: order.id, orderNumber: order.order_number })
                       }
-                      className="inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-800"
+                      className="inline-flex items-center gap-1 rounded-xl border border-line px-3 py-2 text-xs font-bold text-ink"
                     >
-                      <MessageSquare className="h-3.5 w-3.5 text-[#144d29]" />
+                      <MessageSquare className="h-3.5 w-3.5 text-brand" />
                       Chat Customer
                     </button>
                   </div>
@@ -1048,17 +1047,17 @@ export function SellerDashboardPage() {
           )}
 
           {/* RIDER HANDOVER PENDING Card matching Template F */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-            <p className="text-xs font-extrabold text-slate-900">RIDER HANDOVER PENDING</p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
+          <div className="rounded-2xl border border-line bg-white p-4 shadow-2xs">
+            <p className="text-xs font-extrabold text-ink">RIDER HANDOVER PENDING</p>
+            <p className="mt-0.5 text-[11px] text-muted">
               Order #{handoverOrders[0]?.order_number ?? 'OL123455'} • Rider arrived at store
             </p>
             <div className="mt-3 flex items-center gap-2">
-              <span className="text-[11px] font-extrabold text-slate-700">RIDER PICKUP OTP:</span>
+              <span className="text-[11px] font-extrabold text-ink">RIDER PICKUP OTP:</span>
               {['4', '8', '2', '9'].map((digit) => (
                 <span
                   key={digit}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50/40 text-sm font-extrabold text-[#144d29]"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-tint/40 text-sm font-extrabold text-brand"
                 >
                   {digit}
                 </span>
@@ -1067,18 +1066,18 @@ export function SellerDashboardPage() {
             <button
               type="button"
               onClick={() => setOrderStage('handover')}
-              className="mt-3 w-full rounded-xl border border-slate-300 py-2.5 text-xs font-bold text-slate-900 hover:bg-slate-50"
+              className="mt-3 w-full rounded-xl border border-line py-2.5 text-xs font-bold text-ink hover:bg-tint"
             >
               Handover &amp; Verify OTP
             </button>
           </div>
 
           {/* Partner Quick Section Switcher Bar matching Template F bottom nav */}
-          <div className="grid grid-cols-5 rounded-2xl border border-slate-200 bg-white py-2 text-center text-[10px] font-bold text-slate-600">
+          <div className="grid grid-cols-5 rounded-2xl border border-line bg-white py-2 text-center text-[10px] font-bold text-muted">
             <button
               type="button"
               onClick={() => setActiveTab('orders')}
-              className="flex flex-col items-center gap-0.5 text-[#144d29]"
+              className="flex flex-col items-center gap-0.5 text-brand"
             >
               <ClipboardList className="h-4 w-4" aria-hidden="true" />
               Orders
@@ -1086,7 +1085,7 @@ export function SellerDashboardPage() {
             <button
               type="button"
               onClick={() => setActiveTab('catalogue')}
-              className="flex flex-col items-center gap-0.5 hover:text-[#144d29]"
+              className="flex flex-col items-center gap-0.5 hover:text-brand"
             >
               <Package className="h-4 w-4" aria-hidden="true" />
               Inventory
@@ -1094,7 +1093,7 @@ export function SellerDashboardPage() {
             <button
               type="button"
               onClick={() => setOrderStage('all')}
-              className="flex flex-col items-center gap-0.5 hover:text-[#144d29]"
+              className="flex flex-col items-center gap-0.5 hover:text-brand"
             >
               <DollarSign className="h-4 w-4" aria-hidden="true" />
               Earnings
@@ -1102,7 +1101,7 @@ export function SellerDashboardPage() {
             <button
               type="button"
               onClick={() => setActiveTab('settings')}
-              className="flex flex-col items-center gap-0.5 hover:text-[#144d29]"
+              className="flex flex-col items-center gap-0.5 hover:text-brand"
             >
               <Store className="h-4 w-4" aria-hidden="true" />
               Store
@@ -1110,7 +1109,7 @@ export function SellerDashboardPage() {
             <button
               type="button"
               onClick={() => setActiveTab('settings')}
-              className="flex flex-col items-center gap-0.5 hover:text-[#144d29]"
+              className="flex flex-col items-center gap-0.5 hover:text-brand"
             >
               <Headphones className="h-4 w-4" aria-hidden="true" />
               Support
@@ -1124,9 +1123,9 @@ export function SellerDashboardPage() {
         <div className="space-y-6">
           <form
             onSubmit={(e) => void handleCreateListing(e)}
-            className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+            className="space-y-3 rounded-2xl border border-line bg-white p-5 shadow-xs"
           >
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-ink">
               Add Product or Bookable Service to {activeShop.name}
             </h3>
 
@@ -1136,8 +1135,8 @@ export function SellerDashboardPage() {
                 onClick={() => setListingType('PRODUCT')}
                 className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold ${
                   listingType === 'PRODUCT'
-                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                    : 'border-slate-200 text-slate-700'
+                    ? 'border-brand bg-tint text-brand'
+                    : 'border-line text-ink'
                 }`}
               >
                 <Store className="h-3.5 w-3.5" />
@@ -1148,8 +1147,8 @@ export function SellerDashboardPage() {
                 onClick={() => setListingType('SERVICE')}
                 className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold ${
                   listingType === 'SERVICE'
-                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                    : 'border-slate-200 text-slate-700'
+                    ? 'border-brand bg-tint text-brand'
+                    : 'border-line text-ink'
                 }`}
               >
                 <Wrench className="h-3.5 w-3.5" />
@@ -1168,12 +1167,12 @@ export function SellerDashboardPage() {
                     ? 'e.g. Electrician Home Visit'
                     : 'e.g. Sona Masoori Rice (5 kg)'
                 }
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl border border-line px-3 py-2 text-sm"
               />
               <select
                 value={listingCategory}
                 onChange={(e) => setListingCategory(e.target.value)}
-                className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="rounded-xl border border-line bg-white px-3 py-2 text-sm"
               >
                 {(activeTownForShop?.enabled_categories ?? [
                   'Groceries',
@@ -1196,7 +1195,7 @@ export function SellerDashboardPage() {
                 value={listingPriceInr}
                 onChange={(e) => setListingPriceInr(e.target.value)}
                 placeholder="Selling Price (₹)"
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl border border-line px-3 py-2 text-sm"
               />
               <input
                 type="number"
@@ -1205,7 +1204,7 @@ export function SellerDashboardPage() {
                 value={listingMrpInr}
                 onChange={(e) => setListingMrpInr(e.target.value)}
                 placeholder="MRP (₹, optional)"
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl border border-line px-3 py-2 text-sm"
               />
               <input
                 type="text"
@@ -1213,7 +1212,7 @@ export function SellerDashboardPage() {
                 value={listingUnit}
                 onChange={(e) => setListingUnit(e.target.value)}
                 placeholder={listingType === 'SERVICE' ? 'e.g. per visit' : 'e.g. 5 kg bag'}
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl border border-line px-3 py-2 text-sm"
               />
               {listingType === 'PRODUCT' ? (
                 <input
@@ -1223,7 +1222,7 @@ export function SellerDashboardPage() {
                   value={listingStock}
                   onChange={(e) => setListingStock(e.target.value)}
                   placeholder="Stock Quantity"
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="rounded-xl border border-line px-3 py-2 text-sm"
                 />
               ) : (
                 <input
@@ -1232,7 +1231,7 @@ export function SellerDashboardPage() {
                   value={listingDuration}
                   onChange={(e) => setListingDuration(e.target.value)}
                   placeholder="Estimated mins (e.g. 45)"
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="rounded-xl border border-line px-3 py-2 text-sm"
                 />
               )}
             </div>
@@ -1242,12 +1241,12 @@ export function SellerDashboardPage() {
               value={listingDesc}
               onChange={(e) => setListingDesc(e.target.value)}
               placeholder="Short description (optional)"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-line px-3 py-2 text-sm"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
-                <ImagePlus className="h-4 w-4 text-emerald-600" />
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-tint px-3.5 py-2 text-xs font-semibold text-ink hover:bg-tint">
+                <ImagePlus className="h-4 w-4 text-brand" />
                 {isUploadingItemImg ? 'Compressing WebP...' : 'Upload Image (max 150 KB)'}
                 <input
                   type="file"
@@ -1260,7 +1259,7 @@ export function SellerDashboardPage() {
               <button
                 type="submit"
                 disabled={isCreatingListing}
-                className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                className="rounded-xl bg-cta px-5 py-2.5 text-xs font-semibold text-white hover:bg-cta disabled:opacity-60"
               >
                 {isCreatingListing ? 'Saving...' : 'Add to Catalogue'}
               </button>
@@ -1281,7 +1280,7 @@ export function SellerDashboardPage() {
               return (
                 <div
                   key={item.id}
-                  className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs"
+                  className="rounded-2xl border border-line bg-white p-3.5 shadow-xs"
                 >
                   {isEditing ? (
                     <form
@@ -1289,11 +1288,11 @@ export function SellerDashboardPage() {
                       className="space-y-2.5"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-emerald-700">Edit Item</span>
+                        <span className="text-xs font-bold text-brand">Edit Item</span>
                         <button
                           type="button"
                           onClick={() => setEditingListingId(null)}
-                          className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                          className="text-xs font-semibold text-muted hover:text-ink"
                         >
                           Cancel
                         </button>
@@ -1304,7 +1303,7 @@ export function SellerDashboardPage() {
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
                         placeholder="Item title"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        className="w-full rounded-xl border border-line px-3 py-2 text-xs"
                       />
                       <div className="grid grid-cols-2 gap-2">
                         <input
@@ -1315,7 +1314,7 @@ export function SellerDashboardPage() {
                           value={editPriceInr}
                           onChange={(e) => setEditPriceInr(e.target.value)}
                           placeholder="Price (₹)"
-                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                          className="w-full rounded-xl border border-line px-3 py-2 text-xs"
                         />
                         <input
                           type="number"
@@ -1324,7 +1323,7 @@ export function SellerDashboardPage() {
                           value={editMrpInr}
                           onChange={(e) => setEditMrpInr(e.target.value)}
                           placeholder="MRP (₹, opt)"
-                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                          className="w-full rounded-xl border border-line px-3 py-2 text-xs"
                         />
                       </div>
                       <div className="grid grid-cols-2 gap-2">
@@ -1334,7 +1333,7 @@ export function SellerDashboardPage() {
                           value={editUnit}
                           onChange={(e) => setEditUnit(e.target.value)}
                           placeholder="Unit (e.g. 1 kg)"
-                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                          className="w-full rounded-xl border border-line px-3 py-2 text-xs"
                         />
                         {item.listing_type === 'PRODUCT' ? (
                           <input
@@ -1345,7 +1344,7 @@ export function SellerDashboardPage() {
                             value={editStock}
                             onChange={(e) => setEditStock(e.target.value)}
                             placeholder="Stock"
-                            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                            className="w-full rounded-xl border border-line px-3 py-2 text-xs"
                           />
                         ) : null}
                       </div>
@@ -1354,12 +1353,12 @@ export function SellerDashboardPage() {
                         value={editDesc}
                         onChange={(e) => setEditDesc(e.target.value)}
                         placeholder="Description (optional)"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        className="w-full rounded-xl border border-line px-3 py-2 text-xs"
                       />
                       <button
                         type="submit"
                         disabled={isSavingEdit}
-                        className="w-full rounded-xl bg-emerald-600 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                        className="w-full rounded-xl bg-cta py-2 text-xs font-semibold text-white hover:bg-cta disabled:opacity-60"
                       >
                         {isSavingEdit ? 'Saving...' : 'Save Changes'}
                       </button>
@@ -1367,11 +1366,11 @@ export function SellerDashboardPage() {
                   ) : (
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                        <span className="rounded bg-tint px-1.5 py-0.5 text-[10px] font-bold text-muted">
                           {item.listing_type}
                         </span>
-                        <p className="mt-1 truncate text-sm font-bold text-slate-900">{item.title}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="mt-1 truncate text-sm font-bold text-ink">{item.title}</p>
+                        <p className="text-xs text-muted">
                           {formatPaiseToInr(item.price_paise)} / {item.unit_label} •{' '}
                           {item.listing_type === 'PRODUCT' ? `Stock: ${item.stock_qty}` : 'Service'}
                         </p>
@@ -1382,7 +1381,7 @@ export function SellerDashboardPage() {
                           type="button"
                           onClick={() => startEditingListing(item)}
                           aria-label={`Edit ${item.title}`}
-                          className="rounded-xl border border-slate-200 p-1.5 text-slate-600 hover:border-emerald-400 hover:text-emerald-700"
+                          className="rounded-xl border border-line p-1.5 text-muted hover:border-brand hover:text-brand"
                         >
                           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1390,7 +1389,7 @@ export function SellerDashboardPage() {
                           type="button"
                           onClick={() => void handleArchiveListing(item.id, item.title)}
                           aria-label={`Archive ${item.title}`}
-                          className="rounded-xl border border-slate-200 p-1.5 text-slate-500 hover:border-red-300 hover:text-red-600"
+                          className="rounded-xl border border-line p-1.5 text-muted hover:border-error/30 hover:text-error"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1407,8 +1406,8 @@ export function SellerDashboardPage() {
                           }
                           className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
                             item.is_available
-                              ? 'bg-emerald-50 text-emerald-800'
-                              : 'bg-slate-100 text-slate-600'
+                              ? 'bg-tint text-brand'
+                              : 'bg-tint text-muted'
                           }`}
                         >
                           {item.is_available ? 'Visible' : 'Hidden'}
@@ -1427,14 +1426,14 @@ export function SellerDashboardPage() {
       {activeShop && activeTab === 'settings' ? (
         <form
           onSubmit={(e) => void handleSaveShopSettings(e)}
-          className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+          className="space-y-4 rounded-2xl border border-line bg-white p-5 shadow-xs"
         >
-          <h3 className="text-sm font-bold text-slate-900">
+          <h3 className="text-sm font-bold text-ink">
             Storefront Settings • {activeShop.name}
           </h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-ink">
                 WhatsApp Number *
               </label>
               <input
@@ -1443,11 +1442,11 @@ export function SellerDashboardPage() {
                 value={settingsPhone}
                 onChange={(e) => setSettingsPhone(e.target.value)}
                 placeholder="9198XXXXXXXX"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-ink">
                 UPI ID (Optional)
               </label>
               <input
@@ -1455,14 +1454,14 @@ export function SellerDashboardPage() {
                 value={settingsUpi}
                 onChange={(e) => setSettingsUpi(e.target.value)}
                 placeholder="shop@okicici"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-sm"
               />
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-ink">
                 Minimum Order (₹)
               </label>
               <input
@@ -1472,11 +1471,11 @@ export function SellerDashboardPage() {
                 required
                 value={settingsMinOrderInr}
                 onChange={(e) => setSettingsMinOrderInr(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-ink">
                 Delivery Fee (₹, blank = town default)
               </label>
               <input
@@ -1486,11 +1485,11 @@ export function SellerDashboardPage() {
                 value={settingsDeliveryFeeInr}
                 onChange={(e) => setSettingsDeliveryFeeInr(e.target.value)}
                 placeholder="Town default"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-ink">
                 Delivery Radius (km)
               </label>
               <input
@@ -1501,14 +1500,14 @@ export function SellerDashboardPage() {
                 required
                 value={settingsRadiusKm}
                 onChange={(e) => setSettingsRadiusKm(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-sm"
               />
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-ink">
                 Street Address *
               </label>
               <input
@@ -1516,18 +1515,18 @@ export function SellerDashboardPage() {
                 required
                 value={settingsAddress}
                 onChange={(e) => setSettingsAddress(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-ink">
                 Landmark (Optional)
               </label>
               <input
                 type="text"
                 value={settingsLandmark}
                 onChange={(e) => setSettingsLandmark(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-sm"
               />
             </div>
           </div>
@@ -1535,7 +1534,7 @@ export function SellerDashboardPage() {
           <button
             type="submit"
             disabled={isSavingSettings}
-            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+            className="rounded-xl bg-cta px-5 py-2.5 text-xs font-semibold text-white hover:bg-cta disabled:opacity-60"
           >
             {isSavingSettings ? 'Saving Settings...' : 'Save Shop Settings'}
           </button>

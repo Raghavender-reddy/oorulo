@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, Minus, Plus, Search, ShoppingBag } from 'lucide-react';
+import { ChevronDown, Search, ShoppingBag } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { NearbyListing } from '@/entities/listing';
@@ -13,6 +13,12 @@ import {
 } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import {
+  Button,
+  Header,
+  StateScreen,
+  Stepper,
+} from '@/shared/ui/manaOoriKit';
 
 export function CustomerScreen({ children }: { readonly children: ReactNode }) {
   return (
@@ -38,24 +44,25 @@ export function StoreHeader({
   hoursLabel = '7am–7pm',
 }: StoreHeaderProps) {
   return (
-    <header className="rounded-b-[26px] bg-brand px-4 pt-3.5 pb-4 text-white">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[21px] leading-7 font-extrabold tracking-tight">Mana Oori</p>
-          <button
-            type="button"
-            onClick={onLocationClick}
-            className="mt-0.5 inline-flex max-w-full items-center gap-1 text-left text-xs font-semibold text-white/90"
-          >
-            <span className="truncate">Home, {town.name}</span>
-            <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
-          </button>
-        </div>
+    <Header
+      kind="customer"
+      title="Mana Oori"
+      subtitle={
+        <button
+          type="button"
+          onClick={onLocationClick}
+          className="inline-flex max-w-full items-center gap-1 text-left text-xs font-semibold text-white/90"
+        >
+          <span className="truncate">Home, {town.name}</span>
+          <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
+        </button>
+      }
+      rightAction={
         <span className="shrink-0 rounded-full bg-gold px-3 py-2 text-xs font-extrabold text-ink">
           {hoursLabel}
         </span>
-      </div>
-
+      }
+    >
       <button
         type="button"
         onClick={onSearch}
@@ -64,7 +71,7 @@ export function StoreHeader({
         <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
         <span className="truncate">{searchPlaceholder}</span>
       </button>
-    </header>
+    </Header>
   );
 }
 
@@ -81,21 +88,13 @@ export function ScreenHeader({
 }) {
   const navigate = useNavigate();
   return (
-    <header className="flex items-center gap-3 border-b border-line bg-white px-4 py-3">
-      <button
-        type="button"
-        onClick={onBack ?? (() => navigate(-1))}
-        aria-label="Back"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tint text-brand"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-      </button>
-      <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[17px] leading-6 font-extrabold text-ink">{title}</h1>
-        {subtitle ? <p className="truncate text-[11px] text-muted">{subtitle}</p> : null}
-      </div>
-      {right}
-    </header>
+    <Header
+      kind="screen"
+      title={title}
+      subtitle={subtitle}
+      onBack={onBack ?? (() => navigate(-1))}
+      rightAction={right}
+    />
   );
 }
 
@@ -165,29 +164,18 @@ export function AddControl({
 
   if (current) {
     return (
-      <div className="inline-flex h-9 items-center overflow-hidden rounded-[10px] bg-brand text-white">
-        <button
-          type="button"
-          onClick={() => updateQty(item.id, current.qty - 1)}
-          aria-label={`Decrease ${item.title}`}
-          className="flex h-9 w-8 items-center justify-center"
-        >
-          <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-        <span className="min-w-6 text-center text-xs font-extrabold tabular-nums">{current.qty}</span>
-        <button
-          type="button"
-          disabled={atLimit}
-          onClick={() => {
-            const res = addItem(shop, toCartItem(item), 1);
-            if (res.status === 'shop_conflict' && onConflict) onConflict(res.existingShopName);
-          }}
-          aria-label={`Increase ${item.title}`}
-          className="flex h-9 w-8 items-center justify-center disabled:opacity-40"
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </div>
+      <Stepper
+        size="sm"
+        value={current.qty}
+        onDecrement={() => updateQty(item.id, current.qty - 1)}
+        onIncrement={() => {
+          const res = addItem(shop, toCartItem(item), 1);
+          if (res.status === 'shop_conflict' && onConflict) onConflict(res.existingShopName);
+        }}
+        disableIncrement={atLimit}
+        decreaseLabel={`Decrease ${item.title}`}
+        increaseLabel={`Increase ${item.title}`}
+      />
     );
   }
 
@@ -199,7 +187,7 @@ export function AddControl({
         const res = addItem(shop, toCartItem(item), 1);
         if (res.status === 'shop_conflict' && onConflict) onConflict(res.existingShopName);
       }}
-      className={`inline-flex items-center justify-center rounded-[10px] border border-brand/30 bg-white font-extrabold text-brand disabled:border-line disabled:bg-disabled disabled:text-muted ${
+      className={`inline-flex items-center justify-center rounded-xl border border-brand bg-white font-extrabold text-brand disabled:border-line disabled:bg-disabled disabled:text-muted ${
         compact ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3 text-xs'
       }`}
     >
@@ -298,14 +286,16 @@ export function PrimaryButton({
   readonly className?: string;
 }) {
   return (
-    <button
+    <Button
       type={type}
-      onClick={onClick}
+      variant="primary"
+      fullWidth
       disabled={disabled}
-      className={`flex h-[52px] w-full items-center justify-center rounded-2xl bg-brand px-5 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:bg-disabled disabled:text-muted ${className}`}
+      onClick={onClick}
+      className={className}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -319,13 +309,9 @@ export function SecondaryButton({
   readonly className?: string;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex h-[52px] w-full items-center justify-center rounded-2xl border border-line bg-white px-5 text-sm font-extrabold text-ink ${className}`}
-    >
+    <Button type="button" variant="secondary" fullWidth onClick={onClick} className={className}>
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -347,12 +333,12 @@ export function EmptyState({
   readonly action?: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-line bg-white p-6 text-center">
-      <ShoppingBag className="mx-auto h-10 w-10 text-brand/40" aria-hidden="true" />
-      <h2 className="mt-3 text-base font-extrabold text-ink">{title}</h2>
-      <p className="mt-1 text-xs text-muted">{body}</p>
-      {action ? <div className="mt-4">{action}</div> : null}
-    </div>
+    <StateScreen
+      badge={<ShoppingBag className="h-7 w-7" aria-hidden="true" />}
+      title={title}
+      message={body}
+      primaryAction={action}
+    />
   );
 }
 

@@ -64,7 +64,7 @@ export const QUICK_CATEGORY_TILES: readonly QuickCategoryTile[] = [
     subtitle: '15 MINS',
     categoryFilter: 'Vegetables',
     imageUrl: '/images/grocery/item-tomato.webp',
-    bgClass: 'bg-rose-50',
+    bgClass: 'bg-error-bg',
     badge: 'New',
   },
   {
@@ -73,7 +73,7 @@ export const QUICK_CATEGORY_TILES: readonly QuickCategoryTile[] = [
     subtitle: '15 MINS',
     categoryFilter: 'Dairy & Bakery',
     imageUrl: '/images/grocery/milk-fresh.webp',
-    bgClass: 'bg-amber-50',
+    bgClass: 'bg-warn-bg',
   },
   {
     id: 'rice',
@@ -82,7 +82,7 @@ export const QUICK_CATEGORY_TILES: readonly QuickCategoryTile[] = [
     categoryFilter: 'Groceries',
     searchHint: 'rice',
     imageUrl: '/images/grocery/cat-staples.webp',
-    bgClass: 'bg-emerald-50',
+    bgClass: 'bg-tint',
   },
   {
     id: 'fruits',
@@ -90,7 +90,7 @@ export const QUICK_CATEGORY_TILES: readonly QuickCategoryTile[] = [
     subtitle: '15 MINS',
     categoryFilter: 'Fruits',
     imageUrl: '/images/grocery/item-apple.webp',
-    bgClass: 'bg-sky-50',
+    bgClass: 'bg-tint',
   },
   {
     id: 'onions',
@@ -98,7 +98,7 @@ export const QUICK_CATEGORY_TILES: readonly QuickCategoryTile[] = [
     subtitle: '15 MINS',
     categoryFilter: 'Vegetables',
     imageUrl: '/images/grocery/item-onion.webp',
-    bgClass: 'bg-rose-50',
+    bgClass: 'bg-error-bg',
   },
   {
     id: 'snacks',
@@ -106,7 +106,7 @@ export const QUICK_CATEGORY_TILES: readonly QuickCategoryTile[] = [
     subtitle: '15 MINS',
     categoryFilter: 'Dairy & Bakery',
     imageUrl: '/images/grocery/cat-snacks.webp',
-    bgClass: 'bg-amber-50',
+    bgClass: 'bg-warn-bg',
   },
   {
     id: 'oils',
@@ -115,7 +115,7 @@ export const QUICK_CATEGORY_TILES: readonly QuickCategoryTile[] = [
     categoryFilter: 'Groceries',
     searchHint: 'oil',
     imageUrl: '/images/grocery/cooking-oil.webp',
-    bgClass: 'bg-orange-50',
+    bgClass: 'bg-warn-bg',
   },
   {
     id: 'spices',
@@ -124,7 +124,7 @@ export const QUICK_CATEGORY_TILES: readonly QuickCategoryTile[] = [
     categoryFilter: 'Groceries',
     searchHint: 'spice',
     imageUrl: '/images/grocery/item-ginger.webp',
-    bgClass: 'bg-emerald-50',
+    bgClass: 'bg-tint',
   },
 ];
 
@@ -177,10 +177,10 @@ export function resolveProductImageUrl(
 }
 
 export const CARD_PASTEL_TINTS = [
-  'bg-emerald-50/90',
-  'bg-amber-50/90',
-  'bg-rose-50/85',
-  'bg-lime-50/90',
-  'bg-sky-50/85',
-  'bg-orange-50/85',
+  'bg-tint/90',
+  'bg-warn-bg/90',
+  'bg-error-bg/85',
+  'bg-tint',
+  'bg-tint/85',
+  'bg-warn-bg/85',
 ] as const;

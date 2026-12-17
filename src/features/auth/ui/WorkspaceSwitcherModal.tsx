@@ -43,63 +43,63 @@ const WORKSPACE_CARDS: ReadonlyArray<{
     label: 'Customer Shopping View',
     subtitle: 'Browse groceries, fresh produce, food & track live deliveries',
     icon: ShoppingBag,
-    colorClass: 'bg-emerald-600 text-white',
+    colorClass: 'bg-cta text-white',
   },
   {
     mode: 'admin',
     label: 'Admin Workspace',
     subtitle: 'Users, RBAC roles, services, catalog, coupons & audit logs',
     icon: ShieldCheck,
-    colorClass: 'bg-slate-900 text-white',
+    colorClass: 'bg-ink text-white',
   },
   {
     mode: 'qa',
     label: 'Quality Assurance & Workflow Simulation',
     subtitle: '22-suite cross-role E2E QA runner, DB/RLS checks & coverage reports',
     icon: FlaskConical,
-    colorClass: 'bg-emerald-800 text-white',
+    colorClass: 'bg-cta text-white',
   },
   {
     mode: 'inventory',
     label: 'Inventory Workspace',
     subtitle: 'Stock inward, barcode scan, batches, expiry & bulk CSV import',
     icon: Boxes,
-    colorClass: 'bg-teal-600 text-white',
+    colorClass: 'bg-brand text-white',
   },
   {
     mode: 'warehouse',
     label: 'Warehouse Operations',
     subtitle: 'Goods receiving, picking, barcode verification, packing & handover',
     icon: PackageCheck,
-    colorClass: 'bg-indigo-600 text-white',
+    colorClass: 'bg-brand text-white',
   },
   {
     mode: 'delivery',
     label: 'Delivery Fleet Workspace',
     subtitle: 'Separate & consolidated runs, multi-stop routes & live GPS',
     icon: Truck,
-    colorClass: 'bg-sky-600 text-white',
+    colorClass: 'bg-brand text-white',
   },
   {
     mode: 'support',
     label: 'Customer Support Desk',
     subtitle: 'Tickets, order escalations & real-time customer replies',
     icon: Headphones,
-    colorClass: 'bg-violet-600 text-white',
+    colorClass: 'bg-food text-white',
   },
   {
     mode: 'finance',
     label: 'Finance & Reconciliation',
     subtitle: 'Payments, COD records, refunds & balanced double-entry journals',
     icon: Landmark,
-    colorClass: 'bg-amber-600 text-white',
+    colorClass: 'bg-warn-ink text-white',
   },
   {
     mode: 'seller',
     label: 'Partner Kitchen / Store Studio',
     subtitle: 'Manage orders, prices, stock & store settings',
     icon: Store,
-    colorClass: 'bg-orange-500 text-white',
+    colorClass: 'bg-gold text-white',
   },
 ];
 
@@ -148,18 +148,18 @@ export function WorkspaceSwitcherModal() {
       role="dialog"
       aria-modal="true"
       aria-label="Choose workspace and visible pages"
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/50 p-0 sm:items-center sm:p-4"
     >
       <div className="flex max-h-[86dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div>
-            <span className="inline-block rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+            <span className="inline-block rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold text-brand">
               Multi-Role Account
             </span>
-            <h2 className="mt-1 text-lg font-extrabold text-slate-900">
+            <h2 className="mt-1 text-lg font-extrabold text-ink">
               Welcome, {profile?.full_name?.split(' ')[0] ?? 'there'}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted">
               Select which screen you want to open and which tabs stay visible.
             </p>
           </div>
@@ -167,7 +167,7 @@ export function WorkspaceSwitcherModal() {
             type="button"
             onClick={closeWorkspaceModal}
             aria-label="Close workspace selector"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-tint text-muted hover:bg-tint"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -188,8 +188,8 @@ export function WorkspaceSwitcherModal() {
                 onClick={() => setSelectedMode(card.mode)}
                 className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${
                   isSelected
-                    ? 'border-emerald-600 bg-emerald-50/70'
-                    : 'border-slate-200 bg-white hover:border-emerald-300'
+                    ? 'border-brand bg-tint/70'
+                    : 'border-line bg-white hover:border-brand/40'
                 }`}
               >
                 <span
@@ -198,11 +198,11 @@ export function WorkspaceSwitcherModal() {
                   <Icon className="h-4.5 w-4.5" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-extrabold text-slate-900">{card.label}</p>
-                  <p className="text-[11px] text-slate-500">{card.subtitle}</p>
+                  <p className="text-xs font-extrabold text-ink">{card.label}</p>
+                  <p className="text-[11px] text-muted">{card.subtitle}</p>
                 </div>
                 {isSelected ? (
-                  <Check className="h-4.5 w-4.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                  <Check className="h-4.5 w-4.5 shrink-0 text-brand" aria-hidden="true" />
                 ) : null}
               </button>
             );
@@ -210,45 +210,45 @@ export function WorkspaceSwitcherModal() {
         </div>
 
         {/* Custom Visible Pages Toggles */}
-        <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50 p-3.5">
-          <p className="text-xs font-bold text-slate-800">Pages visible in navigation</p>
+        <div className="mt-4 rounded-2xl border border-line bg-tint p-3.5">
+          <p className="text-xs font-bold text-ink">Pages visible in navigation</p>
           <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-2.5 py-2 font-medium text-slate-700">
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-2.5 py-2 font-medium text-ink">
               <input
                 type="checkbox"
                 checked={pages.saved}
                 onChange={(e) => setPages((p) => ({ ...p, saved: e.target.checked }))}
-                className="h-3.5 w-3.5 rounded text-emerald-600"
+                className="h-3.5 w-3.5 rounded text-brand"
               />
               Saved / Orders
             </label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-2.5 py-2 font-medium text-slate-700">
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-2.5 py-2 font-medium text-ink">
               <input
                 type="checkbox"
                 checked={pages.map}
                 onChange={(e) => setPages((p) => ({ ...p, map: e.target.checked }))}
-                className="h-3.5 w-3.5 rounded text-emerald-600"
+                className="h-3.5 w-3.5 rounded text-brand"
               />
               Town Map
             </label>
             {capabilities.isAdmin ? (
-              <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-2.5 py-2 font-medium text-slate-700">
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-2.5 py-2 font-medium text-ink">
                 <input
                   type="checkbox"
                   checked={pages.admin}
                   onChange={(e) => setPages((p) => ({ ...p, admin: e.target.checked }))}
-                  className="h-3.5 w-3.5 rounded text-emerald-600"
+                  className="h-3.5 w-3.5 rounded text-brand"
                 />
                 Town Admin Tab
               </label>
             ) : null}
             {capabilities.isSeller ? (
-              <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-2.5 py-2 font-medium text-slate-700">
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-2.5 py-2 font-medium text-ink">
                 <input
                   type="checkbox"
                   checked={pages.seller}
                   onChange={(e) => setPages((p) => ({ ...p, seller: e.target.checked }))}
-                  className="h-3.5 w-3.5 rounded text-emerald-600"
+                  className="h-3.5 w-3.5 rounded text-brand"
                 />
                 Seller Studio Tab
               </label>
@@ -257,11 +257,11 @@ export function WorkspaceSwitcherModal() {
         </div>
         </div>
 
-        <div className="border-t border-slate-100 bg-white px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+        <div className="border-t border-line bg-white px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={() => handleConfirm()}
-            className="w-full rounded-full bg-emerald-600 py-3 text-sm font-extrabold text-white shadow-xs transition hover:bg-emerald-700"
+            className="w-full rounded-full bg-cta py-3 text-sm font-extrabold text-white shadow-xs transition hover:bg-cta"
           >
             Continue to{' '}
             {WORKSPACE_CARDS.find((c) => c.mode === selectedMode)?.label ?? 'Shopping Home'}

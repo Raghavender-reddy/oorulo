@@ -172,7 +172,7 @@ export const useCartStore = create<CartStoreState>()(
         const incomingService = item.serviceSlug ?? (item.listingType === 'SERVICE' ? 'home_services' : 'grocery');
         const incomingShopId = item.shopId ?? shop.id;
 
-        // Allow mixing OoruLo Grocery Warehouse + Partner Restaurant Food in the same cart.
+        // Allow mixing Mana Oori Grocery Warehouse + Partner Restaurant Food in the same cart.
         // Only prompt if adding food from a different restaurant than an existing food leg.
         // Non-food (grocery/retail/service) items must still all come from a single shop.
         if (state.items.length > 0) {

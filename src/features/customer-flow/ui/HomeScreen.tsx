@@ -63,7 +63,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
           <button
             type="button"
             onClick={() => navigate(`${base}?view=category&cat=all`)}
-            className="flex h-[104px] flex-col justify-between rounded-[22px] bg-[#DDF3CF] p-3 text-left text-ink"
+            className="flex h-[104px] flex-col justify-between rounded-[22px] bg-tint p-3 text-left text-ink"
           >
             <span>
               <span className="block text-lg leading-6 font-extrabold">Grocery</span>
@@ -74,7 +74,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
           <button
             type="button"
             onClick={() => navigate(`${base}?view=food`)}
-            className="flex h-[104px] flex-col justify-between rounded-[22px] bg-[#EADFF7] p-3 text-left text-ink"
+            className="flex h-[104px] flex-col justify-between rounded-[22px] bg-food-bg p-3 text-left text-ink"
           >
             <span>
               <span className="block text-lg leading-6 font-extrabold">Food</span>

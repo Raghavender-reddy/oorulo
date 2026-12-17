@@ -51,16 +51,16 @@ export function SavedPage() {
 
   return (
     <div className="space-y-5 pb-8">
-      <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+      <div className="flex items-center justify-between border-b border-line pb-3">
         <div>
-          <h1 className="text-xl font-extrabold text-[#181725]">Favourite</h1>
-          <p className="text-xs text-[#7C7C7C]">
+          <h1 className="text-xl font-extrabold text-ink">Favourite</h1>
+          <p className="text-xs text-muted">
             Quick reorder list &amp; order history
           </p>
         </div>
         <Link
           to="/orders"
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#53B175]/12 px-3.5 py-2 text-xs font-bold text-[#3f915d] hover:bg-[#53B175]/20"
+          className="inline-flex items-center gap-1.5 rounded-full bg-cta/12 px-3.5 py-2 text-xs font-bold text-brand hover:bg-cta/20"
         >
           <Package className="h-3.5 w-3.5" aria-hidden="true" />
           My Orders
@@ -68,10 +68,10 @@ export function SavedPage() {
       </div>
 
       {savedItems.length === 0 ? (
-        <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-          <Heart className="mx-auto h-10 w-10 text-slate-300" aria-hidden="true" />
-          <h2 className="mt-3 text-base font-bold text-[#181725]">No favourites yet</h2>
-          <p className="mt-1 text-xs text-[#7C7C7C]">
+        <div className="rounded-3xl border border-line bg-white p-8 text-center shadow-xs">
+          <Heart className="mx-auto h-10 w-10 text-muted/60" aria-hidden="true" />
+          <h2 className="mt-3 text-base font-bold text-ink">No favourites yet</h2>
+          <p className="mt-1 text-xs text-muted">
             Tap the heart icon on any product details sheet to save it here.
           </p>
           <Link to="/">
@@ -82,30 +82,30 @@ export function SavedPage() {
         </div>
       ) : (
         <>
-          <div className="divide-y divide-slate-200 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xs">
+          <div className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white shadow-2xs">
             {savedItems.map((item) => (
               <div key={item.listingId} className="flex items-center gap-3.5 p-4">
                 <img
                   src={item.imageUrl}
                   alt={item.title}
-                  className="h-14 w-14 shrink-0 rounded-xl border border-slate-100 object-cover"
+                  className="h-14 w-14 shrink-0 rounded-xl border border-line object-cover"
                 />
 
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-sm font-bold text-[#181725]">{item.title}</h3>
-                  <p className="text-xs text-[#7C7C7C]">
+                  <h3 className="truncate text-sm font-bold text-ink">{item.title}</h3>
+                  <p className="text-xs text-muted">
                     {item.unitLabel} • {item.shopName}
                   </p>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="text-sm font-extrabold text-[#181725]">
+                  <span className="text-sm font-extrabold text-ink">
                     {formatPaiseToInr(item.pricePaise)}
                   </span>
                   <Link
                     to={`/t/${item.townSlug}/shop/${item.shopSlug}`}
                     aria-label={`Open ${item.shopName}`}
-                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    className="rounded-lg p-1 text-muted/60 hover:bg-tint hover:text-ink"
                   >
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
@@ -113,7 +113,7 @@ export function SavedPage() {
                     type="button"
                     onClick={() => toggleSavedItem(item)}
                     aria-label={`Remove ${item.title} from favourites`}
-                    className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    className="rounded-lg p-1 text-muted/60 hover:bg-error-bg hover:text-error"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>

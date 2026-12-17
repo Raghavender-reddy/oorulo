@@ -69,9 +69,9 @@ const DELIVERY_INSTRUCTIONS = [
 ] as const;
 
 const UPI_APPS = [
-  { id: 'gpay', label: 'Google Pay', dot: 'bg-blue-600' },
-  { id: 'phonepe', label: 'PhonePe', dot: 'bg-purple-600' },
-  { id: 'paytm', label: 'Paytm', dot: 'bg-sky-500' },
+  { id: 'gpay', label: 'Google Pay', dot: 'bg-brand' },
+  { id: 'phonepe', label: 'PhonePe', dot: 'bg-food' },
+  { id: 'paytm', label: 'Paytm', dot: 'bg-brand' },
 ] as const;
 
 export interface CheckoutModalProps {
@@ -618,7 +618,7 @@ export function CheckoutModal({
         </header>
 
         <form
-          id="oorulo-checkout-form"
+          id="mana-oori-checkout-form"
           onSubmit={(e) => void handleCheckout(e)}
           className="flex-1 space-y-3.5 overflow-y-auto p-4"
         >
@@ -663,7 +663,7 @@ export function CheckoutModal({
                           type="button"
                           onClick={() => void handleDeleteSavedAddress(addr.id)}
                           aria-label={`Delete ${addr.label}`}
-                          className="text-muted hover:text-rose-600"
+                          className="text-muted hover:text-error"
                         >
                           <Trash2 className="h-3 w-3" aria-hidden="true" />
                         </button>
@@ -721,7 +721,7 @@ export function CheckoutModal({
                 </span>
               ) : null}
               <p className="flex items-center gap-1 text-xs font-extrabold text-ink">
-                <Zap className="h-3.5 w-3.5 fill-amber-400 text-amber-500" aria-hidden="true" />
+                <Zap className="h-3.5 w-3.5 fill-gold text-gold" aria-hidden="true" />
                 Express Delivery
               </p>
               <p className="mt-0.5 text-[11px] font-medium text-muted">In 15 MINS</p>
@@ -794,11 +794,11 @@ export function CheckoutModal({
 
             <div className="mt-2.5 overflow-hidden rounded-xl border border-line">
               <div className="flex items-center gap-1.5 border-b border-line bg-bg px-3 py-2 text-[11px] font-bold text-ink">
-                <Zap className="h-3.5 w-3.5 fill-amber-400 text-amber-500" aria-hidden="true" />
+                <Zap className="h-3.5 w-3.5 fill-gold text-gold" aria-hidden="true" />
                 Instant UPI • One-Tap Pay
               </div>
 
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-line">
                 {UPI_APPS.map((app) => {
                   const selected = paymentMethod === 'UPI_INTENT' && selectedUpiApp === app.id;
                   return (
@@ -945,7 +945,7 @@ export function CheckoutModal({
 
           <button
             type="submit"
-            form="oorulo-checkout-form"
+            form="mana-oori-checkout-form"
             disabled={isSubmitting || !totals.minOrderMet}
             className="flex flex-col items-center justify-center rounded-2xl bg-[var(--color-brand)] px-5 py-2.5 text-white shadow-md transition hover:bg-[var(--color-cta)] disabled:opacity-50"
           >

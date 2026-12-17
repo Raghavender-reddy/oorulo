@@ -183,12 +183,12 @@ export function ProfilePage() {
     <div className="space-y-4 pb-8">
       {/* Header / Identity */}
       {!user ? (
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xs">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#53B175]/15 text-[#53B175]">
+        <div className="rounded-3xl border border-line bg-white p-6 text-center shadow-2xs">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-cta/15 text-cta">
             <User className="h-7 w-7" aria-hidden="true" />
           </span>
-          <h1 className="mt-3 text-lg font-extrabold text-[#181725]">Sign in to OoruLo</h1>
-          <p className="mt-1 text-xs text-[#7C7C7C]">
+          <h1 className="mt-3 text-lg font-extrabold text-ink">Sign in to Mana Oori</h1>
+          <p className="mt-1 text-xs text-muted">
             Save delivery addresses, track orders live, or switch to Seller &amp; Admin views.
           </p>
           <KitPrimaryButton
@@ -202,23 +202,23 @@ export function ProfilePage() {
         </div>
       ) : (
         <>
-          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+          <div className="rounded-3xl border border-line bg-white p-4 shadow-2xs space-y-3">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#53B175] text-lg font-extrabold text-white">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-cta text-lg font-extrabold text-white">
                 {(profile?.full_name ?? user.email ?? 'U').slice(0, 1).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
-                <h1 className="truncate text-base font-extrabold text-[#181725]">
-                  {profile?.full_name ?? 'OoruLo Member'}
+                <h1 className="truncate text-base font-extrabold text-ink">
+                  {profile?.full_name ?? 'Mana Oori Member'}
                 </h1>
-                <p className="truncate text-xs text-[#7C7C7C]">
+                <p className="truncate text-xs text-muted">
                   {user.email} {profile?.phone ? `• ${profile.phone}` : ''}
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {capabilities.roles.map((r) => (
                     <span
                       key={r}
-                      className="rounded-full bg-[#53B175]/12 px-2 py-0.5 text-[10px] font-bold text-[#3f915d]"
+                      className="rounded-full bg-cta/12 px-2 py-0.5 text-[10px] font-bold text-brand"
                     >
                       {r}
                     </span>
@@ -232,38 +232,38 @@ export function ProfilePage() {
                   setEditPhone(profile?.phone ?? '');
                   setEditingProfile((v) => !v);
                 }}
-                className="shrink-0 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                className="shrink-0 rounded-xl border border-line px-3 py-1.5 text-xs font-bold text-ink hover:bg-tint"
               >
                 {editingProfile ? 'Cancel' : 'Edit'}
               </button>
             </div>
 
             {profileMsg ? (
-              <p className="rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+              <p className="rounded-xl bg-tint px-3 py-1.5 text-xs font-semibold text-brand">
                 {profileMsg}
               </p>
             ) : null}
 
             {editingProfile ? (
-              <form onSubmit={(e) => void handleSaveProfile(e)} className="grid grid-cols-1 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-3">
+              <form onSubmit={(e) => void handleSaveProfile(e)} className="grid grid-cols-1 gap-2 border-t border-line pt-3 sm:grid-cols-3">
                 <input
                   type="text"
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   placeholder="Full Name"
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="rounded-xl border border-line px-3 py-2 text-xs"
                 />
                 <input
                   type="tel"
                   value={editPhone}
                   onChange={(e) => setEditPhone(e.target.value)}
                   placeholder="Phone Number"
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="rounded-xl border border-line px-3 py-2 text-xs"
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#53B175] px-4 py-2 text-xs font-bold text-white hover:bg-[#429a63]"
+                  className="rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white hover:bg-brand"
                 >
                   Save Profile
                 </button>
@@ -273,20 +273,20 @@ export function ProfilePage() {
 
           {/* Multi-role workspace & visible page chooser */}
           {capabilities.hasMultipleRoles ? (
-            <section className="rounded-3xl border border-emerald-200 bg-[#53B175]/8 p-4">
+            <section className="rounded-3xl border border-line bg-cta/8 p-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-extrabold text-[#181725]">
+                  <h2 className="text-sm font-extrabold text-ink">
                     View &amp; Page Selector
                   </h2>
-                  <p className="text-[11px] text-[#7C7C7C]">
+                  <p className="text-[11px] text-muted">
                     Choose active workspace or customize visible navigation tabs.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={openWorkspaceModal}
-                  className="shrink-0 rounded-full bg-[#53B175] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#429a63]"
+                  className="shrink-0 rounded-full bg-cta px-3 py-1.5 text-xs font-bold text-white hover:bg-brand"
                 >
                   Customize
                 </button>
@@ -298,13 +298,13 @@ export function ProfilePage() {
                   onClick={() => handleQuickSwitch('buyer')}
                   className={`flex items-center justify-between rounded-2xl border p-3 text-left text-xs font-bold transition ${
                     activeWorkspace === 'buyer'
-                      ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
-                      : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
+                      ? 'border-cta bg-white text-brand shadow-xs'
+                      : 'border-line bg-white/75 text-ink hover:bg-white'
                   }`}
                 >
                   <span>Customer Shop</span>
                   {activeWorkspace === 'buyer' ? (
-                    <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+                    <Check className="h-4 w-4 text-cta" aria-hidden="true" />
                   ) : null}
                 </button>
 
@@ -314,13 +314,13 @@ export function ProfilePage() {
                     onClick={() => handleQuickSwitch('admin')}
                     className={`flex items-center justify-between rounded-2xl border p-3 text-left text-xs font-bold transition ${
                       activeWorkspace === 'admin'
-                        ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
-                        : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
+                        ? 'border-cta bg-white text-brand shadow-xs'
+                        : 'border-line bg-white/75 text-ink hover:bg-white'
                     }`}
                   >
                     <span>Town Admin</span>
                     {activeWorkspace === 'admin' ? (
-                      <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+                      <Check className="h-4 w-4 text-cta" aria-hidden="true" />
                     ) : null}
                   </button>
                 ) : null}
@@ -331,13 +331,13 @@ export function ProfilePage() {
                     onClick={() => handleQuickSwitch('seller')}
                     className={`flex items-center justify-between rounded-2xl border p-3 text-left text-xs font-bold transition ${
                       activeWorkspace === 'seller'
-                        ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
-                        : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
+                        ? 'border-cta bg-white text-brand shadow-xs'
+                        : 'border-line bg-white/75 text-ink hover:bg-white'
                     }`}
                   >
                     <span>Seller Studio</span>
                     {activeWorkspace === 'seller' ? (
-                      <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+                      <Check className="h-4 w-4 text-cta" aria-hidden="true" />
                     ) : null}
                   </button>
                 ) : null}
@@ -347,13 +347,13 @@ export function ProfilePage() {
                     onClick={() => handleQuickSwitch('inventory')}
                     className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-xs font-bold ${
                       activeWorkspace === 'inventory'
-                        ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
-                        : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
+                        ? 'border-cta bg-white text-brand shadow-xs'
+                        : 'border-line bg-white/75 text-ink hover:bg-white'
                     }`}
                   >
                     <span>Inventory</span>
                     {activeWorkspace === 'inventory' ? (
-                      <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+                      <Check className="h-4 w-4 text-cta" aria-hidden="true" />
                     ) : null}
                   </button>
                 ) : null}
@@ -363,13 +363,13 @@ export function ProfilePage() {
                     onClick={() => handleQuickSwitch('warehouse')}
                     className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-xs font-bold ${
                       activeWorkspace === 'warehouse'
-                        ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
-                        : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
+                        ? 'border-cta bg-white text-brand shadow-xs'
+                        : 'border-line bg-white/75 text-ink hover:bg-white'
                     }`}
                   >
                     <span>Warehouse</span>
                     {activeWorkspace === 'warehouse' ? (
-                      <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+                      <Check className="h-4 w-4 text-cta" aria-hidden="true" />
                     ) : null}
                   </button>
                 ) : null}
@@ -379,13 +379,13 @@ export function ProfilePage() {
                     onClick={() => handleQuickSwitch('delivery')}
                     className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-xs font-bold ${
                       activeWorkspace === 'delivery'
-                        ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
-                        : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
+                        ? 'border-cta bg-white text-brand shadow-xs'
+                        : 'border-line bg-white/75 text-ink hover:bg-white'
                     }`}
                   >
                     <span>Delivery Fleet</span>
                     {activeWorkspace === 'delivery' ? (
-                      <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+                      <Check className="h-4 w-4 text-cta" aria-hidden="true" />
                     ) : null}
                   </button>
                 ) : null}
@@ -395,13 +395,13 @@ export function ProfilePage() {
                     onClick={() => handleQuickSwitch('support')}
                     className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-xs font-bold ${
                       activeWorkspace === 'support'
-                        ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
-                        : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
+                        ? 'border-cta bg-white text-brand shadow-xs'
+                        : 'border-line bg-white/75 text-ink hover:bg-white'
                     }`}
                   >
                     <span>Support Desk</span>
                     {activeWorkspace === 'support' ? (
-                      <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+                      <Check className="h-4 w-4 text-cta" aria-hidden="true" />
                     ) : null}
                   </button>
                 ) : null}
@@ -411,13 +411,13 @@ export function ProfilePage() {
                     onClick={() => handleQuickSwitch('finance')}
                     className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-xs font-bold ${
                       activeWorkspace === 'finance'
-                        ? 'border-[#53B175] bg-white text-[#3f915d] shadow-xs'
-                        : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white'
+                        ? 'border-cta bg-white text-brand shadow-xs'
+                        : 'border-line bg-white/75 text-ink hover:bg-white'
                     }`}
                   >
                     <span>Finance</span>
                     {activeWorkspace === 'finance' ? (
-                      <Check className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+                      <Check className="h-4 w-4 text-cta" aria-hidden="true" />
                     ) : null}
                   </button>
                 ) : null}
@@ -425,36 +425,36 @@ export function ProfilePage() {
             </section>
           ) : null}
 
-          <section className="rounded-3xl border border-emerald-200 bg-[#53B175]/8 p-4">
+          <section className="rounded-3xl border border-line bg-cta/8 p-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-extrabold text-[#181725]">OoruLo Rewards</h2>
-                <p className="text-[11px] text-[#7C7C7C]">
+                <h2 className="text-sm font-extrabold text-ink">Mana Oori Rewards</h2>
+                <p className="text-[11px] text-muted">
                   1 point per ₹100 delivered • 1 point = ₹1 off your next order
                 </p>
               </div>
-              <span className="rounded-full bg-white px-3 py-1 text-sm font-extrabold text-[#3f915d]">
+              <span className="rounded-full bg-white px-3 py-1 text-sm font-extrabold text-brand">
                 {loyaltyPoints ?? 0} pts
               </span>
             </div>
-            <p className="mt-2 text-[10px] text-slate-600">
+            <p className="mt-2 text-[10px] text-muted">
               Points are credited automatically when an order is delivered, and can be redeemed at
               checkout.
             </p>
           </section>
 
-          <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+          <section className="rounded-3xl border border-line bg-white p-4 shadow-2xs space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-extrabold text-[#181725]">Saved Address Book</h2>
-                <p className="text-[11px] text-[#7C7C7C]">
+                <h2 className="text-sm font-extrabold text-ink">Saved Address Book</h2>
+                <p className="text-[11px] text-muted">
                   Keep up to 5 addresses for faster checkout.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAddressForm((v) => !v)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#53B175] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#429a63]"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-cta px-3 py-1.5 text-xs font-bold text-white hover:bg-brand"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Add
@@ -462,7 +462,7 @@ export function ProfilePage() {
             </div>
 
             {addressMsg ? (
-              <p className="rounded-xl bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-700">
+              <p className="rounded-xl bg-tint px-3 py-1.5 text-[11px] font-semibold text-ink">
                 {addressMsg}
               </p>
             ) : null}
@@ -473,28 +473,28 @@ export function ProfilePage() {
                   value={addrLabel}
                   onChange={(e) => setAddrLabel(e.target.value)}
                   placeholder="Label (Home / Shop)"
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="rounded-xl border border-line px-3 py-2 text-xs"
                 />
                 <input
                   type="tel"
                   value={addrPhone}
                   onChange={(e) => setAddrPhone(e.target.value)}
                   placeholder="Phone number"
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="rounded-xl border border-line px-3 py-2 text-xs"
                 />
                 <input
                   value={addrLine}
                   onChange={(e) => setAddrLine(e.target.value)}
                   placeholder="House / street / area (min 8 chars)"
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs sm:col-span-2"
+                  className="rounded-xl border border-line px-3 py-2 text-xs sm:col-span-2"
                 />
                 <input
                   value={addrLandmark}
                   onChange={(e) => setAddrLandmark(e.target.value)}
                   placeholder="Landmark (optional)"
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs sm:col-span-2"
+                  className="rounded-xl border border-line px-3 py-2 text-xs sm:col-span-2"
                 />
-                <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+                <label className="flex items-center gap-2 text-[11px] font-semibold text-ink">
                   <input
                     type="checkbox"
                     checked={addrDefault}
@@ -504,7 +504,7 @@ export function ProfilePage() {
                 </label>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#53B175] px-4 py-2 text-xs font-bold text-white hover:bg-[#429a63]"
+                  className="rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white hover:bg-brand"
                 >
                   Save Address
                 </button>
@@ -517,7 +517,7 @@ export function ProfilePage() {
                   {Array.from({ length: 2 }, (_, index) => (
                     <div
                       key={index}
-                      className="rounded-2xl border border-slate-100 bg-slate-50 p-3"
+                      className="rounded-2xl border border-line bg-tint p-3"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1 space-y-2">
@@ -531,43 +531,43 @@ export function ProfilePage() {
                   ))}
                 </LoadingRegion>
               ) : addresses.length === 0 ? (
-                <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+                <p className="rounded-xl bg-tint px-3 py-2 text-[11px] text-muted">
                   No saved addresses yet. Add one to check out in a single tap.
                 </p>
               ) : (
                 addresses.map((addr) => (
                   <div
                     key={addr.id}
-                    className="flex items-start justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50 p-3"
+                    className="flex items-start justify-between gap-2 rounded-2xl border border-line bg-tint p-3"
                   >
                     <div className="min-w-0">
-                      <p className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                      <p className="flex items-center gap-1.5 text-xs font-extrabold text-ink">
                         {addr.label}
                         {addr.is_default ? (
-                          <span className="rounded-full bg-[#53B175]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#3f915d]">
+                          <span className="rounded-full bg-cta/15 px-1.5 py-0.5 text-[9px] font-bold text-brand">
                             DEFAULT
                           </span>
                         ) : null}
                         {addr.lat !== null && addr.lng !== null ? (
-                          <span className="text-[9px] font-semibold text-slate-500">📍 pinned</span>
+                          <span className="text-[9px] font-semibold text-muted">Pinned</span>
                         ) : null}
                         {addr.is_deliverable === false ? (
-                          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
+                          <span className="rounded-full bg-warn-bg px-1.5 py-0.5 text-[9px] font-bold text-warn-ink">
                             OUT OF AREA
                           </span>
                         ) : null}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-slate-600">
+                      <p className="mt-0.5 text-[11px] text-muted">
                         {addr.address_line}
                         {addr.landmark ? `, ${addr.landmark}` : ''}
                       </p>
-                      <p className="text-[10px] text-slate-500">{addr.phone}</p>
+                      <p className="text-[10px] text-muted">{addr.phone}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => void handleDeleteAddress(addr.id)}
                       aria-label={`Delete ${addr.label} address`}
-                      className="shrink-0 rounded-lg border border-red-200 bg-red-50 p-1.5 text-red-700"
+                      className="shrink-0 rounded-lg border border-error/30 bg-error-bg p-1.5 text-error"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -579,8 +579,8 @@ export function ProfilePage() {
         </>
       )}
 
-      {/* Nectar UI Kit Divided Account Menu Rows */}
-      <div className="divide-y divide-slate-100 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xs">
+      {/* Account menu rows */}
+      <div className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white shadow-2xs">
         <KitListRow
           icon={<Package className="h-5 w-5" aria-hidden="true" />}
           label="Orders"
@@ -591,7 +591,7 @@ export function ProfilePage() {
           icon={<MapPin className="h-5 w-5" aria-hidden="true" />}
           label="Delivery Location"
           rightValue={
-            <span className="rounded-full bg-[#53B175]/12 px-2.5 py-0.5 text-[11px] font-bold text-[#3f915d]">
+            <span className="rounded-full bg-cta/12 px-2.5 py-0.5 text-[11px] font-bold text-brand">
               {activeTown ? activeTown.name : 'Select'}
             </span>
           }
@@ -630,12 +630,12 @@ export function ProfilePage() {
           onClick={() => navigate('/saved')}
         />
         <KitListRow
-          icon={<LayoutGrid className="h-5 w-5 text-[#53B175]" aria-hidden="true" />}
-          label="OoruLo UI Kit Gallery"
-          subtitle="Browse all 18 mobile screens"
+          icon={<LayoutGrid className="h-5 w-5 text-cta" aria-hidden="true" />}
+          label="UI Kit Gallery"
+          subtitle="Live shared components & states"
           rightValue={
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-              18 Screens
+            <span className="rounded-full bg-tint px-2 py-0.5 text-[10px] font-bold text-ink">
+              Live
             </span>
           }
           onClick={() => navigate('/ui-kit')}
@@ -648,8 +648,8 @@ export function ProfilePage() {
         />
         <KitListRow
           icon={<HelpCircle className="h-5 w-5" aria-hidden="true" />}
-          label="About OoruLo"
-          subtitle="mee oori app • Your Ooru's Superfast Grocery Store"
+          label="About Mana Oori"
+          subtitle="Local groceries & restaurant food"
           onClick={() => navigate('/welcome')}
         />
       </div>
@@ -658,9 +658,9 @@ export function ProfilePage() {
         <KitSecondaryButton
           type="button"
           onClick={() => void signOut()}
-          className="w-full text-[#53B175]"
+          className="w-full text-cta"
         >
-          <LogOut className="h-4 w-4 text-[#53B175]" aria-hidden="true" />
+          <LogOut className="h-4 w-4 text-cta" aria-hidden="true" />
           Log Out
         </KitSecondaryButton>
       ) : null}
