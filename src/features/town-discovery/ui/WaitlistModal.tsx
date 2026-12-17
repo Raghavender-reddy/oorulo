@@ -1,9 +1,10 @@
-import { CheckCircle2, Loader2, MapPinPlus, X } from 'lucide-react';
+import { Loader2, MapPinPlus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import {
   CreateTownWaitlistInputSchema,
   type WaitlistInterestType,
 } from '@/entities/town';
+import { LocNotifyScreen } from '@/features/customer-flow/ui/LocNotifyScreen';
 import { townRepository } from '@/shared/config/container';
 import { useTownContext } from '../model/TownProvider';
 
@@ -67,6 +68,14 @@ export function WaitlistModal() {
     setContactHandle('');
   };
 
+  if (submittedTown) {
+    return (
+      <div className="fixed inset-0 z-50 overflow-y-auto bg-bg">
+        <LocNotifyScreen onDone={resetAndClose} />
+      </div>
+    );
+  }
+
   return (
     <div
       role="dialog"
@@ -90,25 +99,7 @@ export function WaitlistModal() {
           </button>
         </div>
 
-        {submittedTown ? (
-          <div className="py-6 text-center">
-            <CheckCircle2 className="mx-auto h-11 w-11 text-brand" aria-hidden="true" />
-            <h3 className="mt-3 text-lg font-bold text-ink">You&apos;re on the list!</h3>
-            <p className="mt-1.5 text-sm text-muted">
-              We&apos;ve logged your launch request for{' '}
-              <span className="font-semibold text-ink">{submittedTown}</span>. We notify
-              early residents and shop owners first when a town goes live.
-            </p>
-            <button
-              type="button"
-              onClick={resetAndClose}
-              className="mt-5 w-full rounded-xl bg-cta px-4 py-3 text-sm font-semibold text-white transition hover:bg-cta"
-            >
-              Done
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3.5">
+        <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3.5">
             <div>
               <label htmlFor="waitlist-town" className="block text-xs font-semibold text-ink">
                 Town / City Name *
@@ -190,8 +181,7 @@ export function WaitlistModal() {
               {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
               {isSubmitting ? 'Submitting...' : 'Submit Town Request'}
             </button>
-          </form>
-        )}
+        </form>
       </div>
     </div>
   );
