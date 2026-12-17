@@ -2,8 +2,8 @@ import { Check, MapPin, MapPinOff, Navigation, Settings } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTownContext } from '@/features/town-discovery';
-import { Spinner } from '@/shared/ui/Spinner';
 import { LocAskScreen } from './LocAskScreen';
+import { LocFindScreen } from './LocFindScreen';
 import { PrimaryButton, SecondaryButton } from './kit';
 
 type Phase = 'intro' | 'locating' | 'inside' | 'outside' | 'denied' | 'gps_off';
@@ -66,6 +66,10 @@ export function LocationCheckPage() {
     );
   }
 
+  if (phase === 'locating') {
+    return <LocFindScreen />;
+  }
+
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-bg">
       <div className="rounded-b-[26px] bg-brand px-5 pt-6 pb-8 text-white">
@@ -86,18 +90,6 @@ export function LocationCheckPage() {
       </div>
 
       <div className="flex flex-1 flex-col justify-between px-5 py-6">
-        {phase === 'locating' ? (
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-tint text-brand">
-              <Spinner />
-            </span>
-            <h1 className="mt-4 text-xl font-extrabold text-ink">Finding your location…</h1>
-            <p className="mt-1.5 max-w-xs text-sm text-muted">
-              This takes a few seconds. Keep the app open.
-            </p>
-          </div>
-        ) : null}
-
         {phase === 'inside' ? (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-full bg-cta text-white">
