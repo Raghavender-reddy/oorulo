@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTownContext } from '@/features/town-discovery';
 import { Spinner } from '@/shared/ui/Spinner';
+import { LocAskScreen } from './LocAskScreen';
 import { PrimaryButton, SecondaryButton } from './kit';
 
 type Phase = 'intro' | 'locating' | 'inside' | 'outside' | 'denied' | 'gps_off';
@@ -56,6 +57,15 @@ export function LocationCheckPage() {
     navigate(slug ? `/t/${slug}` : '/home', { replace: true });
   };
 
+  if (phase === 'intro') {
+    return (
+      <LocAskScreen
+        onAllow={() => void checkLocation()}
+        onDeny={() => setPhase('denied')}
+      />
+    );
+  }
+
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-bg">
       <div className="rounded-b-[26px] bg-brand px-5 pt-6 pb-8 text-white">
@@ -76,27 +86,6 @@ export function LocationCheckPage() {
       </div>
 
       <div className="flex flex-1 flex-col justify-between px-5 py-6">
-        {phase === 'intro' ? (
-          <div className="space-y-4">
-            <div className="rounded-2xl border border-line bg-white p-5">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-tint text-brand">
-                <Navigation className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <h1 className="mt-4 text-xl font-extrabold text-ink">Allow location?</h1>
-              <p className="mt-1.5 text-sm leading-6 text-muted">
-                We check if we deliver to you (within 5 km of our hub). We never track you
-                after the check.
-              </p>
-            </div>
-            <div className="space-y-2">
-              <PrimaryButton onClick={() => void checkLocation()}>
-                Allow while using app
-              </PrimaryButton>
-              <SecondaryButton onClick={() => setPhase('denied')}>Don&apos;t allow</SecondaryButton>
-            </div>
-          </div>
-        ) : null}
-
         {phase === 'locating' ? (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-full bg-tint text-brand">
