@@ -82,6 +82,8 @@ export class SupabaseOrderRepository implements IOrderRepository {
         p_coupon_code: v.couponCode ?? null,
         p_address_id: v.addressId ?? null,
         p_service_slot: v.serviceSlot ?? null,
+        p_receiver_name: v.receiverName ?? null,
+        p_receiver_phone: v.receiverPhone ?? null,
       });
 
       if (error) {

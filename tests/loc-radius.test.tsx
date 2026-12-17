@@ -24,3 +24,25 @@ describe('delivery radius copy comes from the server value', () => {
     expect(screen.getByText('We deliver only within 2.5 km of the Makthal hub.')).toBeInTheDocument();
   });
 });
+
+describe('ordering for someone else', () => {
+  it('offers the map option on the outside screen only when a handler is given', async () => {
+    const { fireEvent } = await import('@testing-library/react');
+    const onPick = () => undefined;
+    const { rerender } = render(
+      <LocOutScreen townName="Makthal" onCheckAgain={() => undefined} onNotify={() => undefined} />,
+    );
+    expect(screen.queryByText('Deliver to a place in Makthal')).not.toBeInTheDocument();
+
+    rerender(
+      <LocOutScreen
+        townName="Makthal"
+        onCheckAgain={() => undefined}
+        onNotify={() => undefined}
+        onPickPlace={onPick}
+      />,
+    );
+    fireEvent.click(screen.getByText('Deliver to a place in Makthal'));
+    expect(screen.getByText('Check my location again')).toBeInTheDocument();
+  });
+});

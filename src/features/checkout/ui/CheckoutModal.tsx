@@ -89,7 +89,7 @@ export function CheckoutModal({
 }: CheckoutModalProps) {
   const navigate = useNavigate();
   const { user, profile, capabilities, openAuthModal } = useAuth();
-  const { activeTown } = useTownContext();
+  const { activeTown, deliveryPin } = useTownContext();
   const { shop, items, couponDiscountPaise: storeCouponDiscountPaise, clearCart, setDrawerOpen } = useCartStore();
   const [platformConfig, setPlatformConfig] = useState<PlatformConfig>(DEFAULT_PLATFORM_CONFIG);
   const totals = computeCartTotals(items, shop, platformConfig);
@@ -106,6 +106,14 @@ export function CheckoutModal({
   const [savedAddresses, setSavedAddresses] = useState<BuyerAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [saveAddressChecked, setSaveAddressChecked] = useState(false);
+  // Ordering for someone else (for example parents in the town): the delivery place was
+  // picked on the map, so the customer's own GPS is not used.
+  const [forSomeoneElse, setForSomeoneElse] = useState(deliveryPin !== null);
+  useEffect(() => {
+    setForSomeoneElse(deliveryPin !== null);
+  }, [deliveryPin]);
+  const [receiverName, setReceiverName] = useState('');
+  const [receiverPhone, setReceiverPhone] = useState('');
   const [addressLabel] = useState('Home');
   const [serviceSlot, setServiceSlot] = useState(SERVICE_SLOTS[0] ?? 'Today, 9:00 AM – 12:00 PM');
   const [isSubmitting, setSubmitting] = useState(false);
@@ -280,18 +288,34 @@ export function CheckoutModal({
 
     setSubmitting(true);
     try {
-      // SEC-05: always take a fresh, high-accuracy fix; never reuse a cached or
-      // default location for the eligibility check.
-      const fix = await getFreshDeviceFix();
-      if (!fix.ok) {
-        setErrorMsg(fix.message);
-        return;
-      }
-      if (!isAcceptableAccuracy(fix.value.accuracyM)) {
-        setErrorMsg(
-          'Your GPS fix is too weak to confirm delivery. Move to an open area and retry.',
-        );
-        return;
+      let fix: { lat: number; lng: number; accuracyM: number } | null = null;
+      let resolvedReceiverPhone = '';
+
+      if (forSomeoneElse) {
+        resolvedReceiverPhone = normalizePhone(receiverPhone);
+        if (receiverName.trim().length < 2) {
+          setErrorMsg('Enter the name of the person receiving the order.');
+          return;
+        }
+        if (!isValidPhone(resolvedReceiverPhone)) {
+          setErrorMsg('Enter the receiver’s 10-digit mobile number.');
+          return;
+        }
+      } else {
+        // SEC-05: ordering for yourself needs a fresh, high-accuracy fix; never reuse a
+        // cached or default location for the eligibility check.
+        const deviceFix = await getFreshDeviceFix();
+        if (!deviceFix.ok) {
+          setErrorMsg(deviceFix.message);
+          return;
+        }
+        if (!isAcceptableAccuracy(deviceFix.value.accuracyM)) {
+          setErrorMsg(
+            'Your GPS fix is too weak to confirm delivery. Move to an open area and retry.',
+          );
+          return;
+        }
+        fix = deviceFix.value;
       }
 
       const chosenAddress = selectedAddressId
@@ -301,7 +325,18 @@ export function CheckoutModal({
         chosenAddress && isValidDropPoint(chosenAddress.lat, chosenAddress.lng)
           ? { lat: chosenAddress.lat as number, lng: chosenAddress.lng as number }
           : null;
-      const drop = savedDrop ?? { lat: fix.value.lat, lng: fix.value.lng };
+      const fallbackDrop = forSomeoneElse
+        ? deliveryPin
+          ? { lat: deliveryPin.lat, lng: deliveryPin.lng }
+          : null
+        : fix
+          ? { lat: fix.lat, lng: fix.lng }
+          : null;
+      const drop = savedDrop ?? fallbackDrop;
+      if (!drop) {
+        setErrorMsg('Choose the delivery place on the map first.');
+        return;
+      }
 
       const res = await orderRepository.createOrderV3({
         townId: shop.townId,
@@ -315,9 +350,11 @@ export function CheckoutModal({
         paymentMethod,
         deliveryAddress,
         buyerPhone: resolvedPhone,
-        deviceLat: fix.value.lat,
-        deviceLng: fix.value.lng,
-        deviceAccuracyM: fix.value.accuracyM,
+        deviceLat: fix ? fix.lat : null,
+        deviceLng: fix ? fix.lng : null,
+        deviceAccuracyM: fix ? fix.accuracyM : null,
+        receiverName: forSomeoneElse ? receiverName.trim() : undefined,
+        receiverPhone: forSomeoneElse ? resolvedReceiverPhone : undefined,
         dropLat: drop.lat,
         dropLng: drop.lng,
         addressId: chosenAddress?.id,
@@ -695,6 +732,37 @@ export function CheckoutModal({
                   placeholder="10-digit mobile number"
                   className="w-full rounded-xl border border-line px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
                 />
+              </div>
+            ) : null}
+
+            <label className="mt-2.5 flex items-center gap-2 border-t border-line pt-2 text-[12px] font-bold text-ink">
+              <input
+                type="checkbox"
+                checked={forSomeoneElse}
+                onChange={(e) => setForSomeoneElse(e.target.checked)}
+                disabled={deliveryPin === null && !forSomeoneElse}
+              />
+              I am ordering for someone else
+            </label>
+            {forSomeoneElse ? (
+              <div className="mt-2 space-y-2">
+                <input
+                  type="text"
+                  value={receiverName}
+                  onChange={(e) => setReceiverName(e.target.value)}
+                  placeholder="Receiver name"
+                  className="w-full rounded-xl border border-line px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
+                />
+                <input
+                  type="tel"
+                  value={receiverPhone}
+                  onChange={(e) => setReceiverPhone(e.target.value.replace(/\D/g, ''))}
+                  placeholder="Receiver 10-digit mobile number"
+                  className="w-full rounded-xl border border-line px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
+                />
+                <p className="m-0 text-[11px] text-muted">
+                  The rider will call the receiver. The receiver pays cash or UPI at the door.
+                </p>
               </div>
             ) : null}
 
