@@ -26,6 +26,8 @@ export interface TownContextValue {
   readonly townsError: string | null;
   readonly activeTown: Town | null;
   readonly distanceKm: number | null;
+  /** Delivery radius (km) reported by the server on the last GPS check. */
+  readonly radiusKm: number | null;
   readonly userCoords: UserCoordinates | null;
   readonly geoStatus: GeoDiscoveryStatus;
   readonly geoErrorMessage: string | null;
@@ -54,6 +56,7 @@ export function TownProvider({ children }: TownProviderProps) {
   const [geoErrorMessage, setGeoErrorMessage] = useState<string | null>(null);
   const [isSwitcherOpen, setSwitcherOpen] = useState(false);
   const [isWaitlistOpen, setWaitlistOpen] = useState(false);
+  const [radiusKm, setRadiusKm] = useState<number | null>(null);
 
   const townsQuery = useQuery({
     queryKey: ['towns', 'launched'],
@@ -94,7 +97,7 @@ export function TownProvider({ children }: TownProviderProps) {
     setGeoErrorMessage(null);
 
     const positionResult = await new Promise<
-      | { readonly ok: true; readonly coords: UserCoordinates }
+      | { readonly ok: true; readonly coords: UserCoordinates; readonly accuracyM: number | null }
       | { readonly ok: false; readonly denied: boolean; readonly message: string }
     >((resolve) => {
       navigator.geolocation.getCurrentPosition(
@@ -105,6 +108,7 @@ export function TownProvider({ children }: TownProviderProps) {
               lat: position.coords.latitude,
               lng: position.coords.longitude,
             },
+            accuracyM: Number.isFinite(position.coords.accuracy) ? position.coords.accuracy : null,
           });
         },
         (geoError) => {
@@ -123,9 +127,9 @@ export function TownProvider({ children }: TownProviderProps) {
           });
         },
         {
-          enableHighAccuracy: false,
-          timeout: 8000,
-          maximumAge: 1000 * 60 * 5,
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0,
         },
       );
     });
@@ -138,18 +142,61 @@ export function TownProvider({ children }: TownProviderProps) {
 
     setUserCoords(positionResult.coords);
 
-    const rpcResult = await townRepository.resolveNearestTown(
+    // The server decides: distance to the hub vs the hub's delivery radius
+    // (hub shop radius, falling back to platform_settings), same as order placing.
+    const eligibilityResult = await townRepository.checkEligibility(
       positionResult.coords.lat,
       positionResult.coords.lng,
+      positionResult.accuracyM,
     );
 
-    if (!rpcResult.ok) {
+    if (!eligibilityResult.ok) {
       setGeoStatus('error');
-      setGeoErrorMessage(rpcResult.error.message);
+      setGeoErrorMessage(eligibilityResult.error.message);
       return null;
     }
 
-    const payload = rpcResult.value;
+    const eligibility = eligibilityResult.value;
+    setRadiusKm(eligibility.radius_m !== null ? eligibility.radius_m / 1000 : null);
+
+    if (eligibility.reason === 'weak_fix') {
+      setGeoStatus('error');
+      setGeoErrorMessage(
+        'We could not get a precise GPS fix. Move to an open spot, switch on high accuracy and retry.',
+      );
+      return null;
+    }
+
+    let towns: readonly Town[] = townsQuery.data ?? [];
+    if (towns.length === 0) {
+      const listed = await townRepository.listLaunchedTowns();
+      towns = listed.ok ? listed.value : [];
+    }
+
+    // Outside opening hours or a paused hub still means the address is inside the area.
+    const insideArea =
+      eligibility.eligible ||
+      eligibility.reason === 'outside_hours' ||
+      eligibility.reason === 'paused';
+    const town = towns[0] ?? null;
+    const distanceKmValue =
+      eligibility.distance_m !== null ? Math.round(eligibility.distance_m / 10) / 100 : null;
+
+    const payload: ResolveNearestTownResult =
+      insideArea && town
+        ? {
+            matched: true,
+            town,
+            distance_km: distanceKmValue,
+            all_launched_towns: [...towns],
+          }
+        : {
+            matched: false,
+            town: null,
+            distance_km: distanceKmValue,
+            all_launched_towns: [...towns],
+          };
+
     if (payload.matched && payload.town) {
       setSelectedTown(payload.town, payload.distance_km);
       setGeoStatus('matched');
@@ -158,7 +205,7 @@ export function TownProvider({ children }: TownProviderProps) {
 
     setGeoStatus('unmatched');
     return payload;
-  }, [configured, setSelectedTown, setUserCoords]);
+  }, [configured, setSelectedTown, setUserCoords, townsQuery.data]);
 
   const refetchTowns = useCallback(async () => {
     await townsQuery.refetch();
@@ -171,6 +218,7 @@ export function TownProvider({ children }: TownProviderProps) {
       townsError: townsQuery.error instanceof Error ? townsQuery.error.message : null,
       activeTown: selectedTown,
       distanceKm,
+      radiusKm,
       userCoords,
       geoStatus,
       geoErrorMessage,
@@ -189,6 +237,7 @@ export function TownProvider({ children }: TownProviderProps) {
       townsQuery.error,
       selectedTown,
       distanceKm,
+      radiusKm,
       userCoords,
       geoStatus,
       geoErrorMessage,

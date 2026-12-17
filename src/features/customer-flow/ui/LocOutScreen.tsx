@@ -1,5 +1,7 @@
 export interface LocOutScreenProps {
   readonly townName?: string | null;
+  /** Delivery radius reported by the server; defaults to the 5 km pilot value. */
+  readonly radiusKm?: number | null;
   readonly onCheckAgain: () => void;
   readonly onNotify: () => void;
 }
@@ -10,9 +12,11 @@ export interface LocOutScreenProps {
  */
 export function LocOutScreen({
   townName,
+  radiusKm,
   onCheckAgain,
   onNotify,
 }: LocOutScreenProps) {
+  const radiusLabel = `${Number.isInteger(radiusKm ?? 5) ? (radiusKm ?? 5) : (radiusKm ?? 5).toFixed(1)} km`;
   const hubName = townName?.trim() || 'town';
 
   return (
@@ -64,7 +68,7 @@ export function LocOutScreen({
           We are not in your area yet
         </h1>
         <p className="m-0 text-[14px] leading-[normal] text-muted">
-          We deliver only within 5 km of the {hubName} hub.
+          We deliver only within {radiusLabel} of the {hubName} hub.
         </p>
       </div>
 

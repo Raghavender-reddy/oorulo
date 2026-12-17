@@ -7,7 +7,7 @@ import { LocDeniedScreen } from './LocDeniedScreen';
 import { LocFindScreen } from './LocFindScreen';
 import { LocOkScreen } from './LocOkScreen';
 import { LocOutScreen } from './LocOutScreen';
-import { PrimaryButton, SecondaryButton } from './kit';
+import { PrimaryButton } from './kit';
 
 type Phase = 'intro' | 'locating' | 'inside' | 'outside' | 'denied' | 'gps_off';
 
@@ -21,6 +21,7 @@ export function LocationCheckPage() {
     resolveFromGps,
     geoStatus,
     geoErrorMessage,
+    radiusKm,
     activeTown,
     launchedTowns,
     setWaitlistOpen,
@@ -74,13 +75,14 @@ export function LocationCheckPage() {
   }
 
   if (phase === 'inside') {
-    return <LocOkScreen townName={town?.name} onStartShopping={startShopping} />;
+    return <LocOkScreen townName={town?.name} radiusKm={radiusKm} onStartShopping={startShopping} />;
   }
 
   if (phase === 'outside') {
     return (
       <LocOutScreen
         townName={town?.name}
+        radiusKm={radiusKm}
         onCheckAgain={() => void checkLocation()}
         onNotify={() => setWaitlistOpen(true)}
       />
@@ -109,7 +111,7 @@ export function LocationCheckPage() {
           <div>
             <p className="text-[18px] font-extrabold">Mana Oori</p>
             <p className="text-[11px] text-white/70">
-              {town ? `${town.name} hub · 5 km delivery` : 'Find your delivery hub'}
+              {town ? `${town.name} hub · ${radiusKm ?? 5} km delivery` : 'Find your delivery hub'}
             </p>
           </div>
         </div>
@@ -127,11 +129,6 @@ export function LocationCheckPage() {
             </p>
             <div className="mt-6 w-full space-y-2">
               <PrimaryButton onClick={() => void checkLocation()}>Retry</PrimaryButton>
-              {town ? (
-                <SecondaryButton onClick={startShopping}>
-                  Browse {town.name} store
-                </SecondaryButton>
-              ) : null}
             </div>
           </div>
         ) : null}
