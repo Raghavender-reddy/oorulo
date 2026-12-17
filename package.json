@@ -1,9 +1,9 @@
 {
-  "name": "oorulo-app",
+  "name": "mana-oori-app",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "OoruLo (mee oori app) — Your Ooru's Superfast Grocery & Local Essentials Store",
+  "description": "Mana Oori — Local groceries and restaurant food delivered in your town.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

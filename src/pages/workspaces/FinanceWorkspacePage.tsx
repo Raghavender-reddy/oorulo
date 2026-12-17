@@ -191,7 +191,7 @@ export function FinanceWorkspacePage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'oorulo-finance-report.csv';
+    link.download = 'mana-oori-finance-report.csv';
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -214,26 +214,26 @@ export function FinanceWorkspacePage() {
       />
 
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
-          <p className="text-[11px] font-semibold text-slate-500">Total Settled</p>
-          <p className="text-lg font-extrabold text-emerald-700">
+        <div className="rounded-2xl border border-line bg-white p-3.5">
+          <p className="text-[11px] font-semibold text-muted">Total Settled</p>
+          <p className="text-lg font-extrabold text-brand">
             {formatPaiseToInr(totalVerifiedPaise)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
-          <p className="text-[11px] font-semibold text-slate-500">COD Collected</p>
-          <p className="text-lg font-extrabold text-slate-900">{formatPaiseToInr(codTotalPaise)}</p>
+        <div className="rounded-2xl border border-line bg-white p-3.5">
+          <p className="text-[11px] font-semibold text-muted">COD Collected</p>
+          <p className="text-lg font-extrabold text-ink">{formatPaiseToInr(codTotalPaise)}</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
-          <p className="text-[11px] font-semibold text-slate-500">UPI Verified</p>
-          <p className="text-lg font-extrabold text-slate-900">{formatPaiseToInr(upiTotalPaise)}</p>
+        <div className="rounded-2xl border border-line bg-white p-3.5">
+          <p className="text-[11px] font-semibold text-muted">UPI Verified</p>
+          <p className="text-lg font-extrabold text-ink">{formatPaiseToInr(upiTotalPaise)}</p>
         </div>
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5">
-          <p className="text-[11px] font-semibold text-slate-500">Transactions ({payments.length})</p>
+        <div className="flex flex-col justify-between rounded-2xl border border-line bg-white p-3.5">
+          <p className="text-[11px] font-semibold text-muted">Transactions ({payments.length})</p>
           <button
             type="button"
             onClick={exportFinanceCsv}
-            className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline"
+            className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV
@@ -246,7 +246,7 @@ export function FinanceWorkspacePage() {
           type="button"
           onClick={() => setTab('payments')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-            tab === 'payments' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+            tab === 'payments' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
           }`}
         >
           <CreditCard className="h-3.5 w-3.5" />
@@ -256,7 +256,7 @@ export function FinanceWorkspacePage() {
           type="button"
           onClick={() => setTab('settlements')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-            tab === 'settlements' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+            tab === 'settlements' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
           }`}
         >
           <Banknote className="h-3.5 w-3.5" />
@@ -266,7 +266,7 @@ export function FinanceWorkspacePage() {
           type="button"
           onClick={() => setTab('refunds')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-            tab === 'refunds' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+            tab === 'refunds' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
           }`}
         >
           <RotateCcw className="h-3.5 w-3.5" />
@@ -276,7 +276,7 @@ export function FinanceWorkspacePage() {
           type="button"
           onClick={() => setTab('journals')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-            tab === 'journals' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+            tab === 'journals' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
           }`}
         >
           <BookOpen className="h-3.5 w-3.5" />
@@ -285,7 +285,7 @@ export function FinanceWorkspacePage() {
       </div>
 
       {feedback ? (
-        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
           {feedback}
         </p>
       ) : null}
@@ -295,22 +295,22 @@ export function FinanceWorkspacePage() {
           {paymentsQuery.isLoading ? (
             <SectionLoader label="Loading payments…" />
           ) : payments.length === 0 ? (
-            <p className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
+            <p className="rounded-2xl border border-line bg-white p-5 text-xs text-muted">
               No payment transactions recorded yet.
             </p>
           ) : (
             payments.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
+                className="flex items-center justify-between rounded-2xl border border-line bg-white p-3.5 text-xs"
               >
                 <div>
-                  <p className="font-extrabold text-slate-900">
+                  <p className="font-extrabold text-ink">
                     {formatPaiseToInr(p.amount_paise)} • {p.method}
                   </p>
-                  <p className="text-[11px] text-slate-500">Order #{p.order_id.slice(0, 8)}</p>
+                  <p className="text-[11px] text-muted">Order #{p.order_id.slice(0, 8)}</p>
                 </div>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                <span className="rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold text-brand">
                   {p.status}
                 </span>
               </div>
@@ -324,23 +324,23 @@ export function FinanceWorkspacePage() {
           {settlementsQuery.isLoading ? (
             <SectionLoader label="Loading rider settlements…" />
           ) : (settlementsQuery.data ?? []).length === 0 ? (
-            <p className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
+            <p className="rounded-2xl border border-line bg-white p-5 text-xs text-muted">
               No daily rider cash settlements recorded yet.
             </p>
           ) : (
             (settlementsQuery.data ?? []).map((s) => (
               <div
                 key={s.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white p-3.5 text-xs"
               >
                 <div>
-                  <p className="font-extrabold text-slate-900">
+                  <p className="font-extrabold text-ink">
                     {s.settlement_date} • Partner #{s.delivery_partner_id.slice(0, 8)}
                   </p>
-                  <p className="text-[11px] text-slate-600">
+                  <p className="text-[11px] text-muted">
                     Expected: {formatPaiseToInr(s.expected_cash_paise)} • Handed over:{' '}
                     {formatPaiseToInr(s.handed_over_paise)} •{' '}
-                    <span className={s.shortfall_paise > 0 ? 'font-bold text-rose-600' : 'font-bold text-emerald-700'}>
+                    <span className={s.shortfall_paise > 0 ? 'font-bold text-error' : 'font-bold text-brand'}>
                       Shortfall: {formatPaiseToInr(Math.max(0, s.shortfall_paise))}
                     </span>
                   </p>
@@ -355,7 +355,7 @@ export function FinanceWorkspacePage() {
                     onChange={(e) =>
                       setHandedOverInrMap((prev) => ({ ...prev, [s.id]: e.target.value }))
                     }
-                    className="w-24 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                    className="w-24 rounded-lg border border-line px-2 py-1 text-xs"
                   />
                   <button
                     type="button"
@@ -375,7 +375,7 @@ export function FinanceWorkspacePage() {
                         void queryClient.invalidateQueries({ queryKey: ['finance-ws', 'settlements'] });
                       })()
                     }
-                    className="rounded-xl bg-emerald-600 px-3 py-1.5 font-bold text-white"
+                    className="rounded-xl bg-cta px-3 py-1.5 font-bold text-white"
                   >
                     Reconcile
                   </button>
@@ -396,25 +396,25 @@ export function FinanceWorkspacePage() {
             return (
               <div
                 key={r.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white p-3.5 text-xs"
               >
                 <div>
-                  <p className="font-extrabold text-slate-900">
+                  <p className="font-extrabold text-ink">
                     {formatPaiseToInr(r.amount_paise)} — {r.status}
                   </p>
-                  <p className="text-[11px] text-slate-500">{r.reason}</p>
+                  <p className="text-[11px] text-muted">{r.reason}</p>
                 </div>
                 {r.status === 'REQUESTED' ? (
                   <div className="flex items-center gap-1.5">
                     {isSelfRequested ? (
-                      <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
+                      <span className="rounded-lg bg-warn-bg px-2.5 py-1 text-[11px] font-bold text-warn-ink">
                         SoD: Another Finance reviewer must approve
                       </span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => void handleRefundDecision(r.id, 'APPROVED')}
-                        className="rounded-xl bg-emerald-600 px-3 py-1.5 font-bold text-white"
+                        className="rounded-xl bg-cta px-3 py-1.5 font-bold text-white"
                       >
                         Approve
                       </button>
@@ -422,7 +422,7 @@ export function FinanceWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void handleRefundDecision(r.id, 'REJECTED')}
-                      className="rounded-xl bg-slate-200 px-3 py-1.5 font-bold text-slate-700"
+                      className="rounded-xl bg-tint px-3 py-1.5 font-bold text-ink"
                     >
                       Reject
                     </button>
@@ -438,7 +438,7 @@ export function FinanceWorkspacePage() {
         <div className="space-y-3">
           <form
             onSubmit={handlePostBalancedJournal}
-            className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-3"
+            className="grid grid-cols-1 gap-2 rounded-2xl border border-line bg-white p-4 sm:grid-cols-3"
           >
             <input
               type="text"
@@ -446,7 +446,7 @@ export function FinanceWorkspacePage() {
               value={journalDesc}
               onChange={(e) => setJournalDesc(e.target.value)}
               placeholder="Journal description (e.g. COD Settlement)"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
             <input
               type="number"
@@ -455,11 +455,11 @@ export function FinanceWorkspacePage() {
               value={journalAmountInr}
               onChange={(e) => setJournalAmountInr(e.target.value)}
               placeholder="Amount (₹)"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
             <button
               type="submit"
-              className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
+              className="rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white"
             >
               Post Balanced Journal
             </button>
@@ -471,20 +471,20 @@ export function FinanceWorkspacePage() {
             {(journalsQuery.data ?? []).map((j) => (
               <div
                 key={j.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white p-3 text-xs"
               >
                 <div>
-                  <p className="font-bold text-slate-900">
+                  <p className="font-bold text-ink">
                     {j.journal_number} — {j.description}
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-muted">
                     {j.reference_type} • {new Date(j.posted_at).toLocaleString('en-IN')}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void handleReverseJournal(j)}
-                  className="rounded-xl bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100"
+                  className="rounded-xl bg-warn-bg px-3 py-1.5 text-[11px] font-bold text-warn-ink hover:bg-warn-bg"
                 >
                   Create Reversal
                 </button>

@@ -6,18 +6,18 @@ export function PwaInstallBanner() {
 
   if (canPromptInstall) {
     return (
-      <div className="border-b border-emerald-200 bg-emerald-50 px-4 py-2.5 text-slate-900">
+      <div className="border-b border-line bg-tint px-4 py-2.5 text-ink">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-sm">
-            <Download className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-            <span className="font-medium text-slate-900">
-              Install OoruLo for faster offline-ready ooru grocery delivery.
+            <Download className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+            <span className="font-medium text-ink">
+              Install Mana Oori for faster offline-ready grocery delivery.
             </span>
           </div>
           <button
             type="button"
             onClick={() => void promptInstall()}
-            className="shrink-0 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 active:scale-[0.98]"
+            className="shrink-0 rounded-lg bg-cta px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-cta active:scale-[0.98]"
           >
             Install App
           </button>
@@ -31,14 +31,14 @@ export function PwaInstallBanner() {
       <div
         role="region"
         aria-label="Install app on iOS Safari"
-        className="border-b border-slate-200 bg-slate-900 px-4 py-3 text-white"
+        className="border-b border-line bg-ink px-4 py-3 text-white"
       >
         <div className="mx-auto flex max-w-4xl items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 text-xs sm:text-sm">
-            <Share className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
-            <p className="leading-relaxed text-slate-100">
-              Add <span className="font-semibold text-white">OoruLo</span> to your iPhone: tap{' '}
-              <span className="font-semibold text-emerald-400">Share</span> then choose{' '}
+            <Share className="mt-0.5 h-4 w-4 shrink-0 text-tint" aria-hidden="true" />
+            <p className="leading-relaxed text-muted/40">
+              Add <span className="font-semibold text-white">Mana Oori</span> to your iPhone: tap{' '}
+              <span className="font-semibold text-tint">Share</span> then choose{' '}
               <span className="font-semibold text-white">&ldquo;Add to Home Screen&rdquo;</span>.
             </p>
           </div>
@@ -46,7 +46,7 @@ export function PwaInstallBanner() {
             type="button"
             onClick={dismissIosBanner}
             aria-label="Dismiss iOS install instructions"
-            className="rounded-md p-1 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+            className="rounded-md p-1 text-muted/60 transition hover:bg-ink hover:text-white"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

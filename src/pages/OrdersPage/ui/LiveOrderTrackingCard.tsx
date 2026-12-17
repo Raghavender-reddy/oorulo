@@ -290,14 +290,14 @@ export function LiveOrderTrackingCard({
   return (
     <div className="overflow-hidden rounded-3xl border border-line bg-white">
       {/* Map with floating header */}
-      <div className="relative h-56 w-full overflow-hidden bg-[#eef3ef]">
+      <div className="relative h-56 w-full overflow-hidden bg-tint">
         <div
           ref={mapContainerRef}
           className="h-full w-full"
           aria-label="Live OpenStreetMap tracking"
         />
         {!liveCoords ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#eef3ef] px-6 text-center">
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-tint px-6 text-center">
             <MapPin className="h-8 w-8 text-brand/60" aria-hidden="true" />
             <p className="mt-2 text-xs font-extrabold text-ink">
               Waiting for live rider GPS signal

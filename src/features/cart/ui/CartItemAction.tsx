@@ -11,7 +11,7 @@ export interface CartItemActionProps {
   readonly disabled?: boolean;
   readonly onShopConflict?: (existingShopName: string) => void;
   readonly compact?: boolean;
-  readonly variant?: 'emerald' | 'dark-icon';
+  readonly variant?: 'brand' | 'dark-icon';
 }
 
 /**
@@ -24,7 +24,7 @@ export function CartItemAction({
   disabled = false,
   onShopConflict,
   compact = false,
-  variant = 'emerald',
+  variant = 'brand',
 }: CartItemActionProps) {
   const items = useCartStore((state) => state.items);
   const cartShop = useCartStore((state) => state.shop);
@@ -42,12 +42,12 @@ export function CartItemAction({
 
   if (currentItem) {
     return (
-      <div className="inline-flex items-center overflow-hidden rounded-xl bg-[var(--oorulo-primary)] text-white shadow-[var(--oorulo-shadow-sm)]">
+      <div className="inline-flex items-center overflow-hidden rounded-xl bg-brand text-white shadow-xs">
         <button
           type="button"
           onClick={() => updateQty(item.listingId, currentItem.qty - 1)}
           aria-label={`Decrease ${item.title}`}
-          className={`flex items-center justify-center font-bold transition-colors hover:bg-[var(--oorulo-primary-hover)] ${
+          className={`flex items-center justify-center font-bold transition-colors hover:bg-cta ${
             compact ? 'h-8 w-7' : 'h-9 w-8'
           }`}
         >
@@ -70,7 +70,7 @@ export function CartItemAction({
           }}
           aria-label={`Increase ${item.title}`}
           title={atStockLimit ? `Max stock ${item.stockQty}` : undefined}
-          className={`flex items-center justify-center font-bold transition-colors hover:bg-[var(--oorulo-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`flex items-center justify-center font-bold transition-colors hover:bg-cta disabled:cursor-not-allowed disabled:opacity-50 ${
             compact ? 'h-8 w-7' : 'h-9 w-8'
           }`}
         >
@@ -92,7 +92,7 @@ export function CartItemAction({
             onShopConflict(res.existingShopName);
           }
         }}
-        className="flex h-8 w-10 items-center justify-center rounded-full bg-slate-900 text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+        className="flex h-8 w-10 items-center justify-center rounded-full bg-ink text-white shadow-xs transition-colors hover:bg-cta disabled:cursor-not-allowed disabled:bg-tint disabled:text-muted"
       >
         <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
@@ -109,7 +109,7 @@ export function CartItemAction({
           onShopConflict(res.existingShopName);
         }
       }}
-      className={`inline-flex items-center justify-center gap-1 rounded-xl border border-[var(--oorulo-primary)]/35 bg-white font-bold text-[var(--oorulo-primary)] transition-colors hover:border-[var(--oorulo-primary)] hover:bg-[var(--oorulo-mint)]/60 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 ${
+      className={`inline-flex items-center justify-center gap-1 rounded-xl border border-brand/35 bg-white font-bold text-brand transition-colors hover:border-brand hover:bg-tint/60 disabled:cursor-not-allowed disabled:border-line disabled:bg-tint disabled:text-muted/60 ${
         compact ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3 text-xs'
       }`}
     >

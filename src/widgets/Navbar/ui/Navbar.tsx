@@ -4,7 +4,7 @@ import { useAuth } from '@/features/auth';
 import { computeCartTotals, useCartStore } from '@/features/cart';
 import { NotificationBell } from '@/features/notifications';
 import { TownSwitcher } from '@/features/town-discovery';
-import { OoruLoLogo } from '@/shared/ui/OoruLoBrand';
+import { ManaOoriLogo } from '@/shared/ui/ManaOoriBrand';
 
 export function Navbar() {
   const { user, profile, capabilities, openAuthModal, openWorkspaceModal, signOut } = useAuth();
@@ -14,11 +14,8 @@ export function Navbar() {
   return (
     <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-2 px-4 sm:px-6">
       <div className="flex items-center gap-2">
-        <Link
-          to="/"
-          className="transition hover:opacity-85"
-        >
-          <OoruLoLogo compact showTagline={false} />
+        <Link to="/" className="transition hover:opacity-85">
+          <ManaOoriLogo compact showTagline={false} />
         </Link>
 
         <TownSwitcher />
@@ -29,7 +26,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={openWorkspaceModal}
-            className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+            className="inline-flex items-center gap-1 rounded-full border border-brand/25 bg-tint px-2.5 py-1.5 text-xs font-bold text-brand hover:bg-brand/10"
           >
             <Layers className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Switch View</span>
@@ -42,11 +39,11 @@ export function Navbar() {
           type="button"
           onClick={() => setDrawerOpen(true)}
           aria-label="Open shopping basket"
-          className="relative inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:border-emerald-400"
+          className="relative inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-brand/50"
         >
-          <ShoppingBag className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+          <ShoppingBag className="h-4 w-4 text-brand" aria-hidden="true" />
           {totals.itemCount > 0 ? (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-cta px-1 text-[10px] font-bold text-white">
               {totals.itemCount}
             </span>
           ) : null}
@@ -56,16 +53,16 @@ export function Navbar() {
           <div className="flex items-center gap-1">
             <Link
               to="/profile"
-              className="hidden items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 md:inline-flex"
+              className="hidden items-center gap-1 rounded-full bg-tint px-2.5 py-1 text-xs font-semibold text-brand md:inline-flex"
             >
-              <User className="h-3.5 w-3.5 text-emerald-600" />
+              <User className="h-3.5 w-3.5 text-brand" />
               {profile?.full_name ?? 'Account'}
             </Link>
             <button
               type="button"
               onClick={() => void signOut()}
               aria-label="Sign out"
-              className="rounded-full border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              className="rounded-full border border-line p-2 text-muted hover:bg-tint hover:text-ink"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -74,7 +71,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => openAuthModal('signin')}
-            className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            className="inline-flex items-center gap-1 rounded-full bg-cta px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95"
           >
             <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
             Sign In

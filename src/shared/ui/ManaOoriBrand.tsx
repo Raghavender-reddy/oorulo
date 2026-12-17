@@ -1,4 +1,4 @@
-export interface OoruLoLogoProps {
+export interface ManaOoriLogoProps {
   readonly variant?: 'dark' | 'light';
   readonly compact?: boolean;
   readonly showTagline?: boolean;
@@ -8,11 +8,11 @@ export interface OoruLoLogoProps {
  * Brand logo mark for Mana Oori:
  * teal grocery cart topped with a home roof & gold map pin inside the basket.
  */
-export function OoruLoLogo({
+export function ManaOoriLogo({
   variant = 'dark',
   compact = false,
   showTagline = true,
-}: OoruLoLogoProps) {
+}: ManaOoriLogoProps) {
   const titleColor = variant === 'light' ? 'text-white' : 'text-brand';
   const taglineColor = variant === 'light' ? 'text-tint' : 'text-muted';
   const iconFill = variant === 'light' ? '#ffffff' : 'var(--color-brand)';

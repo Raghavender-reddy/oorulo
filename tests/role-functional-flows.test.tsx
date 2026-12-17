@@ -111,7 +111,7 @@ vi.mock('@/features/auth', async (importOriginal) => {
   return {
     ...actual,
     useAuth: () => ({
-      user: { id: 'user-role-1', email: 'role.tester@oorulo.in' },
+      user: { id: 'user-role-1', email: 'role.tester@manaoori.in' },
       session: null,
       profile: {
         id: 'user-role-1',
@@ -305,7 +305,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe('Each OoruLo Role — Logged-In Functional Execution', () => {
+describe('Each Mana Oori Role — Logged-In Functional Execution', () => {
   it('INVENTORY_MANAGER creates a product with barcode & initial stock and adjusts existing stock', async () => {
     loginAs(['INVENTORY_MANAGER']);
     renderWithQuery(<InventoryWorkspacePage />);

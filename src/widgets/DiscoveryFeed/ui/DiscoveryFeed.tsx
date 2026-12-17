@@ -185,7 +185,7 @@ export function DiscoveryFeed({
     },
   });
 
-  // Phase A: customer storefront is the Oorulo hub shop only. Resolve the hub
+  // Phase A: customer storefront is the Mana Oori hub shop only. Resolve the hub
   // shop for this town (is_hub = true) instead of listing third-party shops.
   const hubShopQuery = useQuery({
     queryKey: ['hub-shop', town.id],
@@ -439,7 +439,7 @@ export function DiscoveryFeed({
   return (
     <div className="pb-6">
       {!isCollectionsMode && !isSearchMode ? (
-        <div className="-mx-4 -mt-5 bg-white px-4 pt-2.5 pb-6 sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-slate-200/80 sm:px-5 sm:pt-4">
+        <div className="-mx-4 -mt-5 bg-white px-4 pt-2.5 pb-6 sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-line sm:px-5 sm:pt-4">
           {/* Refined Compact Header */}
           <header className="space-y-2.5 pb-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -468,7 +468,7 @@ export function DiscoveryFeed({
                     15m
                   </span>
                 </div>
-                <span className="mt-0.5 block truncate pl-5.5 text-xs font-normal text-slate-500">
+                <span className="mt-0.5 block truncate pl-5.5 text-xs font-normal text-muted">
                   {town.state ? `${town.name}, ${town.state}` : `Local stores in ${town.name}`}
                 </span>
               </button>
@@ -479,7 +479,7 @@ export function DiscoveryFeed({
                     type="button"
                     onClick={openWorkspaceModal}
                     title="Switch role view"
-                    className="inline-flex h-9 items-center gap-1 rounded-full border border-[var(--color-line)] bg-[var(--color-tint)] px-2.5 text-[11px] font-semibold text-[var(--color-brand)] transition-colors hover:bg-emerald-100"
+                    className="inline-flex h-9 items-center gap-1 rounded-full border border-[var(--color-line)] bg-[var(--color-tint)] px-2.5 text-[11px] font-semibold text-[var(--color-brand)] transition-colors hover:bg-tint"
                   >
                     <Layers className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     <span className="hidden sm:inline">View</span>
@@ -489,7 +489,7 @@ export function DiscoveryFeed({
                 <button
                   type="button"
                   onClick={openCollectionsView}
-                  className="inline-flex h-9 items-center gap-1 rounded-full border border-slate-200/90 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                  className="inline-flex h-9 items-center gap-1 rounded-full border border-line bg-white px-2.5 text-xs font-semibold text-ink transition-colors hover:bg-tint"
                 >
                   <Tag className="h-3.5 w-3.5 text-[var(--color-brand)]" strokeWidth={1.75} aria-hidden="true" />
                   Offers
@@ -501,7 +501,7 @@ export function DiscoveryFeed({
                   type="button"
                   onClick={() => navigate('/profile')}
                   aria-label="Account profile"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/90 bg-slate-50/80 text-slate-700 transition-colors hover:bg-slate-100"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-tint text-ink transition-colors hover:bg-tint"
                 >
                   <User className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
@@ -509,8 +509,8 @@ export function DiscoveryFeed({
             </div>
 
             {/* Refined Search Bar */}
-            <div className="flex h-11 items-center gap-2 rounded-2xl border border-slate-200/90 bg-[var(--color-bg)] px-3 shadow-[0 1px 2px 0 rgb(6 40 43 / 0.05)] transition-colors focus-within:border-[var(--color-brand)] focus-within:bg-white">
-              <Search className="h-4 w-4 shrink-0 text-slate-500" strokeWidth={1.75} aria-hidden="true" />
+            <div className="flex h-11 items-center gap-2 rounded-2xl border border-line bg-[var(--color-bg)] px-3 shadow-[0 1px 2px 0 rgb(6 40 43 / 0.05)] transition-colors focus-within:border-[var(--color-brand)] focus-within:bg-white">
+              <Search className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden="true" />
               <input
                 ref={searchInputRef}
                 type="search"
@@ -520,7 +520,7 @@ export function DiscoveryFeed({
                   setSearchInput(e.target.value);
                 }}
                 placeholder="Search milk, tomatoes, rice..."
-                className="w-full bg-transparent text-[13px] font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none sm:text-sm"
+                className="w-full bg-transparent text-[13px] font-medium text-ink placeholder:text-muted focus:outline-none sm:text-sm"
               />
               <span className="shrink-0 whitespace-nowrap rounded-md border border-[var(--color-line)] bg-white px-2 py-0.5 text-[10px] font-semibold text-[var(--color-brand)]">
                 10% OFF
@@ -532,7 +532,7 @@ export function DiscoveryFeed({
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition-colors ${
                   showFilters
                     ? 'border-[var(--color-brand)] bg-[var(--color-tint)] text-[var(--color-brand)]'
-                    : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900'
+                    : 'border-line bg-white text-muted hover:text-ink'
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -547,7 +547,7 @@ export function DiscoveryFeed({
                   key={banner.id}
                   type="button"
                   onClick={() => openBanner(banner)}
-                  className="relative h-28 w-72 shrink-0 snap-start overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-left"
+                  className="relative h-28 w-72 shrink-0 snap-start overflow-hidden rounded-2xl border border-line bg-tint text-left"
                 >
                   <img
                     src={banner.image_url}
@@ -652,7 +652,7 @@ export function DiscoveryFeed({
           {/* Standardized Category Grid */}
           <section aria-label="All grocery categories" className="mt-6 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[15px] font-bold tracking-tight text-slate-900">
+              <h2 className="text-[15px] font-bold tracking-tight text-ink">
                 Shop by Category
               </h2>
               <button
@@ -671,7 +671,7 @@ export function DiscoveryFeed({
                   onClick={() => openCategoryItems(cat.id)}
                   className="group flex flex-col items-center text-center focus:outline-none"
                 >
-                  <div className="aspect-square w-full overflow-hidden rounded-2xl border border-slate-200/70 bg-slate-50/70 transition-colors group-hover:border-[var(--color-brand)]">
+                  <div className="aspect-square w-full overflow-hidden rounded-2xl border border-line bg-tint transition-colors group-hover:border-[var(--color-brand)]">
                     <img
                       src={cat.imageUrl}
                       alt={cat.label}
@@ -679,7 +679,7 @@ export function DiscoveryFeed({
                       className="h-full w-full object-cover"
                     />
                   </div>
-                  <span className="mt-1.5 line-clamp-2 min-h-[1.75rem] w-full text-[11px] font-semibold leading-[1.25] text-slate-800">
+                  <span className="mt-1.5 line-clamp-2 min-h-[1.75rem] w-full text-[11px] font-semibold leading-[1.25] text-ink">
                     {cat.label}
                   </span>
                 </button>
@@ -695,10 +695,10 @@ export function DiscoveryFeed({
               </p>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-extrabold text-slate-900 sm:text-lg">
-                    Flash Deals of the Day ⚡
+                  <h2 className="text-base font-extrabold text-ink sm:text-lg">
+                    Flash Deals of the Day
                   </h2>
-                  <p className="text-[11px] font-semibold text-slate-500">
+                  <p className="text-[11px] font-semibold text-muted">
                     {formatFlashCountdown(flashSecondsLeft)}
                   </p>
                 </div>
@@ -724,16 +724,16 @@ export function DiscoveryFeed({
                   return (
                     <article
                       key={item.id}
-                      className="flex w-[158px] shrink-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-2.5 sm:w-auto"
+                      className="flex w-[158px] shrink-0 flex-col justify-between rounded-2xl border border-line bg-white p-2.5 sm:w-auto"
                     >
                       <div>
                         <div className="mb-1.5 flex items-center justify-between">
                           {templateSpecMap.get(item.id)?.badgeText ? (
                             <span
-                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold text-white ${
+                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
                                 templateSpecMap.get(item.id)?.badgeTone === 'orange'
-                                  ? 'bg-[#f97316]'
-                                  : 'bg-[var(--color-cta)]'
+                                  ? 'bg-gold text-ink'
+                                  : 'bg-cta text-white'
                               }`}
                             >
                               {templateSpecMap.get(item.id)?.badgeText}
@@ -743,7 +743,7 @@ export function DiscoveryFeed({
                               {discountPct}% OFF
                             </span>
                           ) : idx % 3 === 2 ? (
-                            <span className="rounded-md bg-[#f97316] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                            <span className="rounded-md bg-gold px-1.5 py-0.5 text-[10px] font-extrabold text-ink">
                               Bestseller
                             </span>
                           ) : (
@@ -766,7 +766,7 @@ export function DiscoveryFeed({
                           />
                         </button>
 
-                        <p className="mt-1 truncate text-[10px] text-slate-400">
+                        <p className="mt-1 truncate text-[10px] text-muted/60">
                           {templateSpecMap.get(item.id)?.tagLine ??
                             `${item.title} • ${item.unit_label}`}
                         </p>
@@ -775,22 +775,22 @@ export function DiscoveryFeed({
                           onClick={() => setDetailItem(item)}
                           className="mt-0.5 block w-full text-left"
                         >
-                          <h3 className="truncate text-xs font-extrabold text-slate-900">
+                          <h3 className="truncate text-xs font-extrabold text-ink">
                             {item.title}
                           </h3>
                         </button>
-                        <p className="truncate text-[10px] font-medium text-slate-500">
+                        <p className="truncate text-[10px] font-medium text-muted">
                           {item.unit_label}
                         </p>
                       </div>
 
                       <div className="mt-2.5 flex items-end justify-between gap-1.5">
                         <div className="min-w-0">
-                          <span className="block text-sm font-extrabold text-slate-900">
+                          <span className="block text-sm font-extrabold text-ink">
                             {formatPaiseToInr(item.price_paise)}
                           </span>
                           {item.mrp_paise && item.mrp_paise > item.price_paise ? (
-                            <span className="block text-[10px] text-slate-400 line-through">
+                            <span className="block text-[10px] text-muted/60 line-through">
                               {formatPaiseToInr(item.mrp_paise)}
                             </span>
                           ) : null}
@@ -822,13 +822,13 @@ export function DiscoveryFeed({
             <section aria-label="Bestsellers near you" className="mt-6 space-y-2.5">
               <p className="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider text-[var(--color-brand)]">
                 BESTSELLERS NEAR YOU
-                <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" aria-hidden="true" />
+                <Flame className="h-3.5 w-3.5 fill-gold text-gold" aria-hidden="true" />
               </p>
               <div>
-                <h2 className="text-base font-extrabold text-slate-900">
+                <h2 className="text-base font-extrabold text-ink">
                   Trending in {town.name}
                 </h2>
-                <p className="text-[11px] font-medium text-slate-500">Top ordered right now</p>
+                <p className="text-[11px] font-medium text-muted">Top ordered right now</p>
               </div>
 
               <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-3">
@@ -840,13 +840,13 @@ export function DiscoveryFeed({
                   return (
                     <article
                       key={`best-${item.id}`}
-                      className="flex w-[262px] shrink-0 items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 sm:w-auto"
+                      className="flex w-[262px] shrink-0 items-center justify-between gap-2 rounded-2xl border border-line bg-white p-2.5 sm:w-auto"
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-2.5">
                         <button
                           type="button"
                           onClick={() => setDetailItem(item)}
-                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-50 p-1"
+                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-tint p-1"
                         >
                           <img
                             src={imgUrl}
@@ -859,12 +859,12 @@ export function DiscoveryFeed({
                           <button
                             type="button"
                             onClick={() => setDetailItem(item)}
-                            className="block w-full truncate text-left text-xs font-extrabold text-slate-900"
+                            className="block w-full truncate text-left text-xs font-extrabold text-ink"
                           >
                             {item.title}
                           </button>
-                          <p className="text-[10px] text-slate-500">{item.unit_label}</p>
-                          <p className="mt-0.5 text-xs font-extrabold text-slate-900">
+                          <p className="text-[10px] text-muted">{item.unit_label}</p>
+                          <p className="mt-0.5 text-xs font-extrabold text-ink">
                             {formatPaiseToInr(item.price_paise)}
                           </p>
                         </div>
@@ -894,20 +894,20 @@ export function DiscoveryFeed({
 
       {/* Template G: Search Screen (?view=search) */}
       {isSearchMode ? (
-        <div className="-mx-4 -mt-5 min-h-[calc(100dvh-5rem)] bg-white pb-20 sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-slate-100">
-          <header className="border-b border-slate-100 px-4 pt-3 pb-3">
+        <div className="-mx-4 -mt-5 min-h-[calc(100dvh-5rem)] bg-white pb-20 sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-line">
+          <header className="border-b border-line px-4 pt-3 pb-3">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={clearViewMode}
                 aria-label="Back to store home"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink hover:bg-tint"
               >
                 <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               </button>
 
-              <div className="flex h-11 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-[var(--color-brand)] focus-within:bg-white">
-                <Search className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+              <div className="flex h-11 flex-1 items-center gap-2 rounded-xl border border-line bg-tint px-3 focus-within:border-[var(--color-brand)] focus-within:bg-white">
+                <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
                 <input
                   ref={searchInputRef}
                   type="search"
@@ -917,33 +917,33 @@ export function DiscoveryFeed({
                     setSearchInput(e.target.value);
                   }}
                   placeholder="Search tomatoes, milk, rice..."
-                  className="w-full bg-transparent text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                  className="w-full bg-transparent text-sm font-semibold text-ink placeholder:text-muted focus:outline-none"
                 />
                 {searchInput ? (
                   <button
                     type="button"
                     onClick={() => setSearchInput('')}
                     aria-label="Clear search"
-                    className="rounded-full bg-slate-200 p-0.5 text-slate-600 hover:bg-slate-300"
+                    className="rounded-full bg-tint p-0.5 text-muted hover:bg-line"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 ) : null}
-                <Mic className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                <Mic className="h-4 w-4 shrink-0 text-muted/60" aria-hidden="true" />
               </div>
             </div>
 
-            <p className="mt-2 pl-11 text-[11px] font-medium text-slate-600">
+            <p className="mt-2 pl-11 text-[11px] font-medium text-muted">
               Delivery in <span className="font-extrabold text-[var(--color-brand)]">15 MINS</span> •{' '}
               <MapPin className="inline h-3 w-3 text-[var(--color-cta)]" aria-hidden="true" /> {town.name}
             </p>
           </header>
 
           {/* Trending Chips */}
-          <div className="border-b border-slate-100 px-4 py-3.5">
-            <p className="flex items-center gap-1 text-[11px] font-extrabold tracking-wider text-slate-900 uppercase">
+          <div className="border-b border-line px-4 py-3.5">
+            <p className="flex items-center gap-1 text-[11px] font-extrabold tracking-wider text-ink uppercase">
               TRENDING IN {town.name.toUpperCase()}
-              <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" aria-hidden="true" />
+              <Flame className="h-3.5 w-3.5 fill-gold text-gold" aria-hidden="true" />
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               {TRENDING_CHIPS.map((chip) => {
@@ -956,7 +956,7 @@ export function DiscoveryFeed({
                     className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
                       active
                         ? 'border-[var(--color-cta)] bg-[var(--color-tint)] text-[var(--color-brand)]'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'
+                        : 'border-line bg-white text-ink hover:border-brand/40'
                     }`}
                   >
                     {chip.label}
@@ -968,17 +968,17 @@ export function DiscoveryFeed({
 
           {/* Search Suggestions Vertical List */}
           <div className="space-y-2.5 px-4 pt-4">
-            <p className="text-[11px] font-extrabold tracking-wider text-slate-700 uppercase">
+            <p className="text-[11px] font-extrabold tracking-wider text-ink uppercase">
               {normalizedSearch
                 ? `SUGGESTIONS FOR '${normalizedSearch.toUpperCase()}' • ${listings.length} items found`
                 : `POPULAR ITEMS IN ${town.name.toUpperCase()} • ${listings.length} items`}
             </p>
 
             {listings.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-8 text-center">
-                <ShoppingBag className="mx-auto h-9 w-9 text-slate-300" aria-hidden="true" />
-                <p className="mt-2 text-sm font-bold text-slate-800">No matching groceries found</p>
-                <p className="mt-1 text-xs text-slate-500">
+              <div className="rounded-2xl border border-line bg-tint p-8 text-center">
+                <ShoppingBag className="mx-auto h-9 w-9 text-muted/60" aria-hidden="true" />
+                <p className="mt-2 text-sm font-bold text-ink">No matching groceries found</p>
+                <p className="mt-1 text-xs text-muted">
                   Try searching tomato, onion, banana, milk, or rice.
                 </p>
               </div>
@@ -997,18 +997,18 @@ export function DiscoveryFeed({
                   return (
                     <article
                       key={`search-${item.id}`}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xs"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white p-2.5 shadow-2xs"
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-3">
                         <button
                           type="button"
                           onClick={() => setDetailItem(item)}
-                          className="relative flex h-18 w-18 shrink-0 items-center justify-center rounded-xl bg-slate-50 p-1"
+                          className="relative flex h-18 w-18 shrink-0 items-center justify-center rounded-xl bg-tint p-1"
                         >
                           {spec?.badgeText || discountPct > 0 ? (
                             <span
-                              className={`absolute top-1 left-1 rounded px-1 py-0.5 text-[8px] font-extrabold text-white ${
-                                spec?.badgeTone === 'orange' ? 'bg-[#f97316]' : 'bg-[var(--color-cta)]'
+                              className={`absolute top-1 left-1 rounded px-1 py-0.5 text-[8px] font-extrabold ${
+                                spec?.badgeTone === 'orange' ? 'bg-gold text-ink' : 'bg-cta text-white'
                               }`}
                             >
                               {spec?.badgeText ?? `${discountPct}% OFF`}
@@ -1026,23 +1026,23 @@ export function DiscoveryFeed({
                           <button
                             type="button"
                             onClick={() => setDetailItem(item)}
-                            className="block w-full truncate text-left text-sm font-extrabold text-slate-900"
+                            className="block w-full truncate text-left text-sm font-extrabold text-ink"
                           >
                             {item.title}
                           </button>
-                          <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                          <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-muted">
                             <span>{item.unit_label}</span>
                             <span>•</span>
-                            <span className="font-bold text-slate-700">4.7</span>
+                            <span className="font-bold text-ink">4.7</span>
                             <Star className="h-3 w-3 fill-[var(--color-cta)] text-[var(--color-cta)]" />
                             <span>• 15 MINS</span>
                           </p>
                           <div className="mt-1 flex items-baseline gap-1.5">
-                            <span className="text-sm font-extrabold text-slate-900">
+                            <span className="text-sm font-extrabold text-ink">
                               {formatPaiseToInr(item.price_paise)}
                             </span>
                             {item.mrp_paise && item.mrp_paise > item.price_paise ? (
-                              <span className="text-[11px] text-slate-400 line-through">
+                              <span className="text-[11px] text-muted/60 line-through">
                                 {formatPaiseToInr(item.mrp_paise)}
                               </span>
                             ) : null}
@@ -1076,8 +1076,8 @@ export function DiscoveryFeed({
                 (r) => !liveByNormalizedTitle.has(r.title.trim().toLowerCase()),
               ).length > 0 ? (
                 <>
-                  <p className="text-[11px] font-extrabold tracking-wider text-slate-700 uppercase">
-                    Also in our catalog • fuzzy &amp; Telugu matches
+                  <p className="text-[11px] font-extrabold tracking-wider text-ink uppercase">
+                    Also in our catalog • related matches
                   </p>
                   <div className="space-y-2">
                     {(fuzzySearchQuery.data ?? [])
@@ -1088,7 +1088,7 @@ export function DiscoveryFeed({
                         return (
                           <div
                             key={result.variant_id}
-                            className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5"
+                            className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-white p-2.5"
                           >
                             <div className="flex min-w-0 flex-1 items-center gap-2.5">
                               <img
@@ -1099,20 +1099,20 @@ export function DiscoveryFeed({
                                 )}
                                 alt={result.title}
                                 loading="lazy"
-                                className="h-14 w-14 shrink-0 rounded-xl bg-slate-50 object-contain p-1"
+                                className="h-14 w-14 shrink-0 rounded-xl bg-tint object-contain p-1"
                               />
                               <div className="min-w-0">
-                                <p className="truncate text-sm font-extrabold text-slate-900">
+                                <p className="truncate text-sm font-extrabold text-ink">
                                   {result.title}
                                 </p>
-                                <p className="text-[11px] text-slate-500">
+                                <p className="text-[11px] text-muted">
                                   {result.brand ? `${result.brand} • ` : ''}
                                   {result.unit_label}
                                 </p>
-                                <p className="mt-0.5 text-sm font-extrabold text-slate-900">
+                                <p className="mt-0.5 text-sm font-extrabold text-ink">
                                   {formatPaiseToInr(result.selling_price_paise)}
                                   {result.mrp_paise && result.mrp_paise > result.selling_price_paise ? (
-                                    <span className="ml-1.5 text-[11px] font-normal text-slate-400 line-through">
+                                    <span className="ml-1.5 text-[11px] font-normal text-muted/60 line-through">
                                       {formatPaiseToInr(result.mrp_paise)}
                                     </span>
                                   ) : null}
@@ -1149,12 +1149,12 @@ export function DiscoveryFeed({
                 </>
               ) : null}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-line bg-tint p-3">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-slate-800">
+                  <p className="text-[11px] font-bold text-ink">
                     Can&apos;t find &ldquo;{normalizedSearch}&rdquo;?
                   </p>
-                  <p className="text-[10px] text-slate-500">
+                  <p className="text-[10px] text-muted">
                     Ask us to source it. The store team is alerted immediately.
                   </p>
                 </div>
@@ -1167,7 +1167,7 @@ export function DiscoveryFeed({
                 </button>
               </div>
               {requestStatus ? (
-                <p className="text-[11px] font-semibold text-emerald-700">{requestStatus}</p>
+                <p className="text-[11px] font-semibold text-brand">{requestStatus}</p>
               ) : null}
             </div>
           ) : null}
@@ -1192,16 +1192,16 @@ export function DiscoveryFeed({
 
       {/* Template E: Categories Split-Pane (?view=collections) */}
       {isCollectionsMode ? (
-        <div className="-mx-4 -mt-5 flex min-h-[calc(100dvh-5rem)] flex-col bg-white sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-slate-100">
+        <div className="-mx-4 -mt-5 flex min-h-[calc(100dvh-5rem)] flex-col bg-white sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-line">
           {/* Header */}
-          <header className="space-y-2.5 border-b border-slate-100 px-4 pt-3 pb-3">
+          <header className="space-y-2.5 border-b border-line px-4 pt-3 pb-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={clearViewMode}
                   aria-label="Back to home"
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-ink hover:bg-tint"
                 >
                   <ArrowLeft className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -1210,7 +1210,7 @@ export function DiscoveryFeed({
                     {activeSidebarObj?.id === 'all' ? 'Fruits & Vegetables' : activeSidebarObj?.label}
                   </h1>
                   <p className="text-[11px] font-bold text-[var(--color-cta)]">
-                    15 MINS • <span className="font-medium text-slate-500">{town.name}</span>
+                    15 MINS • <span className="font-medium text-muted">{town.name}</span>
                   </p>
                 </div>
               </div>
@@ -1226,7 +1226,7 @@ export function DiscoveryFeed({
                     })
                   }
                   aria-label="Search"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-line text-ink hover:bg-tint"
                 >
                   <Search className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -1234,7 +1234,7 @@ export function DiscoveryFeed({
                   type="button"
                   onClick={() => setShowFilters((v) => !v)}
                   aria-label="Toggle filters"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-line text-ink hover:bg-tint"
                 >
                   <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -1242,15 +1242,15 @@ export function DiscoveryFeed({
                   type="button"
                   onClick={() => navigate('/profile')}
                   aria-label="Account"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-line text-ink hover:bg-tint"
                 >
                   <User className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </div>
 
-            <div className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3">
-              <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+            <div className="flex h-10 items-center gap-2 rounded-xl border border-line bg-tint px-3">
+              <Search className="h-4 w-4 shrink-0 text-muted/60" aria-hidden="true" />
               <input
                 type="search"
                 value={searchInput}
@@ -1259,9 +1259,9 @@ export function DiscoveryFeed({
                   setSearchInput(e.target.value);
                 }}
                 placeholder={`Search within ${activeSidebarObj?.label ?? 'Categories'}`}
-                className="w-full bg-transparent text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                className="w-full bg-transparent text-xs font-medium text-ink placeholder:text-muted focus:outline-none"
               />
-              <Mic className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+              <Mic className="h-4 w-4 shrink-0 text-muted/60" aria-hidden="true" />
             </div>
 
             {showFilters ? (
@@ -1282,9 +1282,9 @@ export function DiscoveryFeed({
           </header>
 
           {/* Split-Pane Body */}
-          <div className="grid flex-1 grid-cols-[78px_1fr] bg-[#f8fbf9]">
+          <div className="grid flex-1 grid-cols-[78px_1fr] bg-bg">
             {/* Left Vertical All-Categories Navigation Rail */}
-            <aside className="max-h-[calc(100dvh-11rem)] overflow-y-auto border-r border-slate-100 bg-white py-2 no-scrollbar">
+            <aside className="max-h-[calc(100dvh-11rem)] overflow-y-auto border-r border-line bg-white py-2 no-scrollbar">
               {SIDEBAR_SUBCATEGORIES.map((sub) => {
                 const active = sidebarFilter === sub.id;
                 return (
@@ -1293,13 +1293,13 @@ export function DiscoveryFeed({
                     type="button"
                     onClick={() => openCategoryItems(sub.id)}
                     className={`relative flex w-full flex-col items-center gap-1 px-1.5 py-2.5 text-center transition ${
-                      active ? 'bg-[var(--color-tint)]/60' : 'hover:bg-slate-50'
+                      active ? 'bg-[var(--color-tint)]/60' : 'hover:bg-tint'
                     }`}
                   >
                     {active ? (
                       <span className="absolute top-2 bottom-2 left-0 w-1 rounded-r-full bg-[var(--color-brand)]" />
                     ) : null}
-                    <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-slate-100 bg-slate-50 p-1">
+                    <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-line bg-tint p-1">
                       <img
                         src={sub.imageUrl}
                         alt={sub.label}
@@ -1308,7 +1308,7 @@ export function DiscoveryFeed({
                     </div>
                     <span
                       className={`text-[10px] leading-tight ${
-                        active ? 'font-extrabold text-[var(--color-brand)]' : 'font-semibold text-slate-600'
+                        active ? 'font-extrabold text-[var(--color-brand)]' : 'font-semibold text-muted'
                       }`}
                     >
                       {sub.label}
@@ -1321,9 +1321,9 @@ export function DiscoveryFeed({
             {/* Right 2-Column Product Grid */}
             <div className="p-2.5 pb-20">
               <div className="mb-2.5 flex items-center justify-between px-0.5">
-                <h2 className="text-xs font-extrabold text-slate-900">
+                <h2 className="text-xs font-extrabold text-ink">
                   {activeSidebarObj?.id === 'all' ? 'All Groceries' : activeSidebarObj?.label}{' '}
-                  <span className="font-medium text-slate-500">
+                  <span className="font-medium text-muted">
                     ({splitPaneListings.length} items)
                   </span>
                 </h2>
@@ -1332,7 +1332,7 @@ export function DiscoveryFeed({
                   aria-label="Sort products"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 focus:outline-none"
+                  className="rounded-lg border border-line bg-white px-2 py-1 text-[11px] font-bold text-ink focus:outline-none"
                 >
                   <option value="popular">Sort: Popular</option>
                   <option value="price-asc">Price: Low</option>
@@ -1341,9 +1341,9 @@ export function DiscoveryFeed({
               </div>
 
               {splitPaneListings.length === 0 ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center">
-                  <ShoppingBag className="mx-auto h-8 w-8 text-slate-300" aria-hidden="true" />
-                  <p className="mt-2 text-xs font-bold text-slate-800">No items in this section</p>
+                <div className="rounded-2xl border border-line bg-white p-6 text-center">
+                  <ShoppingBag className="mx-auto h-8 w-8 text-muted/60" aria-hidden="true" />
+                  <p className="mt-2 text-xs font-bold text-ink">No items in this section</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
@@ -1360,7 +1360,7 @@ export function DiscoveryFeed({
                     return (
                       <article
                         key={`cat-${item.id}`}
-                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-2"
+                        className="flex flex-col justify-between rounded-2xl border border-line bg-white p-2"
                       >
                         <div>
                           <div className="mb-1 flex items-center justify-between">
@@ -1368,7 +1368,7 @@ export function DiscoveryFeed({
                               <span
                                 className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold ${
                                   spec.badgeTone === 'orange'
-                                    ? 'bg-orange-100 text-orange-800'
+                                    ? 'bg-warn-bg text-warn-ink'
                                     : 'bg-[var(--color-tint)] text-[var(--color-brand)]'
                                 }`}
                               >
@@ -1403,20 +1403,20 @@ export function DiscoveryFeed({
                             onClick={() => setDetailItem(item)}
                             className="mt-1 block w-full text-left"
                           >
-                            <h3 className="line-clamp-1 text-xs font-extrabold text-slate-900">
+                            <h3 className="line-clamp-1 text-xs font-extrabold text-ink">
                               {item.title}
                             </h3>
                           </button>
-                          <p className="truncate text-[10px] text-slate-500">{item.unit_label}</p>
+                          <p className="truncate text-[10px] text-muted">{item.unit_label}</p>
                         </div>
 
                         <div className="mt-2 flex items-end justify-between gap-1">
                           <div>
-                            <span className="block text-xs font-extrabold text-slate-900">
+                            <span className="block text-xs font-extrabold text-ink">
                               {formatPaiseToInr(item.price_paise)}
                             </span>
                             {item.mrp_paise && item.mrp_paise > item.price_paise ? (
-                              <span className="block text-[10px] text-slate-400 line-through">
+                              <span className="block text-[10px] text-muted/60 line-through">
                                 {formatPaiseToInr(item.mrp_paise)}
                               </span>
                             ) : null}
@@ -1445,8 +1445,8 @@ export function DiscoveryFeed({
           </div>
 
           {cartTotals.itemCount > 0 ? (
-            <div className="sticky bottom-16 z-20 flex items-center justify-between border-t border-slate-200 bg-white px-4 py-2.5">
-              <span className="text-xs font-extrabold text-slate-900">
+            <div className="sticky bottom-16 z-20 flex items-center justify-between border-t border-line bg-white px-4 py-2.5">
+              <span className="text-xs font-extrabold text-ink">
                 {cartTotals.itemCount} {cartTotals.itemCount === 1 ? 'item' : 'items'} •{' '}
                 {formatPaiseToInr(cartTotals.subtotalPaise)}
               </span>
@@ -1467,9 +1467,9 @@ export function DiscoveryFeed({
       <section className="mt-6 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-base font-extrabold text-slate-900">
+            <h2 className="text-base font-extrabold text-ink">
               Filtered Results
-              <span className="ml-2 text-xs font-medium text-slate-500">
+              <span className="ml-2 text-xs font-medium text-muted">
                 ({listings.length} items)
               </span>
             </h2>
@@ -1491,9 +1491,9 @@ export function DiscoveryFeed({
         {listingsQuery.isLoading ? (
           <SectionLoader label="Loading items…" />
         ) : listings.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
-            <ShoppingBag className="mx-auto h-9 w-9 text-slate-300" aria-hidden="true" />
-            <p className="mt-2 text-sm font-semibold text-slate-800">
+          <div className="rounded-2xl border border-line bg-white p-8 text-center">
+            <ShoppingBag className="mx-auto h-9 w-9 text-muted/60" aria-hidden="true" />
+            <p className="mt-2 text-sm font-semibold text-ink">
               No matching listings within {formatMetersToKm(radiusMeters)}
             </p>
           </div>
@@ -1507,7 +1507,7 @@ export function DiscoveryFeed({
               return (
                 <article
                   key={`filtered-${item.id}`}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-2.5"
+                  className="flex flex-col justify-between rounded-2xl border border-line bg-white p-2.5"
                 >
                   <div>
                     <button
@@ -1527,15 +1527,15 @@ export function DiscoveryFeed({
                       onClick={() => setDetailItem(item)}
                       className="mt-1 block w-full text-left"
                     >
-                      <h3 className="line-clamp-1 text-xs font-extrabold text-slate-900">
+                      <h3 className="line-clamp-1 text-xs font-extrabold text-ink">
                         {item.title}
                       </h3>
                     </button>
-                    <p className="text-[10px] text-slate-500">{item.unit_label}</p>
+                    <p className="text-[10px] text-muted">{item.unit_label}</p>
                   </div>
 
                   <div className="mt-2 flex items-end justify-between gap-1">
-                    <span className="text-xs font-extrabold text-slate-900">
+                    <span className="text-xs font-extrabold text-ink">
                       {formatPaiseToInr(item.price_paise)}
                     </span>
                     <CartItemAction
@@ -1618,9 +1618,9 @@ function FilterDrawer({
   onOpenMap,
 }: FilterDrawerProps) {
   return (
-    <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+    <div className="space-y-3 rounded-2xl border border-line bg-white p-3.5 shadow-2xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-xl bg-slate-100 p-1">
+        <div className="inline-flex rounded-xl bg-tint p-1">
           {(['ALL', 'PRODUCT', 'SERVICE'] as const).map((tab) => (
             <button
               key={tab}
@@ -1628,8 +1628,8 @@ function FilterDrawer({
               onClick={() => setListingTypeFilter(tab)}
               className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
                 listingTypeFilter === tab
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-ink shadow-xs'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               {tab === 'ALL' ? 'All' : tab === 'PRODUCT' ? 'Products' : 'Services'}
@@ -1642,7 +1642,7 @@ function FilterDrawer({
             aria-label="Filter radius"
             value={radiusMeters}
             onChange={(e) => setRadiusMeters(Number(e.target.value))}
-            className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-emerald-600 focus:outline-none"
+            className="rounded-xl border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
           >
             {RADIUS_OPTIONS.map((radius) => (
               <option key={radius} value={radius}>
@@ -1654,9 +1654,9 @@ function FilterDrawer({
           <button
             type="button"
             onClick={onOpenMap}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:border-emerald-400"
+            className="inline-flex items-center gap-1 rounded-xl border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-brand"
           >
-            <MapIcon className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+            <MapIcon className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
             Map
           </button>
         </div>
@@ -1672,8 +1672,8 @@ function FilterDrawer({
               onClick={() => onSelectCategory(category)}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 active
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'border border-emerald-100 bg-emerald-50/70 text-slate-700 hover:border-emerald-300'
+                  ? 'bg-cta text-white shadow-xs'
+                  : 'border border-line bg-tint/70 text-ink hover:border-brand/40'
               }`}
             >
               {category}

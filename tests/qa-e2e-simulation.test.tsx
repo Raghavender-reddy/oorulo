@@ -160,7 +160,7 @@ vi.mock('@/features/auth', async (importOriginal) => {
   return {
     ...actual,
     useAuth: () => ({
-      user: { id: 'u-qa-1', email: 'qa@oorulo.local' },
+      user: { id: 'u-qa-1', email: 'qa@manaoori.local' },
       session: null,
       profile: {
         id: 'u-qa-1',
@@ -207,7 +207,7 @@ function renderWrapped(ui: React.ReactElement) {
   );
 }
 
-describe('OoruLo Automated QA, Geo Accuracy & Cross-Role Wiring', () => {
+describe('Mana Oori Automated QA, Geo Accuracy & Cross-Role Wiring', () => {
   beforeEach(() => {
     rpcCalls.length = 0;
     tableOps.length = 0;

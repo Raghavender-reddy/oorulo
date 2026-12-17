@@ -22,7 +22,7 @@ export interface InternalVariantMatch {
 
 export interface BarcodeLookupOutcome {
   readonly source:
-    | 'OORULO_INTERNAL'
+    | 'MANA_OORI_INTERNAL'
     | 'OPEN_FOOD_FACTS'
     | 'OPEN_BEAUTY_FACTS'
     | 'OPEN_PRODUCTS_FACTS'
@@ -85,7 +85,7 @@ export async function lookupBarcodeAcrossSources(
     return { source: 'NONE', found: false, requiresReview: true, barcode: '' };
   }
 
-  // 1. Check OoruLo internal product_barcodes directly first
+  // 1. Check Mana Oori internal product_barcodes directly first
   try {
     const { data: internalMatch } = await client
       .from('product_barcodes')
@@ -99,7 +99,7 @@ export async function lookupBarcodeAcrossSources(
     const resolvedVariant = Array.isArray(variant) ? variant[0] : variant;
     if (resolvedVariant) {
       return {
-        source: 'OORULO_INTERNAL',
+        source: 'MANA_OORI_INTERNAL',
         found: true,
         requiresReview: false,
         barcode: cleanBarcode,

@@ -45,7 +45,7 @@ export function getFreshDeviceFix(timeoutMs = 10_000): Promise<DeviceFixResult> 
             ok: false,
             reason: 'denied',
             message:
-              'Location permission is required to order. Enable it for OoruLo, then retry.',
+              'Location permission is required to order. Enable it for Mana Oori, then retry.',
           });
           return;
         }

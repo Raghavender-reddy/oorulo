@@ -326,7 +326,7 @@ export function InventoryWorkspacePage() {
 
     const outcome = await lookupBarcodeAcrossSources(client, scan.code);
 
-    if (outcome.found && outcome.source === 'OORULO_INTERNAL' && outcome.internalVariant) {
+    if (outcome.found && outcome.source === 'MANA_OORI_INTERNAL' && outcome.internalVariant) {
       const v = outcome.internalVariant;
       setProductName(v.product?.name ?? '');
       setSku(v.sku ?? '');
@@ -816,7 +816,7 @@ export function InventoryWorkspacePage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'oorulo-inventory-report.csv';
+    link.download = 'mana-oori-inventory-report.csv';
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -858,25 +858,25 @@ export function InventoryWorkspacePage() {
 
       {/* Dashboard KPI Strip */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-semibold text-slate-500">Variants</p>
-          <p className="text-lg font-extrabold text-slate-900">{rows.length}</p>
+        <div className="rounded-2xl border border-line bg-white p-3">
+          <p className="text-[11px] font-semibold text-muted">Variants</p>
+          <p className="text-lg font-extrabold text-ink">{rows.length}</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-semibold text-slate-500">Physical</p>
-          <p className="text-lg font-extrabold text-slate-900">{totalPhysical}</p>
+        <div className="rounded-2xl border border-line bg-white p-3">
+          <p className="text-[11px] font-semibold text-muted">Physical</p>
+          <p className="text-lg font-extrabold text-ink">{totalPhysical}</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-semibold text-slate-500">Available</p>
-          <p className="text-lg font-extrabold text-emerald-700">{totalAvailable}</p>
+        <div className="rounded-2xl border border-line bg-white p-3">
+          <p className="text-[11px] font-semibold text-muted">Available</p>
+          <p className="text-lg font-extrabold text-brand">{totalAvailable}</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-semibold text-slate-500">Reserved</p>
-          <p className="text-lg font-extrabold text-sky-700">{totalReserved}</p>
+        <div className="rounded-2xl border border-line bg-white p-3">
+          <p className="text-[11px] font-semibold text-muted">Reserved</p>
+          <p className="text-lg font-extrabold text-brand">{totalReserved}</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-semibold text-slate-500">Low / OOS</p>
-          <p className="text-lg font-extrabold text-amber-600">
+        <div className="rounded-2xl border border-line bg-white p-3">
+          <p className="text-[11px] font-semibold text-muted">Low / OOS</p>
+          <p className="text-lg font-extrabold text-gold">
             {lowStockCount} / {oosCount}
           </p>
         </div>
@@ -888,7 +888,7 @@ export function InventoryWorkspacePage() {
           type="button"
           onClick={() => setTab('stock')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-            tab === 'stock' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+            tab === 'stock' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
           }`}
         >
           <Boxes className="h-3.5 w-3.5" />
@@ -898,7 +898,7 @@ export function InventoryWorkspacePage() {
           type="button"
           onClick={() => setTab('add')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-            tab === 'add' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+            tab === 'add' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
           }`}
         >
           <PackagePlus className="h-3.5 w-3.5" />
@@ -907,7 +907,7 @@ export function InventoryWorkspacePage() {
         <button
           type="button"
           onClick={() => setScannerOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-bold text-white"
         >
           <ScanBarcode className="h-3.5 w-3.5" />
           Scan Barcode
@@ -916,7 +916,7 @@ export function InventoryWorkspacePage() {
           type="button"
           onClick={() => setTab('movements')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-            tab === 'movements' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+            tab === 'movements' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
           }`}
         >
           <History className="h-3.5 w-3.5" />
@@ -926,7 +926,7 @@ export function InventoryWorkspacePage() {
           type="button"
           onClick={() => setTab('bulk')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-            tab === 'bulk' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+            tab === 'bulk' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
           }`}
         >
           <Upload className="h-3.5 w-3.5" />
@@ -936,7 +936,7 @@ export function InventoryWorkspacePage() {
           type="button"
           onClick={() => setTab('counts')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-            tab === 'counts' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+            tab === 'counts' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
           }`}
         >
           <ClipboardList className="h-3.5 w-3.5" />
@@ -945,16 +945,16 @@ export function InventoryWorkspacePage() {
       </div>
 
       {feedback ? (
-        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
           {feedback}
         </p>
       ) : null}
 
       {tab === 'stock' ? (
         <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3">
-            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 px-3 py-1.5">
-              <Search className="h-3.5 w-3.5 text-slate-400" />
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-white p-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-line px-3 py-1.5">
+              <Search className="h-3.5 w-3.5 text-muted/60" />
               <input
                 type="text"
                 value={searchQuery}
@@ -969,7 +969,7 @@ export function InventoryWorkspacePage() {
                 setStockFilter(e.target.value as 'all' | 'low' | 'oos' | 'expiring');
                 setPage(0);
               }}
-              className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold"
+              className="rounded-xl border border-line px-2.5 py-1.5 text-xs font-semibold"
             >
               <option value="all">All Stock</option>
               <option value="low">Low Stock</option>
@@ -982,7 +982,7 @@ export function InventoryWorkspacePage() {
                 setCategoryFilter(e.target.value);
                 setPage(0);
               }}
-              className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold"
+              className="rounded-xl border border-line px-2.5 py-1.5 text-xs font-semibold"
             >
               <option value="all">All Categories</option>
               {(categoriesQuery.data ?? []).map((c) => (
@@ -994,7 +994,7 @@ export function InventoryWorkspacePage() {
             <button
               type="button"
               onClick={() => void writeOffExpiredStock()}
-              className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700"
+              className="inline-flex items-center gap-1 rounded-xl border border-error/30 bg-error-bg px-3 py-1.5 text-xs font-bold text-error"
             >
               <CalendarClock className="h-3.5 w-3.5" />
               Write off expired
@@ -1002,7 +1002,7 @@ export function InventoryWorkspacePage() {
             <button
               type="button"
               onClick={exportInventoryCsv}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"
+              className="inline-flex items-center gap-1 rounded-xl border border-line px-3 py-1.5 text-xs font-bold text-ink"
             >
               <Download className="h-3.5 w-3.5" />
               Export CSV
@@ -1010,11 +1010,11 @@ export function InventoryWorkspacePage() {
           </div>
 
           {(toBuyQuery.data ?? []).length > 0 ? (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
-              <p className="text-xs font-extrabold text-amber-900">
+            <div className="rounded-2xl border border-warn-ink/25 bg-warn-bg/70 p-3">
+              <p className="text-xs font-extrabold text-warn-ink">
                 To-buy list — {toBuyQuery.data?.length} item(s) at or below the low-stock level
               </p>
-              <p className="mt-1 text-[11px] text-amber-800">
+              <p className="mt-1 text-[11px] text-warn-ink">
                 {(toBuyQuery.data ?? [])
                   .slice(0, 6)
                   .map((item) => `${item.title} (+${item.suggested_qty})`)
@@ -1024,11 +1024,11 @@ export function InventoryWorkspacePage() {
           ) : null}
 
           {(expiringQuery.data ?? []).length > 0 ? (
-            <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-3">
-              <p className="text-xs font-extrabold text-orange-900">
+            <div className="rounded-2xl border border-warn-ink/25 bg-warn-bg/70 p-3">
+              <p className="text-xs font-extrabold text-warn-ink">
                 {expiringQuery.data?.length} batch(es) expire within 7 days
               </p>
-              <p className="mt-1 text-[11px] text-orange-800">
+              <p className="mt-1 text-[11px] text-warn-ink">
                 {(expiringQuery.data ?? [])
                   .slice(0, 4)
                   .map((b) => `${b.batch_number} · ${b.expiry_date}`)
@@ -1040,14 +1040,14 @@ export function InventoryWorkspacePage() {
           {inventoryQuery.isLoading ? (
             <SectionLoader label="Loading inventory…" />
           ) : filteredRows.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+            <div className="rounded-2xl border border-line bg-white p-6 text-center text-xs text-muted">
               No matching inventory items. Tap <strong>Add Product</strong> or <strong>Scan Barcode</strong> to stock your central warehouse.
             </div>
           ) : (
             pagedRows.map((r) => (
               <div
                 key={r.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-3.5"
               >
                 <div className="min-w-0 flex-1">
                   {editingRowId === r.id ? (
@@ -1058,12 +1058,12 @@ export function InventoryWorkspacePage() {
                           value={editItemName}
                           onChange={(e) => setEditItemName(e.target.value)}
                           placeholder="Product name"
-                          className="min-w-40 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                          className="min-w-40 rounded-lg border border-line px-2 py-1 text-xs"
                         />
                         <select
                           value={editItemCategoryId}
                           onChange={(e) => setEditItemCategoryId(e.target.value)}
-                          className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                          className="rounded-lg border border-line px-2 py-1 text-xs"
                         >
                           <option value="">Uncategorised</option>
                           {(categoriesQuery.data ?? []).map((c) => (
@@ -1077,18 +1077,18 @@ export function InventoryWorkspacePage() {
                           value={editItemPackageSize}
                           onChange={(e) => setEditItemPackageSize(e.target.value)}
                           placeholder="Pack size"
-                          className="w-24 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                          className="w-24 rounded-lg border border-line px-2 py-1 text-xs"
                         />
                         <input
                           type="text"
                           value={editItemUnit}
                           onChange={(e) => setEditItemUnit(e.target.value)}
                           placeholder="Unit"
-                          className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                          className="w-20 rounded-lg border border-line px-2 py-1 text-xs"
                         />
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        <label className="flex items-center gap-1 text-[10px] font-bold text-slate-500">
+                        <label className="flex items-center gap-1 text-[10px] font-bold text-muted">
                           MRP ₹
                           <input
                             type="number"
@@ -1096,10 +1096,10 @@ export function InventoryWorkspacePage() {
                             step="0.01"
                             value={editItemMrpInr}
                             onChange={(e) => setEditItemMrpInr(e.target.value)}
-                            className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                            className="w-20 rounded-lg border border-line px-2 py-1 text-xs"
                           />
                         </label>
-                        <label className="flex items-center gap-1 text-[10px] font-bold text-slate-500">
+                        <label className="flex items-center gap-1 text-[10px] font-bold text-muted">
                           Price ₹
                           <input
                             type="number"
@@ -1107,10 +1107,10 @@ export function InventoryWorkspacePage() {
                             step="0.01"
                             value={editItemPriceInr}
                             onChange={(e) => setEditItemPriceInr(e.target.value)}
-                            className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                            className="w-20 rounded-lg border border-line px-2 py-1 text-xs"
                           />
                         </label>
-                        <label className="flex items-center gap-1 text-[10px] font-bold text-slate-500">
+                        <label className="flex items-center gap-1 text-[10px] font-bold text-muted">
                           GST bps
                           <input
                             type="number"
@@ -1119,20 +1119,20 @@ export function InventoryWorkspacePage() {
                             step="50"
                             value={editItemTaxBps}
                             onChange={(e) => setEditItemTaxBps(e.target.value)}
-                            className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                            className="w-20 rounded-lg border border-line px-2 py-1 text-xs"
                           />
                         </label>
                         <button
                           type="button"
                           onClick={() => void saveInventoryItemEdit(r)}
-                          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                          className="rounded-lg bg-cta px-2.5 py-1 text-[11px] font-bold text-white"
                         >
                           Save
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingRowId(null)}
-                          className="rounded-lg bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700"
+                          className="rounded-lg bg-tint px-2.5 py-1 text-[11px] font-bold text-ink"
                         >
                           Cancel
                         </button>
@@ -1140,15 +1140,15 @@ export function InventoryWorkspacePage() {
                     </div>
                   ) : (
                     <>
-                      <p className="text-sm font-extrabold text-slate-900">
+                      <p className="text-sm font-extrabold text-ink">
                         {r.variant?.product?.name ?? 'Product'} ({r.variant?.package_size})
                       </p>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-muted">
                         SKU: {r.variant?.sku} • {formatPaiseToInr(r.variant?.selling_price_paise ?? 0)} • Min: {r.min_stock_threshold}
                       </p>
-                      <p className="mt-1 text-[11px] font-semibold text-slate-700">
+                      <p className="mt-1 text-[11px] font-semibold text-ink">
                         Physical: {r.physical_qty} • Reserved: {r.reserved_qty} • Damaged: {r.damaged_qty} • Expired: {r.expired_qty} •{' '}
-                        <span className={r.available_qty <= r.min_stock_threshold ? 'text-amber-600' : 'text-emerald-700'}>
+                        <span className={r.available_qty <= r.min_stock_threshold ? 'text-gold' : 'text-brand'}>
                           Available: {r.available_qty}
                         </span>
                       </p>
@@ -1161,14 +1161,14 @@ export function InventoryWorkspacePage() {
                       <button
                         type="button"
                         onClick={() => void handleAdjust(r.variant_id, 'INWARD', 10, 'Quick inward +10')}
-                        className="rounded-xl bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100"
+                        className="rounded-xl bg-tint px-2.5 py-1.5 text-[11px] font-bold text-brand hover:bg-tint"
                       >
                         +10 Inward
                       </button>
                       <button
                         type="button"
                         onClick={() => void receiveStockWithSupplier(r.variant_id)}
-                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white"
+                        className="inline-flex items-center gap-1 rounded-xl bg-cta px-2.5 py-1.5 text-[11px] font-bold text-white"
                       >
                         <PackagePlus className="h-3 w-3" />
                         Receive
@@ -1176,14 +1176,14 @@ export function InventoryWorkspacePage() {
                       <button
                         type="button"
                         onClick={() => void handleAdjust(r.variant_id, 'REDUCTION', -1, 'Manual reduction')}
-                        className="rounded-xl bg-slate-100 px-2.5 py-1.5 text-[11px] font-bold text-slate-700"
+                        className="rounded-xl bg-tint px-2.5 py-1.5 text-[11px] font-bold text-ink"
                       >
                         -1
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleAdjust(r.variant_id, 'DAMAGED', 1, 'Damaged stock')}
-                        className="inline-flex items-center gap-1 rounded-xl bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-700"
+                        className="inline-flex items-center gap-1 rounded-xl bg-warn-bg px-2.5 py-1.5 text-[11px] font-bold text-warn-ink"
                       >
                         <AlertTriangle className="h-3 w-3" />
                         Damaged
@@ -1191,21 +1191,21 @@ export function InventoryWorkspacePage() {
                       <button
                         type="button"
                         onClick={() => void handleAdjust(r.variant_id, 'EXPIRED', 1, 'Expired stock')}
-                        className="rounded-xl bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700"
+                        className="rounded-xl bg-error-bg px-2.5 py-1.5 text-[11px] font-bold text-error"
                       >
                         Expired
                       </button>
                       <button
                         type="button"
                         onClick={() => void updateTargetLevel(r)}
-                        className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700"
+                        className="rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-semibold text-ink"
                       >
                         Target +10
                       </button>
                       <button
                         type="button"
                         onClick={() => void updateMinThreshold(r.id, r.min_stock_threshold)}
-                        className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700"
+                        className="rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-semibold text-ink"
                       >
                         Min +5
                       </button>
@@ -1223,21 +1223,21 @@ export function InventoryWorkspacePage() {
                       setEditItemUnit(r.variant?.unit_of_measure ?? 'unit');
                       setEditItemTaxBps(String(r.variant?.tax_bps ?? 0));
                     }}
-                    className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-700"
+                    className="rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-bold text-ink"
                   >
                     Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => void publishProductRow(r)}
-                    className="rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white"
+                    className="rounded-xl bg-cta px-2.5 py-1.5 text-[11px] font-bold text-white"
                   >
                     Publish
                   </button>
                   <button
                     type="button"
                     onClick={() => void archiveProductRow(r)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-700"
+                    className="inline-flex items-center gap-1 rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-bold text-ink"
                   >
                     <Archive className="h-3 w-3" />
                     Archive
@@ -1245,7 +1245,7 @@ export function InventoryWorkspacePage() {
                   <button
                     type="button"
                     onClick={() => void restoreProductRow(r)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-700"
+                    className="inline-flex items-center gap-1 rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-bold text-ink"
                   >
                     <RotateCcw className="h-3 w-3" />
                     Restore
@@ -1259,14 +1259,14 @@ export function InventoryWorkspacePage() {
                         r.variant?.product?.legacy_listing_id,
                       )
                     }
-                    className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-700"
+                    className="rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-bold text-ink"
                   >
                     {r.variant?.is_active === false ? 'Enable / Restore' : 'Disable / OOS'}
                   </button>
                   <button
                     type="button"
                     onClick={() => void deleteInventoryItem(r)}
-                    className="rounded-xl bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700"
+                    className="rounded-xl bg-error-bg px-2.5 py-1.5 text-[11px] font-bold text-error"
                   >
                     Delete
                   </button>
@@ -1276,8 +1276,8 @@ export function InventoryWorkspacePage() {
           )}
 
           {filteredRows.length > 0 ? (
-            <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3 text-xs">
-              <p className="font-semibold text-slate-600">
+            <div className="flex items-center justify-between rounded-2xl border border-line bg-white p-3 text-xs">
+              <p className="font-semibold text-muted">
                 Showing {safePage * pageSize + 1}–{Math.min(filteredRows.length, (safePage + 1) * pageSize)} of{' '}
                 {filteredRows.length} products
               </p>
@@ -1286,7 +1286,7 @@ export function InventoryWorkspacePage() {
                   type="button"
                   disabled={safePage === 0}
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
-                  className="rounded-lg border border-slate-300 px-2.5 py-1 font-bold text-slate-700 disabled:opacity-40"
+                  className="rounded-lg border border-line px-2.5 py-1 font-bold text-ink disabled:opacity-40"
                 >
                   Previous
                 </button>
@@ -1294,7 +1294,7 @@ export function InventoryWorkspacePage() {
                   type="button"
                   disabled={safePage >= pageCount - 1}
                   onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
-                  className="rounded-lg border border-slate-300 px-2.5 py-1 font-bold text-slate-700 disabled:opacity-40"
+                  className="rounded-lg border border-line px-2.5 py-1 font-bold text-ink disabled:opacity-40"
                 >
                   Next
                 </button>
@@ -1305,13 +1305,13 @@ export function InventoryWorkspacePage() {
       ) : null}
 
       {tab === 'add' ? (
-        <form onSubmit={handleCreateProduct} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+        <form onSubmit={handleCreateProduct} className="space-y-3 rounded-2xl border border-line bg-white p-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-extrabold text-slate-900">Create Product &amp; Variant</h2>
+            <h2 className="text-sm font-extrabold text-ink">Create Product &amp; Variant</h2>
             <button
               type="button"
               onClick={() => setScannerOpen(true)}
-              className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700"
+              className="inline-flex items-center gap-1 rounded-xl bg-tint px-3 py-1.5 text-xs font-bold text-brand"
             >
               <ScanBarcode className="h-3.5 w-3.5" />
               Scan Camera
@@ -1319,9 +1319,9 @@ export function InventoryWorkspacePage() {
           </div>
 
           {/* Search Web & Load panel */}
-          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-              <Globe className="h-3.5 w-3.5 text-emerald-600" />
+          <div className="space-y-2 rounded-xl border border-line bg-tint p-3">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+              <Globe className="h-3.5 w-3.5 text-brand" />
               <span>Search Web &amp; Load Product Details</span>
             </div>
             <div className="flex gap-2">
@@ -1336,43 +1336,43 @@ export function InventoryWorkspacePage() {
                   }
                 }}
                 placeholder="Search Open Food Facts catalog (e.g. Parle G, Maggi, 8901058851298)"
-                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none"
+                className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
               />
               <button
                 type="button"
                 disabled={webSearching}
                 onClick={() => void handleWebSearch()}
-                className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+                className="inline-flex items-center gap-1 rounded-xl bg-ink px-3 py-2 text-xs font-bold text-white hover:bg-ink disabled:opacity-60"
               >
                 {webSearching ? <Spinner size="sm" /> : <Search className="h-3.5 w-3.5" />}
                 Search Web
               </button>
             </div>
             {webSearchError ? (
-              <p className="text-[11px] font-medium text-amber-700">{webSearchError}</p>
+              <p className="text-[11px] font-medium text-warn-ink">{webSearchError}</p>
             ) : null}
             {webResults.length > 0 ? (
               <div className="max-h-56 space-y-1.5 overflow-y-auto pt-1">
                 {webResults.map((item, idx) => (
                   <div
                     key={`${item.barcode ?? item.name}-${idx}`}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-line bg-white p-2"
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       {item.imageUrl ? (
                         <img
                           src={item.imageUrl}
                           alt={item.name}
-                          className="h-9 w-9 shrink-0 rounded-lg border border-slate-100 object-contain bg-slate-50"
+                          className="h-9 w-9 shrink-0 rounded-lg border border-line object-contain bg-tint"
                         />
                       ) : (
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[10px] font-bold text-slate-400">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-tint text-[10px] font-bold text-muted/60">
                           IMG
                         </div>
                       )}
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-slate-900">{item.name}</p>
-                        <p className="truncate text-[10px] text-slate-500">
+                        <p className="truncate text-xs font-bold text-ink">{item.name}</p>
+                        <p className="truncate text-[10px] text-muted">
                           {[item.brandName, item.packageSize, item.barcode].filter(Boolean).join(' • ') ||
                             item.source.replace(/_/g, ' ')}
                         </p>
@@ -1381,7 +1381,7 @@ export function InventoryWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => applyExternalDraft(item)}
-                      className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+                      className="shrink-0 rounded-lg bg-cta px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-cta"
                     >
                       Load
                     </button>
@@ -1397,7 +1397,7 @@ export function InventoryWorkspacePage() {
               value={barcode}
               onChange={(e) => setBarcode(e.target.value)}
               placeholder="Barcode (EAN-13 / UPC / Code-128)"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
             <input
               type="text"
@@ -1405,7 +1405,7 @@ export function InventoryWorkspacePage() {
               value={sku}
               onChange={(e) => setSku(e.target.value)}
               placeholder="SKU (e.g. MILK-500ML)"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs uppercase"
+              className="rounded-xl border border-line px-3 py-2 text-xs uppercase"
             />
             <input
               type="text"
@@ -1413,13 +1413,13 @@ export function InventoryWorkspacePage() {
               value={productName}
               onChange={(e) => setProductName(e.target.value)}
               placeholder="Product Name (e.g. Nandini Fresh Milk)"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
             <select
               aria-label="Product Category"
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+              className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink"
             >
               {Array.from(
                 new Set([
@@ -1437,7 +1437,7 @@ export function InventoryWorkspacePage() {
                 aria-label="Storefront Town"
                 value={targetTownId || activeTown?.id || launchedTowns[0]?.id || ''}
                 onChange={(e) => setTargetTownId(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+                className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink"
               >
                 {launchedTowns.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -1451,7 +1451,7 @@ export function InventoryWorkspacePage() {
               value={packageSize}
               onChange={(e) => setPackageSize(e.target.value)}
               placeholder="Package Size (e.g. 500 ml, 5 kg)"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
             <input
               type="number"
@@ -1461,7 +1461,7 @@ export function InventoryWorkspacePage() {
               value={mrpInr}
               onChange={(e) => setMrpInr(e.target.value)}
               placeholder="MRP (₹)"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
             <input
               type="number"
@@ -1471,7 +1471,7 @@ export function InventoryWorkspacePage() {
               value={priceInr}
               onChange={(e) => setPriceInr(e.target.value)}
               placeholder="Selling Price (₹)"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
             <input
               type="number"
@@ -1479,26 +1479,26 @@ export function InventoryWorkspacePage() {
               value={initialQty}
               onChange={(e) => setInitialQty(e.target.value)}
               placeholder="Initial Stock Qty"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
             <input
               type="date"
               value={expiryDate}
               onChange={(e) => setExpiryDate(e.target.value)}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
             <input
               type="text"
               value={batchNumber}
               onChange={(e) => setBatchNumber(e.target.value)}
               placeholder="Batch Number"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-xs font-semibold text-ink">
               {imageUrl ? (
                 <img src={imageUrl} alt="Product preview" className="h-6 w-6 rounded object-cover" />
               ) : (
-                <ImagePlus className="h-4 w-4 text-emerald-600" />
+                <ImagePlus className="h-4 w-4 text-brand" />
               )}
               <span className="truncate">
                 {uploadingImg ? 'Compressing & Uploading...' : imageUrl ? 'Product Image Ready (Change)' : 'Upload Product Photo (R2)'}
@@ -1508,7 +1508,7 @@ export function InventoryWorkspacePage() {
           </div>
           <button
             type="submit"
-            className="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-700"
+            className="w-full rounded-xl bg-cta py-2.5 text-xs font-extrabold text-white hover:bg-cta"
           >
             Save Product &amp; Stock Inward
           </button>
@@ -1517,10 +1517,10 @@ export function InventoryWorkspacePage() {
 
       {tab === 'counts' ? (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white p-3">
             <div>
-              <h2 className="text-sm font-extrabold text-slate-900">Stock Count Sheet</h2>
-              <p className="text-[11px] text-slate-500">
+              <h2 className="text-sm font-extrabold text-ink">Stock Count Sheet</h2>
+              <p className="text-[11px] text-muted">
                 Count physically, review variances, then post. Posting adjusts stock and writes
                 movement &amp; audit entries.
               </p>
@@ -1528,7 +1528,7 @@ export function InventoryWorkspacePage() {
             <button
               type="button"
               onClick={() => void startStockCount()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-cta px-3.5 py-2 text-xs font-bold text-white"
             >
               <ClipboardList className="h-3.5 w-3.5" />
               Start new count
@@ -1540,7 +1540,7 @@ export function InventoryWorkspacePage() {
               {stockCountsQuery.isLoading ? (
                 <SectionLoader label="Loading stock counts…" />
               ) : (stockCountsQuery.data ?? []).length === 0 ? (
-                <p className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-500">
+                <p className="rounded-2xl border border-line bg-white p-4 text-xs text-muted">
                   No stock counts yet.
                 </p>
               ) : (
@@ -1551,14 +1551,14 @@ export function InventoryWorkspacePage() {
                     onClick={() => setActiveCountId(count.id)}
                     className={`w-full rounded-xl border p-2.5 text-left text-xs ${
                       activeCountId === count.id
-                        ? 'border-emerald-500 bg-emerald-50'
-                        : 'border-slate-200 bg-white'
+                        ? 'border-brand bg-tint'
+                        : 'border-line bg-white'
                     }`}
                   >
-                    <p className="font-extrabold text-slate-900">
+                    <p className="font-extrabold text-ink">
                       {count.status} • {new Date(count.created_at).toLocaleString('en-IN')}
                     </p>
-                    <p className="text-[10px] text-slate-500">
+                    <p className="text-[10px] text-muted">
                       {count.posted_at
                         ? `Posted ${new Date(count.posted_at).toLocaleString('en-IN')}`
                         : 'Draft — not posted'}
@@ -1572,13 +1572,13 @@ export function InventoryWorkspacePage() {
               {activeCountId ? (
                 <>
                   <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold text-slate-700">
+                    <p className="text-xs font-bold text-ink">
                       {countItemsQuery.data?.length ?? 0} item(s) in this sheet
                     </p>
                     <button
                       type="button"
                       onClick={() => void postStockCount(activeCountId)}
-                      className="rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
+                      className="rounded-xl bg-ink px-3 py-1.5 text-xs font-bold text-white"
                     >
                       Post count
                     </button>
@@ -1590,33 +1590,33 @@ export function InventoryWorkspacePage() {
                     {(countItemsQuery.data ?? []).map((item) => (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-line bg-white p-2.5"
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-bold text-slate-900">
+                          <p className="truncate text-xs font-bold text-ink">
                             {item.variant?.product?.name ?? item.variant?.variant_name ?? 'Item'}
                           </p>
-                          <p className="text-[10px] text-slate-500">
+                          <p className="text-[10px] text-muted">
                             {item.variant?.sku} • Recorded {item.recorded_qty}
                           </p>
                         </div>
-                        <label className="flex shrink-0 items-center gap-1 text-[10px] font-bold text-slate-500">
+                        <label className="flex shrink-0 items-center gap-1 text-[10px] font-bold text-muted">
                           Counted
                           <input
                             type="number"
                             min="0"
                             defaultValue={item.counted_qty ?? ''}
                             onChange={(e) => void saveCountedQty(item.id, e.target.value)}
-                            className="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                            className="w-16 rounded-lg border border-line px-2 py-1 text-xs"
                           />
                         </label>
                         <span
                           className={`w-14 shrink-0 text-right text-[11px] font-extrabold ${
                             item.variance_qty === 0
-                              ? 'text-slate-500'
+                              ? 'text-muted'
                               : item.variance_qty > 0
-                                ? 'text-emerald-700'
-                                : 'text-rose-700'
+                                ? 'text-brand'
+                                : 'text-error'
                           }`}
                         >
                           {item.variance_qty > 0 ? `+${item.variance_qty}` : item.variance_qty}
@@ -1626,7 +1626,7 @@ export function InventoryWorkspacePage() {
                   </div>
                 </>
               ) : (
-                <p className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-500">
+                <p className="rounded-2xl border border-line bg-white p-4 text-xs text-muted">
                   Select a count sheet on the left, or start a new count.
                 </p>
               )}
@@ -1643,17 +1643,17 @@ export function InventoryWorkspacePage() {
           {(movementsQuery.data ?? []).map((m) => (
             <div
               key={m.id}
-              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3 text-xs"
+              className="flex items-center justify-between rounded-2xl border border-line bg-white p-3 text-xs"
             >
               <div>
-                <p className="font-bold text-slate-900">
+                <p className="font-bold text-ink">
                   {m.movement_type} ({m.qty_delta > 0 ? `+${m.qty_delta}` : m.qty_delta})
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-muted">
                   {m.reason} • {m.previous_qty} → {m.new_qty}
                 </p>
               </div>
-              <span className="text-[10px] text-slate-400">
+              <span className="text-[10px] text-muted/60">
                 {new Date(m.created_at).toLocaleString('en-IN')}
               </span>
             </div>
@@ -1662,20 +1662,20 @@ export function InventoryWorkspacePage() {
       ) : null}
 
       {tab === 'bulk' ? (
-        <form onSubmit={handleBulkCsv} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-          <h2 className="text-sm font-extrabold text-slate-900">Bulk CSV Product Upload</h2>
-          <p className="text-[11px] text-slate-500">
+        <form onSubmit={handleBulkCsv} className="space-y-3 rounded-2xl border border-line bg-white p-4">
+          <h2 className="text-sm font-extrabold text-ink">Bulk CSV Product Upload</h2>
+          <p className="text-[11px] text-muted">
             Columns: <code>name,sku,variant_name,package_size,mrp_inr,selling_inr,barcode,initial_stock</code>
           </p>
           <textarea
             rows={5}
             value={csvText}
             onChange={(e) => setCsvText(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 p-3 font-mono text-[11px]"
+            className="w-full rounded-xl border border-line p-3 font-mono text-[11px]"
           />
           <button
             type="submit"
-            className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
+            className="rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white"
           >
             Import CSV Rows
           </button>

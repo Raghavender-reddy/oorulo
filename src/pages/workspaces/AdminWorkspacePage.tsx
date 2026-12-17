@@ -775,7 +775,7 @@ export function AdminWorkspacePage() {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `oorulo-report-${reportFrom}-to-${reportTo}.csv`;
+    anchor.download = `mana-oori-report-${reportFrom}-to-${reportTo}.csv`;
     anchor.click();
     URL.revokeObjectURL(url);
   };
@@ -845,8 +845,8 @@ export function AdminWorkspacePage() {
               onClick={() => setTab(t.id)}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                 tab === t.id
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'bg-cta text-white shadow-xs'
+                  : 'border border-line bg-white text-ink hover:bg-tint'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -857,42 +857,42 @@ export function AdminWorkspacePage() {
       </div>
 
       {feedback ? (
-        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
           {feedback}
         </p>
       ) : null}
 
       {tab === 'overview' ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <p className="text-xs font-bold text-slate-500">Enabled Services</p>
-            <p className="mt-1 text-2xl font-extrabold text-slate-900">
+          <div className="rounded-2xl border border-line bg-white p-4">
+            <p className="text-xs font-bold text-muted">Enabled Services</p>
+            <p className="mt-1 text-2xl font-extrabold text-ink">
               {services.filter((s) => s.is_enabled_globally).length} / {services.length}
             </p>
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-[11px] text-muted">
               Independently configurable per service &amp; town.
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <p className="text-xs font-bold text-slate-500">Town Moderation &amp; GMV</p>
-            <p className="mt-1 text-sm font-bold text-slate-900">
+          <div className="rounded-2xl border border-line bg-white p-4">
+            <p className="text-xs font-bold text-muted">Town Moderation &amp; GMV</p>
+            <p className="mt-1 text-sm font-bold text-ink">
               {activeTown ? activeTown.name : 'All Launched Towns'}
             </p>
             <Link
               to="/town-admin"
-              className="mt-2 inline-block text-xs font-bold text-emerald-700 hover:underline"
+              className="mt-2 inline-block text-xs font-bold text-brand hover:underline"
             >
               Open Town Moderation Console →
             </Link>
           </div>
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 sm:col-span-2">
-            <p className="text-xs font-bold text-emerald-800">Quality Assurance &amp; E2E Simulation</p>
-            <p className="mt-1 text-xs text-slate-700">
+          <div className="rounded-2xl border border-line bg-tint/70 p-4 sm:col-span-2">
+            <p className="text-xs font-bold text-brand">Quality Assurance &amp; E2E Simulation</p>
+            <p className="mt-1 text-xs text-ink">
               Execute automated multi-role workflows, DB/RLS integrity checks, geocoding tolerance checks &amp; export QA reports.
             </p>
             <Link
               to="/qa"
-              className="mt-2 inline-block rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+              className="mt-2 inline-block rounded-xl bg-cta px-3.5 py-2 text-xs font-bold text-white hover:bg-cta"
             >
               Open Quality Assurance → Workflow Simulation
             </Link>
@@ -902,10 +902,10 @@ export function AdminWorkspacePage() {
 
       {tab === 'alerts' ? (
         <div className="space-y-3">
-          <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3.5">
+          <div className="flex items-center justify-between rounded-2xl border border-line bg-white p-3.5">
             <div>
-              <h2 className="text-sm font-extrabold text-slate-900">Operations Alert Centre</h2>
-              <p className="text-[11px] text-slate-500">
+              <h2 className="text-sm font-extrabold text-ink">Operations Alert Centre</h2>
+              <p className="text-[11px] text-muted">
                 Restaurant SLA breaches, shortages, no-rider legs, failed deliveries, low stock,
                 expiring batches and low ratings. Open alerts older than 10 minutes are highlighted.
               </p>
@@ -913,7 +913,7 @@ export function AdminWorkspacePage() {
             <button
               type="button"
               onClick={() => void alertsQuery.refetch()}
-              className="shrink-0 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700"
+              className="shrink-0 rounded-xl border border-line px-3 py-1.5 text-xs font-bold text-ink"
             >
               Scan now
             </button>
@@ -922,10 +922,10 @@ export function AdminWorkspacePage() {
           {alertsQuery.isLoading ? (
             <SectionLoader label="Scanning open alerts…" />
           ) : (alertsQuery.data ?? []).length === 0 ? (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-center">
-              <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600" />
-              <p className="mt-2 text-sm font-bold text-emerald-900">No open alerts</p>
-              <p className="text-[11px] text-emerald-800">
+            <div className="rounded-2xl border border-line bg-tint/70 p-5 text-center">
+              <CheckCircle2 className="mx-auto h-8 w-8 text-brand" />
+              <p className="mt-2 text-sm font-bold text-ink">No open alerts</p>
+              <p className="text-[11px] text-brand">
                 Every restaurant replied, every leg has a rider and stock is healthy.
               </p>
             </div>
@@ -937,25 +937,25 @@ export function AdminWorkspacePage() {
               const highlighted = ageMinutes >= 10 && alert.status === 'OPEN';
               const severityClass =
                 alert.severity === 'CRITICAL' || alert.severity === 'HIGH'
-                  ? 'border-red-200 bg-red-50/70'
+                  ? 'border-error/30 bg-error-bg/70'
                   : alert.severity === 'MEDIUM'
-                    ? 'border-amber-200 bg-amber-50/70'
-                    : 'border-slate-200 bg-white';
+                    ? 'border-warn-ink/25 bg-warn-bg/70'
+                    : 'border-line bg-white';
               return (
                 <div
                   key={alert.id}
                   className={`rounded-2xl border p-3.5 space-y-2 ${
-                    highlighted ? 'ring-2 ring-red-300' : ''
+                    highlighted ? 'ring-2 ring-error/30' : ''
                   } ${severityClass}`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-extrabold text-slate-900">
+                      <p className="text-xs font-extrabold text-ink">
                         {alert.severity} • {alert.alert_type.replace(/_/g, ' ')} • {alert.title}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-slate-600">{alert.message}</p>
+                      <p className="mt-0.5 text-[11px] text-muted">{alert.message}</p>
                     </div>
-                    <span className="shrink-0 text-[10px] font-semibold text-slate-500">
+                    <span className="shrink-0 text-[10px] font-semibold text-muted">
                       {ageMinutes < 1 ? 'just now' : `${ageMinutes} min old`}
                     </span>
                   </div>
@@ -967,18 +967,18 @@ export function AdminWorkspacePage() {
                           setAlertNotes((prev) => ({ ...prev, [alert.id]: e.target.value }))
                         }
                         placeholder="Resolution note (what did you do?)"
-                        className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-1.5 text-xs"
+                        className="min-w-0 flex-1 rounded-xl border border-line px-3 py-1.5 text-xs"
                       />
                       <button
                         type="button"
                         onClick={() => void resolveAlert(alert.id)}
-                        className="shrink-0 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                        className="shrink-0 rounded-xl bg-cta px-3 py-1.5 text-xs font-bold text-white"
                       >
                         Resolve
                       </button>
                     </div>
                   ) : (
-                    <p className="rounded-lg bg-white/70 px-2.5 py-1.5 text-[11px] text-slate-600">
+                    <p className="rounded-lg bg-white/70 px-2.5 py-1.5 text-[11px] text-muted">
                       Resolved: {alert.resolution_note ?? '—'}
                     </p>
                   )}
@@ -997,19 +997,19 @@ export function AdminWorkspacePage() {
           {services.map((s) => (
             <div
               key={s.id}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white p-3.5"
             >
               <div className="min-w-0">
-                <p className="text-sm font-extrabold text-slate-900">{s.name}</p>
-                <p className="text-[11px] text-slate-500">{s.description}</p>
+                <p className="text-sm font-extrabold text-ink">{s.name}</p>
+                <p className="text-[11px] text-muted">{s.description}</p>
               </div>
               <button
                 type="button"
                 onClick={() => void toggleService(s)}
                 className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold ${
                   s.is_enabled_globally
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-200 text-slate-700'
+                    ? 'bg-cta text-white'
+                    : 'bg-tint text-ink'
                 }`}
               >
                 {s.is_enabled_globally ? 'Enabled' : 'Disabled'}
@@ -1025,9 +1025,9 @@ export function AdminWorkspacePage() {
             <SectionLoader label="Loading catalog…" />
           ) : null}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-              <h2 className="text-sm font-extrabold text-slate-900">Categories</h2>
-              <p className="text-[11px] text-slate-500">Create, enable/disable, or delete categories.</p>
+            <div className="space-y-3 rounded-2xl border border-line bg-white p-4">
+              <h2 className="text-sm font-extrabold text-ink">Categories</h2>
+              <p className="text-[11px] text-muted">Create, enable/disable, or delete categories.</p>
               <form onSubmit={createCategory} className="flex gap-2">
                 <input
                   type="text"
@@ -1035,25 +1035,25 @@ export function AdminWorkspacePage() {
                   value={categoryName}
                   onChange={(e) => setCategoryName(e.target.value)}
                   placeholder="New category name"
-                  className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="min-w-0 flex-1 rounded-xl border border-line px-3 py-2 text-xs"
                 />
-                <button type="submit" className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white">
+                <button type="submit" className="rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white">
                   Add
                 </button>
               </form>
               <div className="space-y-1.5 text-xs">
                 {(categoriesQuery.data ?? []).map((c) => (
-                  <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                  <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-tint px-3 py-2">
                     <div className="min-w-0">
-                      <p className="truncate font-bold text-slate-800">{c.name}</p>
-                      <p className="text-[10px] text-slate-500">{c.slug}</p>
+                      <p className="truncate font-bold text-ink">{c.name}</p>
+                      <p className="text-[10px] text-muted">{c.slug}</p>
                     </div>
                     <div className="flex shrink-0 gap-1">
                       <button
                         type="button"
                         onClick={() => void toggleCategoryActive(c.id, c.is_active)}
                         className={`rounded-lg px-2 py-1 text-[10px] font-bold ${
-                          c.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                          c.is_active ? 'bg-tint text-brand' : 'bg-tint text-muted'
                         }`}
                       >
                         {c.is_active ? 'Enabled' : 'Disabled'}
@@ -1061,7 +1061,7 @@ export function AdminWorkspacePage() {
                       <button
                         type="button"
                         onClick={() => void deleteCategory(c.id)}
-                        className="rounded-lg bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700"
+                        className="rounded-lg bg-error-bg px-2 py-1 text-[10px] font-bold text-error"
                       >
                         Delete
                       </button>
@@ -1071,9 +1071,9 @@ export function AdminWorkspacePage() {
               </div>
             </div>
 
-            <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-              <h2 className="text-sm font-extrabold text-slate-900">Brands</h2>
-              <p className="text-[11px] text-slate-500">Create, enable/disable, or delete brands.</p>
+            <div className="space-y-3 rounded-2xl border border-line bg-white p-4">
+              <h2 className="text-sm font-extrabold text-ink">Brands</h2>
+              <p className="text-[11px] text-muted">Create, enable/disable, or delete brands.</p>
               <form onSubmit={createBrand} className="flex gap-2">
                 <input
                   type="text"
@@ -1081,25 +1081,25 @@ export function AdminWorkspacePage() {
                   value={brandName}
                   onChange={(e) => setBrandName(e.target.value)}
                   placeholder="New brand name"
-                  className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="min-w-0 flex-1 rounded-xl border border-line px-3 py-2 text-xs"
                 />
-                <button type="submit" className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white">
+                <button type="submit" className="rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white">
                   Add
                 </button>
               </form>
               <div className="space-y-1.5 text-xs">
                 {(brandsQuery.data ?? []).map((b) => (
-                  <div key={b.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                  <div key={b.id} className="flex items-center justify-between gap-2 rounded-xl bg-tint px-3 py-2">
                     <div className="min-w-0">
-                      <p className="truncate font-bold text-slate-800">{b.name}</p>
-                      <p className="text-[10px] text-slate-500">{b.slug}</p>
+                      <p className="truncate font-bold text-ink">{b.name}</p>
+                      <p className="text-[10px] text-muted">{b.slug}</p>
                     </div>
                     <div className="flex shrink-0 gap-1">
                       <button
                         type="button"
                         onClick={() => void toggleBrandActive(b.id, b.is_active)}
                         className={`rounded-lg px-2 py-1 text-[10px] font-bold ${
-                          b.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                          b.is_active ? 'bg-tint text-brand' : 'bg-tint text-muted'
                         }`}
                       >
                         {b.is_active ? 'Enabled' : 'Disabled'}
@@ -1107,7 +1107,7 @@ export function AdminWorkspacePage() {
                       <button
                         type="button"
                         onClick={() => void deleteBrand(b.id)}
-                        className="rounded-lg bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700"
+                        className="rounded-lg bg-error-bg px-2 py-1 text-[10px] font-bold text-error"
                       >
                         Delete
                       </button>
@@ -1118,13 +1118,13 @@ export function AdminWorkspacePage() {
             </div>
           </div>
 
-          <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="space-y-3 rounded-2xl border border-line bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-extrabold text-slate-900">
+                <h2 className="text-sm font-extrabold text-ink">
                   All Products &amp; Items ({(productsQuery.data ?? []).length})
                 </h2>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-muted">
                   Edit name/price, enable or disable storefront visibility, or delete catalog items.
                 </p>
               </div>
@@ -1134,11 +1134,11 @@ export function AdminWorkspacePage() {
                   value={catalogSearch}
                   onChange={(e) => setCatalogSearch(e.target.value)}
                   placeholder="Search products or SKU..."
-                  className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+                  className="rounded-xl border border-line px-3 py-1.5 text-xs"
                 />
                 <Link
                   to="/inventory"
-                  className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                  className="rounded-xl bg-cta px-3 py-1.5 text-xs font-bold text-white"
                 >
                   + Add in Inventory
                 </Link>
@@ -1162,7 +1162,7 @@ export function AdminWorkspacePage() {
                   return (
                     <div
                       key={p.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-tint p-3 text-xs"
                     >
                       <div className="min-w-0 flex-1">
                         {isEditing ? (
@@ -1171,7 +1171,7 @@ export function AdminWorkspacePage() {
                               type="text"
                               value={editProdName}
                               onChange={(e) => setEditProdName(e.target.value)}
-                              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                              className="rounded-lg border border-line bg-white px-2 py-1 text-xs"
                             />
                             <input
                               type="number"
@@ -1180,36 +1180,36 @@ export function AdminWorkspacePage() {
                               value={editProdPriceInr}
                               onChange={(e) => setEditProdPriceInr(e.target.value)}
                               placeholder="Price ₹"
-                              className="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                              className="w-24 rounded-lg border border-line bg-white px-2 py-1 text-xs"
                             />
                             <button
                               type="button"
                               onClick={() =>
                                 void saveProductEdit(p.id, firstVar?.id, p.legacy_listing_id)
                               }
-                              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                              className="rounded-lg bg-cta px-2.5 py-1 text-[11px] font-bold text-white"
                             >
                               Save
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingProdId(null)}
-                              className="rounded-lg bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700"
+                              className="rounded-lg bg-tint px-2.5 py-1 text-[11px] font-bold text-ink"
                             >
                               Cancel
                             </button>
                           </div>
                         ) : (
                           <>
-                            <p className="font-extrabold text-slate-900">
+                            <p className="font-extrabold text-ink">
                               {p.name}{' '}
                               {firstVar ? (
-                                <span className="font-normal text-slate-500">
+                                <span className="font-normal text-muted">
                                   ({firstVar.package_size} • {firstVar.sku})
                                 </span>
                               ) : null}
                             </p>
-                            <p className="text-[11px] text-slate-500">
+                            <p className="text-[11px] text-muted">
                               {catObj?.name ?? 'Grocery Essentials'} •{' '}
                               {firstVar ? formatPaiseToInr(firstVar.selling_price_paise) : '—'}
                             </p>
@@ -1226,7 +1226,7 @@ export function AdminWorkspacePage() {
                               firstVar ? String((firstVar.selling_price_paise ?? 0) / 100) : '0',
                             );
                           }}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700"
+                          className="rounded-lg border border-line bg-white px-2.5 py-1 text-[10px] font-bold text-ink"
                         >
                           Edit
                         </button>
@@ -1236,7 +1236,7 @@ export function AdminWorkspacePage() {
                             void toggleProductActive(p.id, p.is_active, p.legacy_listing_id)
                           }
                           className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
-                            p.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
+                            p.is_active ? 'bg-tint text-brand' : 'bg-tint text-ink'
                           }`}
                         >
                           {p.is_active ? 'Enabled' : 'Disabled'}
@@ -1244,7 +1244,7 @@ export function AdminWorkspacePage() {
                         <button
                           type="button"
                           onClick={() => void deleteProduct(p.id, p.legacy_listing_id)}
-                          className="rounded-lg bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700"
+                          className="rounded-lg bg-error-bg px-2.5 py-1 text-[10px] font-bold text-error"
                         >
                           Delete
                         </button>
@@ -1255,12 +1255,12 @@ export function AdminWorkspacePage() {
             </div>
           </div>
 
-          <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="space-y-3 rounded-2xl border border-line bg-white p-4">
             <div>
-              <h2 className="text-sm font-extrabold text-slate-900">
+              <h2 className="text-sm font-extrabold text-ink">
                 All Storefront Items ({(listingsQuery.data ?? []).length})
               </h2>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-muted">
                 All seeded and live grocery/restaurant items visible to customers on Mana Oori.
               </p>
             </div>
@@ -1280,7 +1280,7 @@ export function AdminWorkspacePage() {
                   return (
                     <div
                       key={l.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-tint p-3 text-xs"
                     >
                       <div className="min-w-0 flex-1">
                         {isEditing ? (
@@ -1289,14 +1289,14 @@ export function AdminWorkspacePage() {
                               type="text"
                               value={editListingTitle}
                               onChange={(e) => setEditListingTitle(e.target.value)}
-                              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                              className="rounded-lg border border-line bg-white px-2 py-1 text-xs"
                             />
                             <input
                               type="text"
                               value={editListingCategory}
                               onChange={(e) => setEditListingCategory(e.target.value)}
                               placeholder="Category"
-                              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                              className="rounded-lg border border-line bg-white px-2 py-1 text-xs"
                             />
                             <input
                               type="number"
@@ -1304,30 +1304,30 @@ export function AdminWorkspacePage() {
                               step="0.01"
                               value={editListingPriceInr}
                               onChange={(e) => setEditListingPriceInr(e.target.value)}
-                              className="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                              className="w-24 rounded-lg border border-line bg-white px-2 py-1 text-xs"
                             />
                             <button
                               type="button"
                               onClick={() => void saveListingEdit(l.id)}
-                              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                              className="rounded-lg bg-cta px-2.5 py-1 text-[11px] font-bold text-white"
                             >
                               Save
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingListingId(null)}
-                              className="rounded-lg bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700"
+                              className="rounded-lg bg-tint px-2.5 py-1 text-[11px] font-bold text-ink"
                             >
                               Cancel
                             </button>
                           </div>
                         ) : (
                           <>
-                            <p className="font-extrabold text-slate-900">
+                            <p className="font-extrabold text-ink">
                               {l.title}{' '}
-                              <span className="font-normal text-slate-500">({l.unit_label})</span>
+                              <span className="font-normal text-muted">({l.unit_label})</span>
                             </p>
-                            <p className="text-[11px] text-slate-500">
+                            <p className="text-[11px] text-muted">
                               {l.category} • {formatPaiseToInr(l.price_paise)} • Stock: {l.stock_qty}
                               {shopObj?.name ? ` • ${shopObj.name}` : ''}
                             </p>
@@ -1343,7 +1343,7 @@ export function AdminWorkspacePage() {
                             setEditListingCategory(l.category);
                             setEditListingPriceInr(String((l.price_paise ?? 0) / 100));
                           }}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700"
+                          className="rounded-lg border border-line bg-white px-2.5 py-1 text-[10px] font-bold text-ink"
                         >
                           Edit
                         </button>
@@ -1351,7 +1351,7 @@ export function AdminWorkspacePage() {
                           type="button"
                           onClick={() => void toggleListingActive(l.id, l.is_available)}
                           className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
-                            l.is_available ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
+                            l.is_available ? 'bg-tint text-brand' : 'bg-tint text-ink'
                           }`}
                         >
                           {l.is_available ? 'Enabled' : 'Disabled'}
@@ -1359,7 +1359,7 @@ export function AdminWorkspacePage() {
                         <button
                           type="button"
                           onClick={() => void deleteListing(l.id)}
-                          className="rounded-lg bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700"
+                          className="rounded-lg bg-error-bg px-2.5 py-1 text-[10px] font-bold text-error"
                         >
                           Delete
                         </button>
@@ -1380,25 +1380,25 @@ export function AdminWorkspacePage() {
           {(ordersQuery.data ?? []).map((o) => (
             <div
               key={o.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white p-3.5 text-xs"
             >
               <div>
-                <p className="font-extrabold text-slate-900">
+                <p className="font-extrabold text-ink">
                   #{o.order_number} • {formatPaiseToInr(o.total_paise)}
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-muted">
                   {o.payment_method} ({o.payment_status}) • {new Date(o.created_at).toLocaleString('en-IN')}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                <span className="rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold text-brand">
                   {o.status}
                 </span>
                 {o.status === 'PENDING' ? (
                   <button
                     type="button"
                     onClick={() => void transitionAdminOrder(o.id, 'CONFIRMED')}
-                    className="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white"
+                    className="rounded-lg bg-cta px-2 py-1 text-[10px] font-bold text-white"
                   >
                     Confirm
                   </button>
@@ -1407,7 +1407,7 @@ export function AdminWorkspacePage() {
                   <button
                     type="button"
                     onClick={() => void transitionAdminOrder(o.id, 'PREPARING')}
-                    className="rounded-lg bg-indigo-600 px-2 py-1 text-[10px] font-bold text-white"
+                    className="rounded-lg bg-brand px-2 py-1 text-[10px] font-bold text-white"
                   >
                     Prepare
                   </button>
@@ -1416,7 +1416,7 @@ export function AdminWorkspacePage() {
                   <button
                     type="button"
                     onClick={() => void transitionAdminOrder(o.id, 'OUT_FOR_DELIVERY')}
-                    className="rounded-lg bg-sky-600 px-2 py-1 text-[10px] font-bold text-white"
+                    className="rounded-lg bg-brand px-2 py-1 text-[10px] font-bold text-white"
                   >
                     Dispatch
                   </button>
@@ -1425,7 +1425,7 @@ export function AdminWorkspacePage() {
                   <button
                     type="button"
                     onClick={() => void transitionAdminOrder(o.id, 'CANCELLED')}
-                    className="rounded-lg bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700"
+                    className="rounded-lg bg-error-bg px-2 py-1 text-[10px] font-bold text-error"
                   >
                     Cancel
                   </button>
@@ -1441,9 +1441,9 @@ export function AdminWorkspacePage() {
           {paymentConfigQuery.isLoading || bannersQuery.isLoading ? (
             <SectionLoader label="Loading platform settings…" />
           ) : null}
-          <form onSubmit={saveRadiusConfig} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-            <h2 className="text-sm font-extrabold text-slate-900">PostGIS Serviceability &amp; Platform Config</h2>
-            <p className="text-[11px] text-slate-500">
+          <form onSubmit={saveRadiusConfig} className="space-y-3 rounded-2xl border border-line bg-white p-4">
+            <h2 className="text-sm font-extrabold text-ink">PostGIS Serviceability &amp; Platform Config</h2>
+            <p className="text-[11px] text-muted">
               Configure the default <code>ST_DWithin</code> delivery radius (10 km = 10000 m).{' '}
               {capabilities.roles.includes('SUPER_ADMIN')
                 ? 'Super Admin config enabled.'
@@ -1457,58 +1457,58 @@ export function AdminWorkspacePage() {
                 disabled={!capabilities.roles.includes('SUPER_ADMIN')}
                 value={serviceRadiusMeters}
                 onChange={(e) => setServiceRadiusMeters(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-xs disabled:bg-slate-100"
+                className="rounded-xl border border-line px-3 py-2 text-xs disabled:bg-tint"
               />
               <button
                 type="submit"
                 disabled={!capabilities.roles.includes('SUPER_ADMIN')}
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+                className="rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
               >
                 Save Radius (m)
               </button>
             </div>
           </form>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
-            <h3 className="text-sm font-extrabold text-slate-900">Payment Methods Enable / Disable</h3>
-            <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3">
+          <div className="rounded-2xl border border-line bg-white p-4 space-y-2.5">
+            <h3 className="text-sm font-extrabold text-ink">Payment Methods Enable / Disable</h3>
+            <div className="flex items-center justify-between rounded-xl border border-line bg-tint p-3">
               <div>
-                <p className="text-xs font-bold text-slate-900">Cash on Delivery (COD)</p>
-                <p className="text-[11px] text-slate-500">Prevent new COD checkout orders when disabled (existing orders untouched).</p>
+                <p className="text-xs font-bold text-ink">Cash on Delivery (COD)</p>
+                <p className="text-[11px] text-muted">Prevent new COD checkout orders when disabled (existing orders untouched).</p>
               </div>
               <button
                 type="button"
                 onClick={() => void togglePaymentMethodSetting('cod_enabled')}
                 className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
                   paymentConfigQuery.data?.cod_enabled !== false
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-200 text-slate-700'
+                    ? 'bg-cta text-white'
+                    : 'bg-tint text-ink'
                 }`}
               >
                 {paymentConfigQuery.data?.cod_enabled !== false ? 'COD Enabled' : 'COD Disabled'}
               </button>
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3">
+            <div className="flex items-center justify-between rounded-xl border border-line bg-tint p-3">
               <div>
-                <p className="text-xs font-bold text-slate-900">UPI Deep Link &amp; QR Payments</p>
-                <p className="text-[11px] text-slate-500">Controls customer UPI intent and QR initiation options.</p>
+                <p className="text-xs font-bold text-ink">UPI Deep Link &amp; QR Payments</p>
+                <p className="text-[11px] text-muted">Controls customer UPI intent and QR initiation options.</p>
               </div>
               <button
                 type="button"
                 onClick={() => void togglePaymentMethodSetting('upi_enabled')}
                 className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
                   paymentConfigQuery.data?.upi_enabled !== false
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-200 text-slate-700'
+                    ? 'bg-cta text-white'
+                    : 'bg-tint text-ink'
                 }`}
               >
                 {paymentConfigQuery.data?.upi_enabled !== false ? 'UPI Enabled' : 'UPI Disabled'}
               </button>
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3">
+            <div className="flex items-center justify-between rounded-xl border border-line bg-tint p-3">
               <div>
-                <p className="text-xs font-bold text-slate-900">Automatic Rider Assignment</p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs font-bold text-ink">Automatic Rider Assignment</p>
+                <p className="text-[11px] text-muted">
                   When on, ready legs are offered to the free rider with the fewest active deliveries.
                 </p>
               </div>
@@ -1518,8 +1518,8 @@ export function AdminWorkspacePage() {
                 disabled={!capabilities.roles.includes('SUPER_ADMIN') && !capabilities.roles.includes('ADMIN')}
                 className={`rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-50 ${
                   paymentConfigQuery.data?.auto_assign_enabled
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-200 text-slate-700'
+                    ? 'bg-cta text-white'
+                    : 'bg-tint text-ink'
                 }`}
               >
                 {paymentConfigQuery.data?.auto_assign_enabled ? 'Auto-assign On' : 'Auto-assign Off'}
@@ -1527,32 +1527,32 @@ export function AdminWorkspacePage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-            <h3 className="text-sm font-extrabold text-slate-900">Home Banners (start / end dates)</h3>
+          <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
+            <h3 className="text-sm font-extrabold text-ink">Home Banners (start / end dates)</h3>
             <form onSubmit={createBanner} className="grid grid-cols-1 gap-2 sm:grid-cols-4">
               <input
                 required
                 value={bannerTitle}
                 onChange={(e) => setBannerTitle(e.target.value)}
                 placeholder="Banner title"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="rounded-xl border border-line px-3 py-2 text-xs"
               />
               <input
                 required
                 value={bannerImage}
                 onChange={(e) => setBannerImage(e.target.value)}
                 placeholder="Image URL"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="rounded-xl border border-line px-3 py-2 text-xs"
               />
               <input
                 value={bannerLink}
                 onChange={(e) => setBannerLink(e.target.value)}
                 placeholder="Link (optional)"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="rounded-xl border border-line px-3 py-2 text-xs"
               />
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white"
               >
                 <ImagePlus className="h-3.5 w-3.5" /> Schedule
               </button>
@@ -1561,11 +1561,11 @@ export function AdminWorkspacePage() {
               {(bannersQuery.data ?? []).map((banner) => (
                 <div
                   key={banner.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-line bg-tint p-2.5"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-slate-900">{banner.title}</p>
-                    <p className="text-[10px] text-slate-500">
+                    <p className="truncate text-xs font-bold text-ink">{banner.title}</p>
+                    <p className="text-[10px] text-muted">
                       {new Date(banner.starts_at).toLocaleDateString('en-IN')} →{' '}
                       {banner.ends_at ? new Date(banner.ends_at).toLocaleDateString('en-IN') : 'open'}
                     </p>
@@ -1576,8 +1576,8 @@ export function AdminWorkspacePage() {
                       onClick={() => void toggleBanner(banner)}
                       className={`rounded-lg px-2 py-1 text-[10px] font-bold ${
                         banner.is_active
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-slate-200 text-slate-700'
+                          ? 'bg-cta text-white'
+                          : 'bg-tint text-ink'
                       }`}
                     >
                       {banner.is_active ? 'Active' : 'Paused'}
@@ -1586,7 +1586,7 @@ export function AdminWorkspacePage() {
                       type="button"
                       onClick={() => void removeBanner(banner)}
                       aria-label={`Delete ${banner.title}`}
-                      className="rounded-lg border border-red-200 bg-red-50 p-1 text-red-700"
+                      className="rounded-lg border border-error/30 bg-error-bg p-1 text-error"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -1603,14 +1603,14 @@ export function AdminWorkspacePage() {
           {usersQuery.isLoading || rolesQuery.isLoading || assignmentsQuery.isLoading ? (
             <SectionLoader label="Loading users and roles…" />
           ) : null}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-            <h2 className="text-sm font-extrabold text-slate-900">Assign Staff / Multi-Role Access</h2>
+          <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
+            <h2 className="text-sm font-extrabold text-ink">Assign Staff / Multi-Role Access</h2>
             <form onSubmit={assignRole} className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <select
                 value={selectedUserId}
                 onChange={(e) => setSelectedUserId(e.target.value)}
                 required
-                className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="rounded-xl border border-line px-3 py-2 text-xs"
               >
                 <option value="">Select User</option>
                 {(usersQuery.data ?? []).map((u) => (
@@ -1623,7 +1623,7 @@ export function AdminWorkspacePage() {
                 value={selectedRoleId}
                 onChange={(e) => setSelectedRoleId(e.target.value)}
                 required
-                className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="rounded-xl border border-line px-3 py-2 text-xs"
               >
                 <option value="">Select Role</option>
                 {(rolesQuery.data ?? []).map((r) => (
@@ -1634,7 +1634,7 @@ export function AdminWorkspacePage() {
               </select>
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
+                className="inline-flex items-center justify-center gap-1 rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Assign Role
@@ -1648,16 +1648,16 @@ export function AdminWorkspacePage() {
               return (
                 <div
                   key={a.id}
-                  className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
+                  className="flex items-center justify-between rounded-2xl border border-line bg-white px-3.5 py-2.5 text-xs"
                 >
                   <div>
-                    <p className="font-bold text-slate-900">{roleObj?.code ?? 'ROLE'}</p>
-                    <p className="text-[11px] text-slate-500">User #{a.user_id.slice(0, 8)}</p>
+                    <p className="font-bold text-ink">{roleObj?.code ?? 'ROLE'}</p>
+                    <p className="text-[11px] text-muted">User #{a.user_id.slice(0, 8)}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => void revokeRole(a.id)}
-                    className="rounded-xl bg-rose-50 px-3 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
+                    className="rounded-xl bg-error-bg px-3 py-1 text-[11px] font-bold text-error hover:bg-error-bg"
                   >
                     Revoke
                   </button>
@@ -1672,15 +1672,15 @@ export function AdminWorkspacePage() {
         <div className="space-y-3">
           <form
             onSubmit={createCoupon}
-            className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-4"
+            className="grid grid-cols-1 gap-2 rounded-2xl border border-line bg-white p-4 sm:grid-cols-4"
           >
             <input
               type="text"
               required
               value={couponCode}
               onChange={(e) => setCouponCode(e.target.value)}
-              placeholder="Code (e.g. OORU25)"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs uppercase"
+              placeholder="Code"
+              className="rounded-xl border border-line px-3 py-2 text-xs uppercase"
             />
             <input
               type="text"
@@ -1688,7 +1688,7 @@ export function AdminWorkspacePage() {
               value={couponTitle}
               onChange={(e) => setCouponTitle(e.target.value)}
               placeholder="Title"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
             <input
               type="number"
@@ -1697,11 +1697,11 @@ export function AdminWorkspacePage() {
               value={couponValue}
               onChange={(e) => setCouponValue(e.target.value)}
               placeholder="Flat ₹"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             />
             <button
               type="submit"
-              className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
+              className="rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white"
             >
               Create Coupon
             </button>
@@ -1713,13 +1713,13 @@ export function AdminWorkspacePage() {
             {(couponsQuery.data ?? []).map((c) => (
               <div
                 key={c.id}
-                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3"
+                className="flex items-center justify-between rounded-2xl border border-line bg-white p-3"
               >
                 <div>
-                  <p className="text-xs font-extrabold text-slate-900">
+                  <p className="text-xs font-extrabold text-ink">
                     {c.code} — {c.title}
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-muted">
                     Min order {formatPaiseToInr(c.min_order_paise)}
                   </p>
                 </div>
@@ -1727,7 +1727,7 @@ export function AdminWorkspacePage() {
                   type="button"
                   onClick={() => void toggleCouponActive(c)}
                   className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                    c.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+                    c.is_active ? 'bg-tint text-brand' : 'bg-tint text-muted'
                   }`}
                 >
                   {c.is_active ? 'Active' : 'Inactive'}
@@ -1743,31 +1743,31 @@ export function AdminWorkspacePage() {
           {reportQuery.isLoading ? (
             <SectionLoader label="Loading business report…" />
           ) : null}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-            <h2 className="text-sm font-extrabold text-slate-900">Business Report</h2>
+          <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
+            <h2 className="text-sm font-extrabold text-ink">Business Report</h2>
             <div className="flex flex-wrap items-end gap-2">
-              <label className="text-[11px] font-bold text-slate-600">
+              <label className="text-[11px] font-bold text-muted">
                 From
                 <input
                   type="date"
                   value={reportFrom}
                   onChange={(e) => setReportFrom(e.target.value)}
-                  className="mt-1 block rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
+                  className="mt-1 block rounded-xl border border-line px-2.5 py-1.5 text-xs"
                 />
               </label>
-              <label className="text-[11px] font-bold text-slate-600">
+              <label className="text-[11px] font-bold text-muted">
                 To
                 <input
                   type="date"
                   value={reportTo}
                   onChange={(e) => setReportTo(e.target.value)}
-                  className="mt-1 block rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
+                  className="mt-1 block rounded-xl border border-line px-2.5 py-1.5 text-xs"
                 />
               </label>
               <button
                 type="button"
                 onClick={() => void reportQuery.refetch()}
-                className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white"
+                className="rounded-xl bg-cta px-3.5 py-2 text-xs font-bold text-white"
               >
                 Run report
               </button>
@@ -1775,7 +1775,7 @@ export function AdminWorkspacePage() {
                 type="button"
                 onClick={downloadReportCsv}
                 disabled={!reportQuery.data}
-                className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-700 disabled:opacity-50"
+                className="rounded-xl border border-line px-3.5 py-2 text-xs font-bold text-ink disabled:opacity-50"
               >
                 Export CSV
               </button>
@@ -1792,39 +1792,39 @@ export function AdminWorkspacePage() {
               ['Rider shortfall', formatPaiseToInr(reportQuery.data?.rider_cash?.shortfall_paise ?? 0)],
               ['Stock value', formatPaiseToInr(reportQuery.data?.stock_value_paise ?? 0)],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-2xl border border-slate-200 bg-white p-3">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</p>
-                <p className="mt-1 text-sm font-extrabold text-slate-900">{value}</p>
+              <div key={label} className="rounded-2xl border border-line bg-white p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-muted">{label}</p>
+                <p className="mt-1 text-sm font-extrabold text-ink">{value}</p>
               </div>
             ))}
           </div>
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
-              <h3 className="text-xs font-extrabold text-slate-900">Top products</h3>
+            <div className="rounded-2xl border border-line bg-white p-3.5">
+              <h3 className="text-xs font-extrabold text-ink">Top products</h3>
               <ul className="mt-2 space-y-1.5">
                 {(reportQuery.data?.top_products ?? []).map((p) => (
-                  <li key={p.title} className="flex justify-between text-[11px] text-slate-700">
+                  <li key={p.title} className="flex justify-between text-[11px] text-ink">
                     <span className="truncate">{p.title}</span>
                     <span className="font-bold">{formatPaiseToInr(p.sales_paise)}</span>
                   </li>
                 ))}
                 {(reportQuery.data?.top_products ?? []).length === 0 ? (
-                  <li className="text-[11px] text-slate-500">No delivered orders in this range.</li>
+                  <li className="text-[11px] text-muted">No delivered orders in this range.</li>
                 ) : null}
               </ul>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
-              <h3 className="text-xs font-extrabold text-slate-900">Bottom products</h3>
+            <div className="rounded-2xl border border-line bg-white p-3.5">
+              <h3 className="text-xs font-extrabold text-ink">Bottom products</h3>
               <ul className="mt-2 space-y-1.5">
                 {(reportQuery.data?.bottom_products ?? []).map((p) => (
-                  <li key={p.title} className="flex justify-between text-[11px] text-slate-700">
+                  <li key={p.title} className="flex justify-between text-[11px] text-ink">
                     <span className="truncate">{p.title}</span>
                     <span className="font-bold">{formatPaiseToInr(p.sales_paise)}</span>
                   </li>
                 ))}
                 {(reportQuery.data?.bottom_products ?? []).length === 0 ? (
-                  <li className="text-[11px] text-slate-500">Nothing to show yet.</li>
+                  <li className="text-[11px] text-muted">Nothing to show yet.</li>
                 ) : null}
               </ul>
             </div>
@@ -1840,15 +1840,15 @@ export function AdminWorkspacePage() {
           {(auditQuery.data ?? []).map((a) => (
             <div
               key={a.id}
-              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3 text-xs"
+              className="flex items-center justify-between rounded-2xl border border-line bg-white p-3 text-xs"
             >
               <div>
-                <p className="font-bold text-slate-900">{a.action}</p>
-                <p className="text-[11px] text-slate-500">
+                <p className="font-bold text-ink">{a.action}</p>
+                <p className="text-[11px] text-muted">
                   {a.entity_type} {a.entity_id ? `• ${a.entity_id}` : ''}
                 </p>
               </div>
-              <span className="text-[10px] text-slate-400">
+              <span className="text-[10px] text-muted/60">
                 {new Date(a.created_at).toLocaleString('en-IN')}
               </span>
             </div>

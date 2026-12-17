@@ -27,7 +27,7 @@ let mockCapabilities: UserCapabilities = computeCapabilitiesFromContext({
 
 let mockUser: { id: string; email: string } | null = {
   id: 'u-test-1',
-  email: 'staff@oorulo.in',
+  email: 'staff@manaoori.in',
 };
 
 const mockOpenAuthModal = vi.fn();
@@ -44,7 +44,7 @@ vi.mock('@/features/auth', async (importOriginal) => {
         id: mockUser?.id ?? 'u-test-1',
         full_name: 'Test Staff',
         phone: '9876543210',
-        email: mockUser?.email ?? 'staff@oorulo.in',
+        email: mockUser?.email ?? 'staff@manaoori.in',
         role: 'BUYER',
         preferred_town_id: null,
       },
@@ -96,7 +96,7 @@ function renderWithProviders(ui: React.ReactElement) {
 }
 
 function setRole(roles: OoruLoRoleCode[], profileRole = 'BUYER') {
-  mockUser = { id: 'u-test-1', email: 'staff@oorulo.in' };
+  mockUser = { id: 'u-test-1', email: 'staff@manaoori.in' };
   mockCapabilities = computeCapabilitiesFromContext({
     profileRole,
     adminTownIds: [],
@@ -110,7 +110,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('OoruLo Screens — Role-Based Access & Functionality', () => {
+describe('Mana Oori Screens — Role-Based Access & Functionality', () => {
   it('blocks standard CUSTOMER from all 6 staff workspaces', () => {
     setRole(['CUSTOMER']);
 
@@ -224,7 +224,7 @@ describe('OoruLo Screens — Role-Based Access & Functionality', () => {
     cleanup();
 
     renderWithProviders(<LegalPage />);
-    expect(screen.getByText(/OoruLo Terms & Privacy/i)).toBeInTheDocument();
+    expect(screen.getByText(/Mana Oori Terms & Privacy/i)).toBeInTheDocument();
   });
 
   it('supports manual barcode entry in BarcodeScannerModal', () => {
@@ -250,15 +250,15 @@ describe('OoruLo Screens — Role-Based Access & Functionality', () => {
     useCartStore.getState().clearCoupon();
     useCartStore.getState().addItem(
       {
-        id: 'template-oorulo',
+        id: 'template-mana-oori',
         townId: 't-1',
-        name: 'OoruLo Mart',
-        slug: 'oorulo-mart',
+        name: 'Mana Oori Mart',
+        slug: 'mana-oori-mart',
         minOrderPaise: 9900,
         deliveryFeePaise: 0,
         freeDeliveryAbovePaise: 19900,
         phoneWhatsapp: '919999999999',
-        upiId: 'oorulo@upi',
+        upiId: 'manaoori@upi',
       },
       {
         listingId: 'template-rice',

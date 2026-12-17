@@ -3,7 +3,7 @@ import { FoodMenuScreen } from '@/features/customer-flow/ui/FoodScreens';
 import { PageLoader } from '@/shared/ui/Spinner';
 
 /**
- * Food menu route. In the hub model every town has one Oorulo-owned kitchen,
+ * Food menu route. In the hub model every town has one Mana Oori-owned kitchen,
  * so the restaurant slug is resolved through the active town's hub.
  */
 export function RestaurantMenuPage() {

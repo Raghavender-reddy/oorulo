@@ -120,7 +120,7 @@ export function CartDrawer() {
     } else if ((code === 'OORU50' || code === 'OORU100') && totals.subtotalPaise >= 19900) {
       applyCoupon(code, 5000);
     } else {
-      setCouponError('Invalid code or minimum order ₹199 not met (try OORU50 / OORU10)');
+      setCouponError('Invalid code or minimum order ₹199 not met');
     }
     setValidatingCoupon(false);
   };
@@ -137,23 +137,23 @@ export function CartDrawer() {
           role="dialog"
           aria-modal="true"
           aria-label="Your Cart"
-          className="fixed inset-0 z-50 flex justify-end bg-slate-900/50"
+          className="fixed inset-0 z-50 flex justify-end bg-ink/50"
         >
-          <div className="flex h-full w-full max-w-md flex-col bg-[#f5faf7] shadow-2xl">
+          <div className="flex h-full w-full max-w-md flex-col bg-tint shadow-2xl">
             {/* Template A Header */}
-            <header className="flex items-center justify-between border-b border-slate-100 bg-white px-4 py-3.5 pt-[calc(0.875rem+env(safe-area-inset-top))]">
+            <header className="flex items-center justify-between border-b border-line bg-white px-4 py-3.5 pt-[calc(0.875rem+env(safe-area-inset-top))]">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
                   aria-label="Back from cart"
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-ink hover:bg-tint"
                 >
                   <ArrowLeft className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <div>
                   <h2 className="text-base font-extrabold text-[var(--color-brand)]">Your Cart</h2>
-                  <p className="text-[11px] font-medium text-slate-500">
+                  <p className="text-[11px] font-medium text-muted">
                     {totals.itemCount} {totals.itemCount === 1 ? 'item' : 'items'} • 15 MINS
                     delivery to {townName}
                   </p>
@@ -165,7 +165,7 @@ export function CartDrawer() {
                   type="button"
                   onClick={clearCart}
                   aria-label="Clear basket"
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-muted hover:bg-error-bg hover:text-error"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   Clear
@@ -175,33 +175,33 @@ export function CartDrawer() {
 
             {/* Mint Free Delivery Celebration Bar */}
             {items.length > 0 ? (
-              <div className="bg-[#d7f1e1] px-4 py-2 text-center text-[11px] font-bold text-[var(--color-brand)]">
+              <div className="bg-tint px-4 py-2 text-center text-[11px] font-bold text-[var(--color-brand)]">
                 {freeDeliveryUnlocked
-                  ? `🎉 You unlocked FREE Delivery! • ${formatPaiseToInr(4200 + storeDiscountPaise)} saved on this order`
+                  ? `You unlocked FREE Delivery! • ${formatPaiseToInr(4200 + storeDiscountPaise)} saved on this order`
                   : `Add ${formatPaiseToInr(remainingForFreePaise)} more to unlock FREE Delivery`}
               </div>
             ) : null}
 
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
               {items.length === 0 ? (
-                <div className="rounded-2xl border border-slate-200 bg-white py-16 text-center">
-                  <ShoppingBag className="mx-auto h-10 w-10 text-slate-300" aria-hidden="true" />
-                  <p className="mt-3 text-sm font-bold text-slate-800">Your cart is empty</p>
-                  <p className="mt-1 text-xs text-slate-500">
+                <div className="rounded-2xl border border-line bg-white py-16 text-center">
+                  <ShoppingBag className="mx-auto h-10 w-10 text-muted/60" aria-hidden="true" />
+                  <p className="mt-3 text-sm font-bold text-ink">Your cart is empty</p>
+                  <p className="mt-1 text-xs text-muted">
                     Add groceries or daily essentials for 15-minute delivery.
                   </p>
                 </div>
               ) : (
                 <>
                   {isRechecking ? (
-                    <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-[11px] font-medium text-slate-600">
+                    <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-[11px] font-medium text-muted">
                       <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                       Checking latest stock &amp; prices…
                     </div>
                   ) : null}
 
                   {recheckNotices.length > 0 ? (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                    <div className="rounded-xl border border-warn-ink/25 bg-warn-bg p-3 text-xs text-warn-ink">
                       <p className="flex items-center gap-1.5 font-semibold">
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         Basket updated from live store inventory
@@ -215,12 +215,12 @@ export function CartDrawer() {
                   ) : null}
 
                   {/* Cart Items Card */}
-                  <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-3.5">
+                  <div className="divide-y divide-line rounded-2xl border border-line bg-white px-3.5">
                     {items.map((item) => {
                       const approxMrp = Math.round(item.pricePaise * 1.25);
                       return (
                         <div key={item.listingId} className="flex items-center gap-3 py-3.5">
-                          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-slate-100 bg-white p-1">
+                          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-line bg-white p-1">
                             <img
                               src={resolveProductImageUrl(
                                 item.title,
@@ -233,12 +233,12 @@ export function CartDrawer() {
                           </div>
 
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-extrabold text-slate-900">
+                            <p className="truncate text-sm font-extrabold text-ink">
                               {item.title}
                             </p>
-                            <p className="text-xs font-medium text-slate-500">{item.unitLabel}</p>
+                            <p className="text-xs font-medium text-muted">{item.unitLabel}</p>
                             {item.unavailable ? (
-                              <span className="mt-1 inline-block rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                              <span className="mt-1 inline-block rounded bg-error-bg px-1.5 py-0.5 text-[10px] font-bold text-error">
                                 Out of stock
                               </span>
                             ) : null}
@@ -246,10 +246,10 @@ export function CartDrawer() {
 
                           <div className="flex shrink-0 flex-col items-end gap-1.5">
                             <div className="flex items-baseline gap-1.5">
-                              <span className="text-sm font-extrabold text-slate-900">
+                              <span className="text-sm font-extrabold text-ink">
                                 {formatPaiseToInr(item.pricePaise * item.qty)}
                               </span>
-                              <span className="text-[11px] text-slate-400 line-through">
+                              <span className="text-[11px] text-muted/60 line-through">
                                 {formatPaiseToInr(approxMrp * item.qty)}
                               </span>
                             </div>
@@ -286,7 +286,7 @@ export function CartDrawer() {
                   </div>
 
                   {/* Promo Coupon Validation Card */}
-                  <div className="space-y-2.5 rounded-2xl border border-dashed border-emerald-200 bg-white px-3.5 py-3 shadow-2xs">
+                  <div className="space-y-2.5 rounded-2xl border border-dashed border-line bg-white px-3.5 py-3 shadow-2xs">
                     {couponCode && multiSummary.discountPaise > 0 ? (
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-start gap-2.5">
@@ -295,13 +295,13 @@ export function CartDrawer() {
                             aria-hidden="true"
                           />
                           <div className="min-w-0">
-                            <p className="text-xs font-extrabold text-slate-900">
+                            <p className="text-xs font-extrabold text-ink">
                               {couponCode} applied! •{' '}
                               <span className="text-[var(--color-cta)]">
                                 Savings of {formatPaiseToInr(multiSummary.discountPaise)}
                               </span>
                             </p>
-                            <p className="text-[11px] text-slate-500">
+                            <p className="text-[11px] text-muted">
                               Validated against Mana Oori coupon rules
                             </p>
                           </div>
@@ -309,7 +309,7 @@ export function CartDrawer() {
                         <button
                           type="button"
                           onClick={clearCoupon}
-                          className="shrink-0 border-l border-dashed border-slate-200 pl-3 text-xs font-bold text-rose-600 hover:underline"
+                          className="shrink-0 border-l border-dashed border-line pl-3 text-xs font-bold text-error hover:underline"
                         >
                           Remove
                         </button>
@@ -321,8 +321,8 @@ export function CartDrawer() {
                             type="text"
                             value={promoInput}
                             onChange={(e) => setPromoInput(e.target.value)}
-                            placeholder="Coupon code (try OORU50 or OORU10)"
-                            className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs uppercase text-slate-900 focus:border-emerald-600 focus:outline-none"
+                            placeholder="Coupon code"
+                            className="min-w-0 flex-1 rounded-xl border border-line px-3 py-1.5 text-xs uppercase text-ink focus:border-brand focus:outline-none"
                           />
                           <button
                             type="submit"
@@ -333,25 +333,25 @@ export function CartDrawer() {
                           </button>
                         </div>
                         {couponError ? (
-                          <p className="text-[11px] font-medium text-rose-600">{couponError}</p>
+                          <p className="text-[11px] font-medium text-error">{couponError}</p>
                         ) : null}
                       </form>
                     )}
                   </div>
 
                   {/* Bill Summary Card */}
-                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-                    <h3 className="text-sm font-extrabold text-slate-900">Bill Summary</h3>
+                  <div className="rounded-2xl border border-line bg-white p-4 shadow-2xs">
+                    <h3 className="text-sm font-extrabold text-ink">Bill Summary</h3>
                     {multiSummary.fulfillmentGroups.length > 1 ? (
-                      <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                      <p className="mt-1 text-[11px] font-medium text-brand">
                         Multi-category order ({multiSummary.fulfillmentGroups.length} fulfillment groups)
                       </p>
                     ) : null}
-                    <div className="mt-3 space-y-2 text-xs text-slate-600">
+                    <div className="mt-3 space-y-2 text-xs text-muted">
                       <div className="flex justify-between">
                         <span>Item Total</span>
-                        <span className="font-semibold text-slate-900">
-                          <span className="mr-1.5 text-slate-400 line-through">
+                        <span className="font-semibold text-ink">
+                          <span className="mr-1.5 text-muted/60 line-through">
                             {formatPaiseToInr(totals.subtotalPaise + storeDiscountPaise)}
                           </span>
                           {formatPaiseToInr(totals.subtotalPaise)}
@@ -366,7 +366,7 @@ export function CartDrawer() {
                       {multiSummary.taxPaise > 0 ? (
                         <div className="flex justify-between">
                           <span>Estimated GST / Tax</span>
-                          <span className="font-semibold text-slate-900">
+                          <span className="font-semibold text-ink">
                             {formatPaiseToInr(multiSummary.taxPaise)}
                           </span>
                         </div>
@@ -384,7 +384,7 @@ export function CartDrawer() {
                         <span className="font-bold text-[var(--color-cta)]">
                           {freeDeliveryUnlocked ? (
                             <>
-                              <span className="mr-1 text-slate-400 line-through">₹42</span>FREE
+                              <span className="mr-1 text-muted/60 line-through">₹42</span>FREE
                             </>
                           ) : (
                             formatPaiseToInr(totals.deliveryFeePaise)
@@ -393,11 +393,11 @@ export function CartDrawer() {
                       </div>
                       <div className="flex justify-between">
                         <span>Handling Charge</span>
-                        <span className="font-semibold text-slate-900">
+                        <span className="font-semibold text-ink">
                           {formatPaiseToInr(handlingChargePaise)}
                         </span>
                       </div>
-                      <div className="flex justify-between border-t border-slate-100 pt-2.5 text-sm font-extrabold text-slate-900">
+                      <div className="flex justify-between border-t border-line pt-2.5 text-sm font-extrabold text-ink">
                         <span>Total to Pay</span>
                         <span>{formatPaiseToInr(finalPayablePaise)}</span>
                       </div>
@@ -405,13 +405,13 @@ export function CartDrawer() {
                   </div>
 
                   {!totals.minOrderMet && shop ? (
-                    <p className="rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
+                    <p className="rounded-xl bg-warn-bg px-3 py-2 text-[11px] font-medium text-warn-ink">
                       Minimum order for {shop.name} is {formatPaiseToInr(shop.minOrderPaise)}.
                     </p>
                   ) : null}
 
                   {hasUnavailableItem ? (
-                    <p className="rounded-xl bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700">
+                    <p className="rounded-xl bg-error-bg px-3 py-2 text-[11px] font-medium text-error">
                       Remove out-of-stock items before checking out.
                     </p>
                   ) : null}
@@ -420,7 +420,7 @@ export function CartDrawer() {
             </div>
 
             {shop && items.length > 0 ? (
-              <div className="border-t border-slate-200 bg-white p-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+              <div className="border-t border-line bg-white p-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
                 <button
                   type="button"
                   disabled={!totals.minOrderMet || hasUnavailableItem}
@@ -432,7 +432,7 @@ export function CartDrawer() {
                       {formatPaiseToInr(finalPayablePaise)} • {totals.itemCount}{' '}
                       {totals.itemCount === 1 ? 'ITEM' : 'ITEMS'} • VIEW BILL
                     </p>
-                    <p className="text-[11px] text-emerald-100">Delivering to {townName}</p>
+                    <p className="text-[11px] text-tint">Delivering to {townName}</p>
                   </div>
                   <span className="inline-flex items-center gap-1 text-sm font-extrabold">
                     Proceed to Pay <ArrowRight className="h-4 w-4" aria-hidden="true" />

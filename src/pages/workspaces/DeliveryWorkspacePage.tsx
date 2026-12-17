@@ -248,7 +248,7 @@ export function DeliveryWorkspacePage() {
             type="button"
             onClick={() => setTab('runs')}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-              tab === 'runs' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+              tab === 'runs' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
             }`}
           >
             <Truck className="h-3.5 w-3.5" />
@@ -259,7 +259,7 @@ export function DeliveryWorkspacePage() {
               type="button"
               onClick={() => setTab('dispatch')}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-                tab === 'dispatch' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+                tab === 'dispatch' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
               }`}
             >
               Dispatch &amp; Consolidate
@@ -269,7 +269,7 @@ export function DeliveryWorkspacePage() {
             type="button"
             onClick={() => setTab('history')}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-              tab === 'history' ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-700'
+              tab === 'history' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
             }`}
           >
             <ClipboardList className="h-3.5 w-3.5" />
@@ -282,7 +282,7 @@ export function DeliveryWorkspacePage() {
             <button
               type="button"
               onClick={() => void autoAssignReady()}
-              className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"
+              className="rounded-xl border border-line bg-tint px-3 py-2 text-xs font-bold text-brand"
             >
               Auto-assign ready legs
             </button>
@@ -291,7 +291,7 @@ export function DeliveryWorkspacePage() {
             type="button"
             onClick={() => void toggleAvailability()}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold ${
-              isAvailable ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-700'
+              isAvailable ? 'bg-tint text-brand' : 'bg-tint text-ink'
             }`}
           >
             <Power className="h-3.5 w-3.5" />
@@ -301,7 +301,7 @@ export function DeliveryWorkspacePage() {
       </div>
 
       {feedback ? (
-        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
           {feedback}
         </p>
       ) : null}
@@ -311,21 +311,21 @@ export function DeliveryWorkspacePage() {
           {runsQuery.isLoading ? (
             <SectionLoader label="Loading delivery runs…" />
           ) : activeRuns.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
-              <Truck className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
+            <div className="rounded-2xl border border-line bg-white p-6 text-center text-xs text-muted">
+              <Truck className="mx-auto mb-2 h-8 w-8 text-brand" />
               No delivery runs assigned yet.
             </div>
           ) : (
             activeRuns.map((run) => (
-              <div key={run.id} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+              <div key={run.id} className="space-y-3 rounded-2xl border border-line bg-white p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-extrabold text-slate-900">
+                  <p className="text-sm font-extrabold text-ink">
                     {run.run_number}{' '}
-                    <span className="ml-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
+                    <span className="ml-1 rounded-full bg-tint px-2 py-0.5 text-[10px] font-bold text-brand">
                       {run.run_mode}
                     </span>
                   </p>
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                  <span className="rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold text-brand">
                     {run.status}
                   </span>
                 </div>
@@ -336,19 +336,19 @@ export function DeliveryWorkspacePage() {
                     .map((stop) => (
                       <div
                         key={stop.id}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-line bg-tint p-2.5 text-xs"
                       >
                         <div className="min-w-0">
-                          <p className="font-bold text-slate-900">
+                          <p className="font-bold text-ink">
                             #{stop.stop_sequence} {stop.stop_type}: {stop.label}
                           </p>
-                          <p className="truncate text-[11px] text-slate-500">
+                          <p className="truncate text-[11px] text-muted">
                             <MapPin className="mr-1 inline h-3 w-3" />
                             {stop.address}
                           </p>
                         </div>
                         {stop.status === 'COMPLETED' ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-brand">
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             Done
                           </span>
@@ -356,7 +356,7 @@ export function DeliveryWorkspacePage() {
                           <button
                             type="button"
                             onClick={() => void completeStop(stop.id)}
-                            className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                            className="shrink-0 rounded-lg bg-cta px-2.5 py-1 text-[11px] font-bold text-white"
                           >
                             Complete
                           </button>
@@ -371,7 +371,7 @@ export function DeliveryWorkspacePage() {
                       <button
                         type="button"
                         onClick={() => void updateRunStatus(run.id, 'ACCEPTED')}
-                        className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                        className="rounded-xl bg-cta px-3 py-1.5 text-xs font-bold text-white"
                       >
                         Accept Run
                       </button>
@@ -380,7 +380,7 @@ export function DeliveryWorkspacePage() {
                         onClick={() =>
                           void updateRunStatus(run.id, 'CANCELLED', 'Rejected by delivery partner')
                         }
-                        className="rounded-xl bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700"
+                        className="rounded-xl bg-error-bg px-3 py-1.5 text-xs font-bold text-error"
                       >
                         Reject
                       </button>
@@ -390,7 +390,7 @@ export function DeliveryWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void updateRunStatus(run.id, 'IN_TRANSIT')}
-                      className="rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-bold text-white"
+                      className="rounded-xl bg-brand px-3 py-1.5 text-xs font-bold text-white"
                     >
                       Start Transit
                     </button>
@@ -403,14 +403,14 @@ export function DeliveryWorkspacePage() {
                           setCollectionRunId(run.id);
                           setCollectionNotes('');
                         }}
-                        className="rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
+                        className="rounded-xl bg-cta px-3 py-1.5 text-xs font-bold text-white"
                       >
                         Confirm Door Payment &amp; Complete
                       </button>
                       <button
                         type="button"
                         onClick={() => void reportFailedDelivery(run.id)}
-                        className="rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800"
+                        className="rounded-xl bg-warn-bg px-3 py-1.5 text-xs font-bold text-warn-ink"
                       >
                         Report Failed
                       </button>
@@ -420,16 +420,16 @@ export function DeliveryWorkspacePage() {
                     type="button"
                     disabled={sharingGps}
                     onClick={() => pingLiveLocation(run.id)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"
+                    className="inline-flex items-center gap-1 rounded-xl border border-line px-3 py-1.5 text-xs font-bold text-ink"
                   >
-                    <Navigation className="h-3.5 w-3.5 text-emerald-600" />
+                    <Navigation className="h-3.5 w-3.5 text-brand" />
                     {sharingGps ? 'Syncing GPS...' : 'Send Live GPS'}
                   </button>
                 </div>
 
                 {collectionRunId === run.id ? (
-                  <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
-                    <p className="font-bold text-emerald-900">Confirm Door Payment Collection (R-DEL-02 / R-PAY-01)</p>
+                  <div className="space-y-2 rounded-xl border border-line bg-tint/70 p-3 text-xs">
+                    <p className="font-bold text-ink">Confirm Door Payment Collection (R-DEL-02 / R-PAY-01)</p>
                     <div className="grid grid-cols-3 gap-1.5">
                       {(['COD_CASH', 'UPI_DOOR', 'PREPAID'] as const).map((m) => (
                         <button
@@ -438,8 +438,8 @@ export function DeliveryWorkspacePage() {
                           onClick={() => setCollectionMethod(m)}
                           className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold ${
                             collectionMethod === m
-                              ? 'border-emerald-700 bg-emerald-700 text-white'
-                              : 'border-slate-200 bg-white text-slate-700'
+                              ? 'border-brand bg-cta text-white'
+                              : 'border-line bg-white text-ink'
                           }`}
                         >
                           {m === 'COD_CASH' ? 'COD Cash' : m === 'UPI_DOOR' ? 'UPI at Door' : 'Prepaid'}
@@ -454,14 +454,14 @@ export function DeliveryWorkspacePage() {
                         placeholder="Amount collected (Rs)"
                         value={collectionAmountInr}
                         onChange={(e) => setCollectionAmountInr(e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
                       />
                       <input
                         type="text"
                         placeholder="UPI ref / note (optional)"
                         value={collectionNotes}
                         onChange={(e) => setCollectionNotes(e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
                       />
                     </div>
                     <div className="flex gap-2">
@@ -495,14 +495,14 @@ export function DeliveryWorkspacePage() {
                             void queryClient.invalidateQueries({ queryKey: ['delivery-ws', 'runs', user.id] });
                           })()
                         }
-                        className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
+                        className="rounded-lg bg-cta px-3 py-1.5 text-xs font-bold text-white"
                       >
                         Confirm &amp; Mark Delivered
                       </button>
                       <button
                         type="button"
                         onClick={() => setCollectionRunId(null)}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+                        className="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink"
                       >
                         Cancel
                       </button>
@@ -516,8 +516,8 @@ export function DeliveryWorkspacePage() {
       ) : null}
 
       {tab === 'dispatch' && isSupervisor ? (
-        <form onSubmit={handleAssignRun} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-          <h2 className="text-sm font-extrabold text-slate-900">Assign Separate / Consolidated Run</h2>
+        <form onSubmit={handleAssignRun} className="space-y-3 rounded-2xl border border-line bg-white p-4">
+          <h2 className="text-sm font-extrabold text-ink">Assign Separate / Consolidated Run</h2>
           {partnersQuery.isLoading || fulfillmentsQuery.isLoading ? (
             <SectionLoader label="Loading available partners and fulfillments…" className="border-0 p-2" />
           ) : null}
@@ -526,7 +526,7 @@ export function DeliveryWorkspacePage() {
               required
               value={dispatchPartnerId}
               onChange={(e) => setDispatchPartnerId(e.target.value)}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
             >
               <option value="">Select Available Partner</option>
               {(partnersQuery.data ?? []).map((p) => (
@@ -538,7 +538,7 @@ export function DeliveryWorkspacePage() {
             <select
               value={dispatchMode}
               onChange={(e) => setDispatchMode(e.target.value as 'SEPARATE' | 'CONSOLIDATED')}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold"
+              className="rounded-xl border border-line px-3 py-2 text-xs font-bold"
             >
               <option value="SEPARATE">SEPARATE (Single Fulfillment)</option>
               <option value="CONSOLIDATED">CONSOLIDATED (Multi-Stop)</option>
@@ -546,7 +546,7 @@ export function DeliveryWorkspacePage() {
           </div>
           <div className="space-y-1.5">
             {(fulfillmentsQuery.data ?? []).map((f) => (
-              <label key={f.id} className="flex items-center gap-2 rounded-xl border border-slate-100 p-2 text-xs">
+              <label key={f.id} className="flex items-center gap-2 rounded-xl border border-line p-2 text-xs">
                 <input
                   type="checkbox"
                   checked={selectedFulfillments.includes(f.id)}
@@ -562,7 +562,7 @@ export function DeliveryWorkspacePage() {
               </label>
             ))}
           </div>
-          <button type="submit" className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white">
+          <button type="submit" className="rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white">
             Assign Delivery Run
           </button>
         </form>
@@ -573,16 +573,16 @@ export function DeliveryWorkspacePage() {
           {runsQuery.isLoading ? (
             <SectionLoader label="Loading delivery history…" />
           ) : completedRuns.length === 0 ? (
-            <p className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
+            <p className="rounded-2xl border border-line bg-white p-5 text-xs text-muted">
               No completed delivery runs yet.
             </p>
           ) : (
             completedRuns.map((r) => (
-              <div key={r.id} className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-xs">
-                <span className="font-bold text-slate-900">
+              <div key={r.id} className="flex items-center justify-between rounded-2xl border border-line bg-white p-3.5 text-xs">
+                <span className="font-bold text-ink">
                   {r.run_number} ({r.run_mode})
                 </span>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                <span className="rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold text-brand">
                   COMPLETED
                 </span>
               </div>
