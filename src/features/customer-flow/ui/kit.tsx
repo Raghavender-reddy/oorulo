@@ -34,6 +34,8 @@ export interface StoreHeaderProps {
   readonly onSearch: () => void;
   readonly searchPlaceholder?: string;
   readonly hoursLabel?: string;
+  /** Shown instead of "Home, <town>" when the customer picked a place on the map. */
+  readonly placeLabel?: string | null;
 }
 
 export function StoreHeader({
@@ -42,6 +44,7 @@ export function StoreHeader({
   onSearch,
   searchPlaceholder = 'Search “rice”, “milk”, “biryani”',
   hoursLabel = '7am–7pm',
+  placeLabel = null,
 }: StoreHeaderProps) {
   return (
     <Header
@@ -53,7 +56,9 @@ export function StoreHeader({
           onClick={onLocationClick}
           className="inline-flex max-w-full items-center gap-1 text-left text-xs font-semibold text-white/90"
         >
-          <span className="truncate">Home, {town.name}</span>
+          <span className="truncate">
+            {placeLabel ? `Delivering to ${placeLabel}` : `Home, ${town.name}`}
+          </span>
           <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
         </button>
       }
