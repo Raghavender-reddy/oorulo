@@ -115,6 +115,7 @@ export function LocationCheckPage() {
         onCheckAgain={() => void checkLocation()}
         onNotify={() => setWaitlistOpen(true)}
         onPickPlace={() => setPhase('pick')}
+        onBrowse={startShopping}
       />
     );
   }
@@ -148,6 +149,8 @@ export function LocationCheckPage() {
       <LocDeniedScreen
         onOpenSettings={() => setPhase('intro')}
         onTryAgain={() => void checkLocation()}
+        onPickPlace={town ? () => setPhase('pick') : undefined}
+        onBrowse={startShopping}
       />
     );
   }
@@ -157,6 +160,7 @@ export function LocationCheckPage() {
       <LocGpsOffScreen
         onRetry={() => void checkLocation()}
         onPickPlace={town ? () => setPhase('pick') : undefined}
+        onBrowse={startShopping}
       />
     );
   }

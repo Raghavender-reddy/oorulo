@@ -6,6 +6,8 @@ export interface LocOutScreenProps {
   readonly onNotify: () => void;
   /** Order for someone in the town: choose their place on the map instead of GPS. */
   readonly onPickPlace?: () => void;
+  /** Let the customer look around; the area is checked again when they order. */
+  readonly onBrowse?: () => void;
 }
 
 /**
@@ -18,6 +20,7 @@ export function LocOutScreen({
   onCheckAgain,
   onNotify,
   onPickPlace,
+  onBrowse,
 }: LocOutScreenProps) {
   const radiusLabel = `${Number.isInteger(radiusKm ?? 5) ? (radiusKm ?? 5) : (radiusKm ?? 5).toFixed(1)} km`;
   const hubName = townName?.trim() || 'town';
@@ -103,6 +106,15 @@ export function LocOutScreen({
         >
           Tell me when you arrive
         </button>
+        {onBrowse ? (
+          <button
+            type="button"
+            onClick={onBrowse}
+            className="flex h-10 w-full items-center justify-center text-[13px] font-extrabold text-brand"
+          >
+            Just browse the store
+          </button>
+        ) : null}
       </div>
     </div>
   );

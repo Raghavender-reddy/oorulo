@@ -370,7 +370,9 @@ export function CheckoutModal({
         // cached or default location for the eligibility check.
         const deviceFix = await getFreshDeviceFix();
         if (!deviceFix.ok) {
-          setErrorMsg(deviceFix.message);
+          setErrorMsg(
+            `${deviceFix.message} Or choose “Ordering for someone else” and pin the delivery place on the map.`,
+          );
           return;
         }
         if (!isAcceptableAccuracy(deviceFix.value.accuracyM)) {

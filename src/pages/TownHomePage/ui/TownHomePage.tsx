@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ArrowLeft, MapPinPlus } from 'lucide-react';
 import { useEffect } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import type { Town } from '@/entities/town';
 import { CustomerFlow } from '@/features/customer-flow/ui/CustomerFlow';
 import { useTownContext } from '@/features/town-discovery';
@@ -15,8 +15,7 @@ export interface TownHomePageProps {
 
 export function TownHomePage({ townOverride }: TownHomePageProps = {}) {
   const { townSlug = '' } = useParams<{ townSlug: string }>();
-  const { selectTown, distanceKm, setWaitlistOpen, areaChecked, supabaseConfigured } =
-    useTownContext();
+  const { selectTown, distanceKm, setWaitlistOpen } = useTownContext();
 
   const townQuery = useQuery({
     queryKey: ['towns', 'by-slug', townSlug],
@@ -38,12 +37,6 @@ export function TownHomePage({ townOverride }: TownHomePageProps = {}) {
       selectTown(town, distanceKm);
     }
   }, [town, selectTown, distanceKm]);
-
-  // Nobody sees the store before the delivery-area check (GPS or a chosen place).
-  // Strict `=== false`: a context that does not report the flag never redirects.
-  if (supabaseConfigured && areaChecked === false) {
-    return <Navigate to="/location" replace />;
-  }
 
   if (!townOverride && townQuery.isLoading) {
     return <StorefrontSkeleton label="Loading town…" />;

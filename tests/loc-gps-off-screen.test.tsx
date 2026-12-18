@@ -141,8 +141,8 @@ describe('R_GpsOff — Mana Oori GPS-off screen', () => {
       'font-extrabold',
       'text-white',
     );
-    expect(screen.getAllByRole('button')).toHaveLength(1);
-    expect(screen.queryByText(/Browse/i)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Just browse the store' })).toBeInTheDocument();
 
     fireEvent.click(retry);
     expect(onRetry).toHaveBeenCalledTimes(1);
@@ -171,8 +171,8 @@ describe('R_GpsOff — Mana Oori GPS-off screen', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('Custom provider error')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /Browse/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('button', { name: 'Just browse the store' }),
+    ).toBeInTheDocument();
     expect(townState.resolveFromGps).toHaveBeenCalledTimes(1);
 
     townState.geoStatus = 'locating';

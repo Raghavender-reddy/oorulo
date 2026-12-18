@@ -2,13 +2,14 @@ export interface LocGpsOffScreenProps {
   readonly onRetry: () => void;
   /** Order for someone in the town: choose their place on the map instead of GPS. */
   readonly onPickPlace?: () => void;
+  readonly onBrowse?: () => void;
 }
 
 /**
  * R_GpsOff — Mana Oori GPS-off screen.
  * Tells the customer to switch on phone location and retry the delivery-area check.
  */
-export function LocGpsOffScreen({ onRetry, onPickPlace }: LocGpsOffScreenProps) {
+export function LocGpsOffScreen({ onRetry, onPickPlace, onBrowse }: LocGpsOffScreenProps) {
   return (
     <div className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink">
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3.5 p-7 text-center">
@@ -41,6 +42,15 @@ export function LocGpsOffScreen({ onRetry, onPickPlace }: LocGpsOffScreenProps) 
             className="flex h-10 w-full items-center justify-center text-[13px] font-extrabold text-brand"
           >
             Deliver to a place in the town
+          </button>
+        ) : null}
+        {onBrowse ? (
+          <button
+            type="button"
+            onClick={onBrowse}
+            className="flex h-10 w-full items-center justify-center text-[13px] font-extrabold text-brand"
+          >
+            Just browse the store
           </button>
         ) : null}
       </div>
