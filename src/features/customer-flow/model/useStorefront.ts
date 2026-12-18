@@ -25,7 +25,7 @@ export function isFoodListing(listing: NearbyListing): boolean {
 }
 
 /** A hub listing in the shape every customer screen already uses. */
-function toNearbyListing(listing: Listing, hub: Shop): NearbyListing {
+export function toNearbyListing(listing: Listing, hub: Shop & { is_hub?: boolean }): NearbyListing {
   return {
     ...listing,
     shop_name: hub.name,
@@ -46,6 +46,7 @@ function toNearbyListing(listing: Listing, hub: Shop): NearbyListing {
     shop_lat: hub.lat,
     shop_lng: hub.lng,
     distance_km: 0,
+    shop_is_hub: hub.is_hub,
   };
 }
 

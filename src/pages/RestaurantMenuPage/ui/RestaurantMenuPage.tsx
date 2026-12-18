@@ -1,3 +1,4 @@
+import { useParams } from 'react-router-dom';
 import { useTownContext } from '@/features/town-discovery';
 import { FoodMenuScreen } from '@/features/customer-flow/ui/FoodScreens';
 import { LoadingRegion, ProductRowSkeleton, Skeleton } from '@/shared/ui/Skeleton';
@@ -7,6 +8,7 @@ import { LoadingRegion, ProductRowSkeleton, Skeleton } from '@/shared/ui/Skeleto
  * so the restaurant slug is resolved through the active town's hub.
  */
 export function RestaurantMenuPage() {
+  const { restaurantSlug } = useParams<{ restaurantSlug: string }>();
   const { activeTown, launchedTowns, isLoadingTowns } = useTownContext();
   const town = activeTown ?? launchedTowns[0] ?? null;
 
@@ -41,5 +43,5 @@ export function RestaurantMenuPage() {
     );
   }
 
-  return <FoodMenuScreen town={town} />;
+  return <FoodMenuScreen town={town} restaurantSlug={restaurantSlug} />;
 }

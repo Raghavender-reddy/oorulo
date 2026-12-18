@@ -146,6 +146,10 @@ export function toCartItem(item: NearbyListing): Omit<CartItem, 'qty'> {
     unitLabel: item.unit_label,
     stockQty: item.stock_qty,
     imageUrl: resolveProductImageUrl(item.title, item.category, item.image_url),
+    // A dish from a partner restaurant is its own delivery leg, tagged with that restaurant.
+    ...(item.shop_is_hub === false
+      ? { serviceSlug: 'food', shopId: item.shop_id, shopName: item.shop_name }
+      : {}),
   };
 }
 
@@ -153,10 +157,18 @@ export function AddControl({
   item,
   onConflict,
   compact = false,
+  disabled = false,
+  disabledLabel,
+  tone = 'brand',
 }: {
   readonly item: NearbyListing;
   readonly onConflict?: (existingShopName: string) => void;
   readonly compact?: boolean;
+  /** For example a closed restaurant; the button shows `disabledLabel`. */
+  readonly disabled?: boolean;
+  readonly disabledLabel?: string;
+  /** Food dishes use the food purple; grocery never does. */
+  readonly tone?: 'brand' | 'food';
 }) {
   const items = useCartStore((state) => state.items);
   const cartShop = useCartStore((state) => state.shop);
@@ -164,8 +176,8 @@ export function AddControl({
   const updateQty = useCartStore((state) => state.updateQty);
 
   const shop = toCartShop(item);
-  const current = cartShop?.id === shop.id ? items.find((row) => row.listingId === item.id) : undefined;
-  const closed = !useServiceHours().open;
+  const current = cartShop ? items.find((row) => row.listingId === item.id) : undefined;
+  const closed = !useServiceHours().open || disabled;
   const outOfStock = item.listing_type === 'PRODUCT' && item.stock_qty <= 0;
   const atLimit = current ? current.qty >= item.stock_qty : false;
 
@@ -195,11 +207,13 @@ export function AddControl({
         const res = addItem(shop, toCartItem(item), 1);
         if (res.status === 'shop_conflict' && onConflict) onConflict(res.existingShopName);
       }}
-      className={`inline-flex items-center justify-center rounded-xl border border-brand bg-white font-extrabold text-brand disabled:border-line disabled:bg-disabled disabled:text-muted ${
+      className={`inline-flex items-center justify-center rounded-xl border bg-white font-extrabold disabled:border-line disabled:bg-disabled disabled:text-muted ${
+        tone === 'food' ? 'border-food text-food' : 'border-brand text-brand'
+      } ${
         compact ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3 text-xs'
       }`}
     >
-      {outOfStock ? 'OUT' : closed ? 'CLOSED' : 'ADD'}
+      {outOfStock ? 'OUT' : closed ? (disabledLabel ?? 'CLOSED') : 'ADD'}
     </button>
   );
 }

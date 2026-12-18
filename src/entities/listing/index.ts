@@ -44,6 +44,8 @@ export const NearbyListingSchema = ListingSchema.extend({
   shop_lat: z.number(),
   shop_lng: z.number(),
   distance_km: z.number().nonnegative(),
+  /** False for a partner shop (restaurant); undefined when the source does not say. */
+  shop_is_hub: z.boolean().optional(),
 });
 
 export type NearbyListing = z.infer<typeof NearbyListingSchema>;
