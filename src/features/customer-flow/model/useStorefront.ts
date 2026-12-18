@@ -81,7 +81,9 @@ export function useStorefront(town: Town): StorefrontData {
     (item) => !hub || item.shop_id === hub.id,
   );
   const template = buildTemplateListings(town, hub);
-  const listings = configured && hub ? live : mergeById(live, template);
+  // The bundled template catalogue is demo data. It is only used when the app runs without
+  // Supabase; a configured (live) app never shows it, so nobody can put fake items in a cart.
+  const listings = configured ? live : mergeById(live, template);
 
   const grocery = listings.filter((item) => !isFoodListing(item));
   const food = listings.filter(isFoodListing);
