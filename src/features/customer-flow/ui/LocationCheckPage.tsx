@@ -1,13 +1,12 @@
-import { MapPin, Navigation } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTownContext } from '@/features/town-discovery';
 import { LocAskScreen } from './LocAskScreen';
 import { LocDeniedScreen } from './LocDeniedScreen';
 import { LocFindScreen } from './LocFindScreen';
+import { LocGpsOffScreen } from './LocGpsOffScreen';
 import { LocOkScreen } from './LocOkScreen';
 import { LocOutScreen } from './LocOutScreen';
-import { PrimaryButton } from './kit';
 
 type Phase = 'intro' | 'locating' | 'inside' | 'outside' | 'denied' | 'gps_off';
 
@@ -20,7 +19,6 @@ export function LocationCheckPage() {
   const {
     resolveFromGps,
     geoStatus,
-    geoErrorMessage,
     radiusKm,
     activeTown,
     launchedTowns,
@@ -98,41 +96,9 @@ export function LocationCheckPage() {
     );
   }
 
-  return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-bg">
-      <div className="rounded-b-[26px] bg-brand px-5 pt-6 pb-8 text-white">
-        <p className="text-[11px] font-extrabold tracking-wide text-white/60 uppercase">
-          03 · Location check
-        </p>
-        <div className="mt-6 flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/12">
-            <MapPin className="h-5 w-5 text-gold" aria-hidden="true" />
-          </span>
-          <div>
-            <p className="text-[18px] font-extrabold">Mana Oori</p>
-            <p className="text-[11px] text-white/70">
-              {town ? `${town.name} hub · ${radiusKm ?? 5} km delivery` : 'Find your delivery hub'}
-            </p>
-          </div>
-        </div>
-      </div>
+  if (phase === 'gps_off') {
+    return <LocGpsOffScreen onRetry={() => void checkLocation()} />;
+  }
 
-      <div className="flex flex-1 flex-col justify-between px-5 py-6">
-        {phase === 'gps_off' ? (
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-warn-bg text-warn-ink">
-              <Navigation className="h-8 w-8" aria-hidden="true" />
-            </span>
-            <h1 className="mt-4 text-xl font-extrabold text-ink">GPS is turned off</h1>
-            <p className="mt-1.5 max-w-xs text-sm text-muted">
-              {geoErrorMessage ?? 'Switch on location on your phone, then retry.'}
-            </p>
-            <div className="mt-6 w-full space-y-2">
-              <PrimaryButton onClick={() => void checkLocation()}>Retry</PrimaryButton>
-            </div>
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
+  return null;
 }
