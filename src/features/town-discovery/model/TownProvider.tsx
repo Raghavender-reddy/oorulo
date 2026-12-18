@@ -10,7 +10,7 @@ import {
 import type { ResolveNearestTownResult, Town } from '@/entities/town';
 import { townRepository } from '@/shared/config/container';
 import { isSupabaseConfigured } from '@/shared/lib/supabase';
-import { useTownStore, type UserCoordinates } from './townStore';
+import { useTownStore, type DeliveryPin, type UserCoordinates } from './townStore';
 
 export type GeoDiscoveryStatus =
   | 'idle'
@@ -29,6 +29,8 @@ export interface TownContextValue {
   /** Delivery radius (km) reported by the server on the last GPS check. */
   readonly radiusKm: number | null;
   readonly userCoords: UserCoordinates | null;
+  /** Set when the customer picked a place in the town instead of using GPS. */
+  readonly deliveryPin: DeliveryPin | null;
   readonly geoStatus: GeoDiscoveryStatus;
   readonly geoErrorMessage: string | null;
   readonly isSwitcherOpen: boolean;
@@ -38,6 +40,9 @@ export interface TownContextValue {
   setWaitlistOpen: (open: boolean) => void;
   selectTown: (town: Town, distanceKm?: number | null) => void;
   resolveFromGps: () => Promise<ResolveNearestTownResult | null>;
+  /** Check a map pin against the hub radius; saves it as the delivery place when inside. */
+  confirmDeliveryPin: (lat: number, lng: number, label?: string | null) => Promise<'ok' | 'far' | 'error'>;
+  clearDeliveryPin: () => void;
   refetchTowns: () => Promise<void>;
 }
 
@@ -49,8 +54,15 @@ export interface TownProviderProps {
 
 export function TownProvider({ children }: TownProviderProps) {
   const configured = isSupabaseConfigured();
-  const { selectedTown, distanceKm, userCoords, setSelectedTown, setUserCoords } =
-    useTownStore();
+  const {
+    selectedTown,
+    distanceKm,
+    userCoords,
+    deliveryPin,
+    setDeliveryPin,
+    setSelectedTown,
+    setUserCoords,
+  } = useTownStore();
 
   const [geoStatus, setGeoStatus] = useState<GeoDiscoveryStatus>('idle');
   const [geoErrorMessage, setGeoErrorMessage] = useState<string | null>(null);
@@ -199,13 +211,54 @@ export function TownProvider({ children }: TownProviderProps) {
 
     if (payload.matched && payload.town) {
       setSelectedTown(payload.town, payload.distance_km);
+      setDeliveryPin(null);
       setGeoStatus('matched');
       return payload;
     }
 
     setGeoStatus('unmatched');
     return payload;
-  }, [configured, setSelectedTown, setUserCoords, townsQuery.data]);
+  }, [configured, setDeliveryPin, setSelectedTown, setUserCoords, townsQuery.data]);
+
+  const confirmDeliveryPin = useCallback(
+    async (lat: number, lng: number, label: string | null = null): Promise<'ok' | 'far' | 'error'> => {
+      setGeoErrorMessage(null);
+      // A map pin has no GPS accuracy; 0 tells the server this is a chosen place.
+      const result = await townRepository.checkEligibility(lat, lng, 0);
+      if (!result.ok) {
+        setGeoErrorMessage(result.error.message);
+        return 'error';
+      }
+      const eligibility = result.value;
+      setRadiusKm(eligibility.radius_m !== null ? eligibility.radius_m / 1000 : null);
+
+      const insideArea =
+        eligibility.eligible ||
+        eligibility.reason === 'outside_hours' ||
+        eligibility.reason === 'paused';
+      if (!insideArea) {
+        return eligibility.reason === 'outside_area' ? 'far' : 'error';
+      }
+
+      let towns: readonly Town[] = townsQuery.data ?? [];
+      if (towns.length === 0) {
+        const listed = await townRepository.listLaunchedTowns();
+        towns = listed.ok ? listed.value : [];
+      }
+      const town = towns[0] ?? null;
+      if (!town) {
+        setGeoErrorMessage('Mana Oori is not available in this town yet.');
+        return 'error';
+      }
+
+      setSelectedTown(town, null);
+      setDeliveryPin({ lat, lng, label });
+      return 'ok';
+    },
+    [setDeliveryPin, setSelectedTown, townsQuery.data],
+  );
+
+  const clearDeliveryPin = useCallback(() => setDeliveryPin(null), [setDeliveryPin]);
 
   const refetchTowns = useCallback(async () => {
     await townsQuery.refetch();
@@ -220,6 +273,7 @@ export function TownProvider({ children }: TownProviderProps) {
       distanceKm,
       radiusKm,
       userCoords,
+      deliveryPin,
       geoStatus,
       geoErrorMessage,
       isSwitcherOpen,
@@ -229,6 +283,8 @@ export function TownProvider({ children }: TownProviderProps) {
       setWaitlistOpen,
       selectTown,
       resolveFromGps,
+      confirmDeliveryPin,
+      clearDeliveryPin,
       refetchTowns,
     }),
     [
@@ -239,6 +295,7 @@ export function TownProvider({ children }: TownProviderProps) {
       distanceKm,
       radiusKm,
       userCoords,
+      deliveryPin,
       geoStatus,
       geoErrorMessage,
       isSwitcherOpen,
@@ -246,6 +303,8 @@ export function TownProvider({ children }: TownProviderProps) {
       configured,
       selectTown,
       resolveFromGps,
+      confirmDeliveryPin,
+      clearDeliveryPin,
       refetchTowns,
     ],
   );

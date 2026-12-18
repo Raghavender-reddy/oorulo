@@ -4,6 +4,8 @@ export interface LocOutScreenProps {
   readonly radiusKm?: number | null;
   readonly onCheckAgain: () => void;
   readonly onNotify: () => void;
+  /** Order for someone in the town: choose their place on the map instead of GPS. */
+  readonly onPickPlace?: () => void;
 }
 
 /**
@@ -15,6 +17,7 @@ export function LocOutScreen({
   radiusKm,
   onCheckAgain,
   onNotify,
+  onPickPlace,
 }: LocOutScreenProps) {
   const radiusLabel = `${Number.isInteger(radiusKm ?? 5) ? (radiusKm ?? 5) : (radiusKm ?? 5).toFixed(1)} km`;
   const hubName = townName?.trim() || 'town';
@@ -73,10 +76,23 @@ export function LocOutScreen({
       </div>
 
       <div className="flex flex-none flex-col gap-2 bg-white px-4 pt-2.5 pb-3.5 shadow-[0_-6px_18px_rgba(6,40,43,0.07)]">
+        {onPickPlace ? (
+          <button
+            type="button"
+            onClick={onPickPlace}
+            className="flex h-[54px] w-full flex-none items-center justify-center rounded-[18px] bg-brand text-[15px] leading-[normal] font-extrabold text-white"
+          >
+            Deliver to a place in {hubName}
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={onCheckAgain}
-          className="flex h-[54px] w-full flex-none items-center justify-center rounded-[18px] bg-brand text-[15px] leading-[normal] font-extrabold text-white"
+          className={
+            onPickPlace
+              ? 'flex h-10 w-full items-center justify-center text-[13px] leading-[normal] font-extrabold text-brand'
+              : 'flex h-[54px] w-full flex-none items-center justify-center rounded-[18px] bg-brand text-[15px] leading-[normal] font-extrabold text-white'
+          }
         >
           Check my location again
         </button>

@@ -158,15 +158,18 @@ export const CreateOrderV3InputSchema = z.object({
   paymentMethod: PaymentMethodSchema,
   deliveryAddress: z.string().trim().min(5, 'Please enter your full address'),
   buyerPhone: z.string().trim().min(10, 'Enter a valid 10-digit phone number').max(16),
-  deviceLat: z.number().min(-90).max(90),
-  deviceLng: z.number().min(-180).max(180),
-  deviceAccuracyM: z.number().nonnegative(),
+  // Null when the customer orders for someone else from outside the delivery area.
+  deviceLat: z.number().min(-90).max(90).nullable(),
+  deviceLng: z.number().min(-180).max(180).nullable(),
+  deviceAccuracyM: z.number().nonnegative().nullable(),
   dropLat: z.number().min(-90).max(90),
   dropLng: z.number().min(-180).max(180),
   addressId: z.string().uuid().optional(),
   serviceSlot: z.string().trim().max(120).optional(),
   notes: z.string().trim().max(400).optional(),
   couponCode: z.string().trim().max(40).optional(),
+  receiverName: z.string().trim().max(80).optional(),
+  receiverPhone: z.string().trim().max(16).optional(),
 });
 
 export type CreateOrderV3Input = z.infer<typeof CreateOrderV3InputSchema>;

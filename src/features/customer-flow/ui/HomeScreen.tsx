@@ -22,7 +22,7 @@ import {
 
 export function HomeScreen({ town }: { readonly town: Town }) {
   const navigate = useNavigate();
-  const { setSwitcherOpen } = useTownContext();
+  const { deliveryPin } = useTownContext();
   const store = useStorefront(town);
   const [conflict, setConflict] = useState<ShopConflictPrompt | null>(null);
 
@@ -43,7 +43,8 @@ export function HomeScreen({ town }: { readonly town: Town }) {
       <StoreHeader
         town={town}
         hoursLabel={closed ? 'Closed' : '7am–7pm'}
-        onLocationClick={() => setSwitcherOpen(true)}
+        placeLabel={deliveryPin ? (deliveryPin.label ?? `a place in ${town.name}`) : null}
+        onLocationClick={() => navigate('/location')}
         onSearch={() => navigate(`${base}?view=search`)}
       />
 
