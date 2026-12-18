@@ -7,25 +7,22 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  Clock,
   Copy,
   DoorOpen,
   ExternalLink,
   Hand,
   Loader2,
   Lock,
-  MapPin,
   MessageCircle,
   Phone,
   QrCode,
   ShieldCheck,
-  Trash2,
   Wallet,
   X,
   Zap,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { BuyerAddress, Order, PaymentMethod } from '@/entities/order';
 import { useAuth } from '@/features/auth';
@@ -43,6 +40,7 @@ import {
   notificationProvider,
   orderRepository,
   paymentGateway,
+  townRepository,
 } from '@/shared/config/container';
 import { getFreshDeviceFix } from '@/shared/lib/deviceLocation';
 import { formatPaiseToInr } from '@/shared/lib/format';
@@ -53,6 +51,12 @@ import {
   type PlatformConfig,
 } from '@/shared/lib/platformConfig';
 import { isSupabaseConfigured } from '@/shared/lib/supabase';
+import {
+  CheckoutAddressSection,
+  type AddressFormValues,
+  type AddressMode,
+  type PinStatus,
+} from './CheckoutAddressSection';
 
 const SERVICE_SLOTS = [
   'Today, 9:00 AM – 12:00 PM',
@@ -78,14 +82,12 @@ export interface CheckoutModalProps {
   readonly isOpen: boolean;
   readonly onClose: () => void;
   readonly onOrderPlaced?: (order: Order) => void;
-  readonly initialAddress?: { readonly addressLine: string; readonly phone: string };
 }
 
 export function CheckoutModal({
   isOpen,
   onClose,
   onOrderPlaced,
-  initialAddress,
 }: CheckoutModalProps) {
   const navigate = useNavigate();
   const { user, profile, capabilities, openAuthModal } = useAuth();
@@ -98,23 +100,25 @@ export function CheckoutModal({
   const [selectedUpiApp, setSelectedUpiApp] = useState<'gpay' | 'phonepe' | 'paytm'>('gpay');
   const [deliveryMode, setDeliveryMode] = useState<'express' | 'schedule'>('express');
   const [instruction, setInstruction] = useState<string>('leave-at-door');
-  const [editingAddress, setEditingAddress] = useState(!!initialAddress);
-  const [deliveryAddress, setDeliveryAddress] = useState(initialAddress?.addressLine ?? '');
-  const [addressTouched, setAddressTouched] = useState(!!initialAddress);
-  const [buyerPhone, setBuyerPhone] = useState(initialAddress?.phone ?? profile?.phone ?? '');
-  const [phoneTouched, setPhoneTouched] = useState(!!initialAddress);
+  // Address: saved ones are picked, a new one is typed once at checkout and saved as default.
   const [savedAddresses, setSavedAddresses] = useState<BuyerAddress[]>([]);
+  const [addressesLoaded, setAddressesLoaded] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
-  const [saveAddressChecked, setSaveAddressChecked] = useState(false);
-  // Ordering for someone else (for example parents in the town): the delivery place was
-  // picked on the map, so the customer's own GPS is not used.
+  const [addressMode, setAddressMode] = useState<AddressMode>('form');
+  // Ordering for someone else (for example parents in the town): the delivery place is
+  // pinned on the map, so the customer's own GPS is not used.
   const [forSomeoneElse, setForSomeoneElse] = useState(deliveryPin !== null);
-  useEffect(() => {
-    setForSomeoneElse(deliveryPin !== null);
-  }, [deliveryPin]);
-  const [receiverName, setReceiverName] = useState('');
-  const [receiverPhone, setReceiverPhone] = useState('');
-  const [addressLabel] = useState('Home');
+  const [form, setForm] = useState<AddressFormValues>({
+    house: '',
+    street: '',
+    landmark: '',
+    name: profile?.full_name ?? '',
+    phone: profile?.phone ?? '',
+  });
+  const [formPin, setFormPin] = useState<{ lat: number; lng: number } | null>(
+    deliveryPin ? { lat: deliveryPin.lat, lng: deliveryPin.lng } : null,
+  );
+  const [pinStatus, setPinStatus] = useState<PinStatus>('idle');
   const [serviceSlot, setServiceSlot] = useState(SERVICE_SLOTS[0] ?? 'Today, 9:00 AM – 12:00 PM');
   const [isSubmitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -151,10 +155,14 @@ export function CheckoutModal({
   }, [codEnabled, upiEnabled, paymentMethod]);
 
   useEffect(() => {
-    if (!phoneTouched && profile?.phone) {
-      setBuyerPhone(profile.phone);
+    if (profile?.phone || profile?.full_name) {
+      setForm((prev) => ({
+        ...prev,
+        name: prev.name || profile?.full_name || '',
+        phone: prev.phone || profile?.phone || '',
+      }));
     }
-  }, [profile?.phone, phoneTouched]);
+  }, [profile?.phone, profile?.full_name]);
 
   useEffect(() => {
     if (!isOpen || !user?.id) {
@@ -163,28 +171,62 @@ export function CheckoutModal({
 
     let active = true;
     void orderRepository.listSavedAddresses(user.id).then((res) => {
-      if (!active || !res.ok) {
+      if (!active) {
+        return;
+      }
+      setAddressesLoaded(true);
+      if (!res.ok) {
         return;
       }
       setSavedAddresses(res.value);
+      // The list is sorted default first, so the first row is the default address.
+      // Arriving from the map (deliveryPin) means a place for someone else: start a new address.
       const primary = res.value[0];
-      if (!primary) {
-        // First order: there is nothing to select, so show the address form.
-        setEditingAddress(true);
-      }
-      if (primary && !addressTouched) {
+      if (primary && deliveryPin === null) {
         setSelectedAddressId(primary.id);
-        setDeliveryAddress(primary.address_line);
-        if (!phoneTouched && primary.phone) {
-          setBuyerPhone(primary.phone);
-        }
+        setForSomeoneElse(Boolean(primary.receiver_name));
+        setAddressMode('summary');
+      } else {
+        setAddressMode('form');
       }
     });
 
     return () => {
       active = false;
     };
-  }, [isOpen, user?.id, addressTouched, phoneTouched]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, user?.id]);
+
+  // Check a pinned place for someone else against the delivery area (UX only; the server
+  // repeats this check when the order is placed).
+  useEffect(() => {
+    if (!isOpen || addressMode !== 'form' || !forSomeoneElse || !formPin || !isSupabaseConfigured()) {
+      setPinStatus('idle');
+      return;
+    }
+    let active = true;
+    setPinStatus('checking');
+    void townRepository.checkEligibility(formPin.lat, formPin.lng, 0).then((res) => {
+      if (!active) {
+        return;
+      }
+      if (!res.ok) {
+        setPinStatus('error');
+        return;
+      }
+      const e = res.value;
+      const inside = e.eligible || e.reason === 'outside_hours' || e.reason === 'paused';
+      setPinStatus(inside ? 'ok' : e.reason === 'outside_area' ? 'far' : 'error');
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, addressMode, forSomeoneElse, formPin]);
+
+  const selectedAddress = useMemo(
+    () => savedAddresses.find((addr) => addr.id === selectedAddressId) ?? null,
+    [savedAddresses, selectedAddressId],
+  );
 
   if (!isOpen) {
     return null;
@@ -195,26 +237,26 @@ export function CheckoutModal({
     setPlacedOrder(null);
     setCopiedUpi(false);
     setFlaggedPaid(false);
-    setSaveAddressChecked(false);
-    setSelectedAddressId(null);
     onClose();
   };
 
   const handleSelectSavedAddress = (addr: BuyerAddress) => {
-    setAddressTouched(true);
     setSelectedAddressId(addr.id);
-    setDeliveryAddress(addr.address_line);
-    if (addr.phone) {
-      setPhoneTouched(true);
-      setBuyerPhone(addr.phone);
-    }
-    setEditingAddress(false);
+    setForSomeoneElse(Boolean(addr.receiver_name));
+    setAddressMode('summary');
   };
 
   const handleDeleteSavedAddress = async (addressId: string) => {
     const res = await orderRepository.deleteAddress(addressId);
     if (res.ok) {
-      setSavedAddresses((prev) => prev.filter((a) => a.id !== addressId));
+      const remaining = savedAddresses.filter((a) => a.id !== addressId);
+      setSavedAddresses(remaining);
+      if (selectedAddressId === addressId) {
+        const next = remaining[0] ?? null;
+        setSelectedAddressId(next ? next.id : null);
+        setForSomeoneElse(Boolean(next?.receiver_name));
+        setAddressMode(next ? 'list' : 'form');
+      }
     }
   };
 
@@ -276,32 +318,54 @@ export function CheckoutModal({
 
     setErrorMsg(null);
 
-    const resolvedPhone = normalizePhone(buyerPhone || profile?.phone || '');
-    if (!isValidPhone(resolvedPhone)) {
-      setErrorMsg('Enter a valid 10-digit mobile number.');
-      return;
+    // Work out who the order is for and where it goes, from a saved address or the new form.
+    const usingSaved = addressMode !== 'form' && selectedAddress !== null;
+    const forOther = usingSaved ? Boolean(selectedAddress?.receiver_name) : forSomeoneElse;
+
+    let addressLine = '';
+    let landmark = '';
+    let contactName = '';
+    let contactPhone = '';
+    if (usingSaved && selectedAddress) {
+      addressLine = selectedAddress.address_line;
+      landmark = selectedAddress.landmark ?? '';
+      contactName = selectedAddress.receiver_name ?? '';
+      contactPhone = normalizePhone(selectedAddress.phone);
+    } else {
+      addressLine = [form.house.trim(), form.street.trim()].filter(Boolean).join(', ');
+      landmark = form.landmark.trim();
+      contactName = form.name.trim();
+      contactPhone = normalizePhone(form.phone);
+      if (form.house.trim().length === 0 || form.street.trim().length === 0) {
+        setErrorMsg('Enter the house / flat number and street.');
+        return;
+      }
     }
-    if (!isValidAddress(deliveryAddress)) {
+    if (!isValidAddress(addressLine)) {
       setErrorMsg('Enter your full delivery address.');
       return;
     }
+    if (!isValidPhone(contactPhone)) {
+      setErrorMsg(
+        forOther ? 'Enter the receiver’s 10-digit mobile number.' : 'Enter a valid 10-digit mobile number.',
+      );
+      return;
+    }
+    if (forOther && contactName.length < 2) {
+      setErrorMsg('Enter the name of the person receiving the order.');
+      return;
+    }
+    // The order phone is the customer's own number; the receiver's number is sent separately.
+    const resolvedPhone = forOther
+      ? normalizePhone(profile?.phone ?? '') || contactPhone
+      : contactPhone;
+    const deliveryAddress = landmark ? `${addressLine}, ${landmark}` : addressLine;
 
     setSubmitting(true);
     try {
       let fix: { lat: number; lng: number; accuracyM: number } | null = null;
-      let resolvedReceiverPhone = '';
 
-      if (forSomeoneElse) {
-        resolvedReceiverPhone = normalizePhone(receiverPhone);
-        if (receiverName.trim().length < 2) {
-          setErrorMsg('Enter the name of the person receiving the order.');
-          return;
-        }
-        if (!isValidPhone(resolvedReceiverPhone)) {
-          setErrorMsg('Enter the receiver’s 10-digit mobile number.');
-          return;
-        }
-      } else {
+      if (!forOther) {
         // SEC-05: ordering for yourself needs a fresh, high-accuracy fix; never reuse a
         // cached or default location for the eligibility check.
         const deviceFix = await getFreshDeviceFix();
@@ -318,23 +382,20 @@ export function CheckoutModal({
         fix = deviceFix.value;
       }
 
-      const chosenAddress = selectedAddressId
-        ? savedAddresses.find((addr) => addr.id === selectedAddressId)
-        : undefined;
       const savedDrop =
-        chosenAddress && isValidDropPoint(chosenAddress.lat, chosenAddress.lng)
-          ? { lat: chosenAddress.lat as number, lng: chosenAddress.lng as number }
+        usingSaved && selectedAddress && isValidDropPoint(selectedAddress.lat, selectedAddress.lng)
+          ? { lat: selectedAddress.lat as number, lng: selectedAddress.lng as number }
           : null;
-      const fallbackDrop = forSomeoneElse
-        ? deliveryPin
-          ? { lat: deliveryPin.lat, lng: deliveryPin.lng }
-          : null
-        : fix
-          ? { lat: fix.lat, lng: fix.lng }
-          : null;
+      const fallbackDrop = forOther ? formPin : fix ? { lat: fix.lat, lng: fix.lng } : null;
       const drop = savedDrop ?? fallbackDrop;
       if (!drop) {
-        setErrorMsg('Choose the delivery place on the map first.');
+        setErrorMsg(
+          forOther ? 'Pin the receiver’s house on the map first.' : 'Could not confirm your location.',
+        );
+        return;
+      }
+      if (forOther && !usingSaved && pinStatus === 'far') {
+        setErrorMsg('That place is outside our delivery area. Move the pin closer to the town.');
         return;
       }
 
@@ -353,11 +414,11 @@ export function CheckoutModal({
         deviceLat: fix ? fix.lat : null,
         deviceLng: fix ? fix.lng : null,
         deviceAccuracyM: fix ? fix.accuracyM : null,
-        receiverName: forSomeoneElse ? receiverName.trim() : undefined,
-        receiverPhone: forSomeoneElse ? resolvedReceiverPhone : undefined,
+        receiverName: forOther ? contactName : undefined,
+        receiverPhone: forOther ? contactPhone : undefined,
         dropLat: drop.lat,
         dropLng: drop.lng,
-        addressId: chosenAddress?.id,
+        addressId: usingSaved ? selectedAddress?.id : undefined,
         serviceSlot: deliveryMode === 'schedule' ? serviceSlot : undefined,
         notes: instruction || undefined,
       });
@@ -368,16 +429,30 @@ export function CheckoutModal({
         return;
       }
 
-      if (saveAddressChecked && user?.id) {
-        void orderRepository.saveAddress(user.id, {
-          label: addressLabel,
-          addressLine: deliveryAddress,
-          phone: resolvedPhone,
-          isDefault: savedAddresses.length === 0,
-          lat: drop.lat,
-          lng: drop.lng,
-          townId: shop.townId,
-        });
+      // A new address typed at checkout is saved once (no duplicates). The customer's own
+      // address becomes the default; a receiver's address never does.
+      if (!usingSaved && user?.id) {
+        const key = (v: string) => v.trim().toLowerCase().replace(/\s+/g, ' ');
+        const duplicate = savedAddresses.some(
+          (addr) =>
+            key(addr.address_line) === key(addressLine) &&
+            key(addr.landmark ?? '') === key(landmark) &&
+            normalizePhone(addr.phone) === contactPhone,
+        );
+        if (!duplicate) {
+          void orderRepository.saveAddress(user.id, {
+            label: forOther ? `For ${contactName}`.slice(0, 40) : 'Home',
+            addressLine,
+            landmark: landmark || undefined,
+            phone: contactPhone,
+            isDefault: !forOther,
+            lat: drop.lat,
+            lng: drop.lng,
+            townId: shop.townId,
+            receiverName: forOther ? contactName : undefined,
+            receiverPhone: forOther ? contactPhone : undefined,
+          });
+        }
       }
 
       const created = res.value;
@@ -659,118 +734,29 @@ export function CheckoutModal({
           onSubmit={(e) => void handleCheckout(e)}
           className="flex-1 space-y-3.5 overflow-y-auto p-4"
         >
-          {/* Address Card */}
-          <div className="rounded-2xl border border-line bg-white p-3.5 shadow-2xs">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-cta)]" aria-hidden="true" />
-                <div>
-                  <p className="text-xs font-extrabold text-ink">
-                    Home • {deliveryAddress}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-muted">
-                    {activeTown?.name ?? 'Green Park Colony'},{' '}
-                    {activeTown?.state ?? 'Telangana'} • Near Main Road
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingAddress((v) => !v)}
-                className="shrink-0 text-[11px] font-extrabold tracking-wide text-[var(--color-cta)] hover:underline"
-              >
-                {editingAddress ? 'DONE' : 'CHANGE'}
-              </button>
-            </div>
-
-            {editingAddress ? (
-              <div className="mt-3 space-y-2 border-t border-line pt-2.5">
-                {savedAddresses.length > 0 ? (
-                  <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-                    {savedAddresses.map((addr) => (
-                      <div
-                        key={addr.id}
-                        className="flex shrink-0 items-center gap-1 rounded-xl border border-line bg-bg px-2.5 py-1 text-[11px]"
-                      >
-                        <button type="button" onClick={() => handleSelectSavedAddress(addr)}>
-                          <span className="font-bold">{addr.label}: </span>
-                          <span className="text-muted">{addr.address_line}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteSavedAddress(addr.id)}
-                          aria-label={`Delete ${addr.label}`}
-                          className="text-muted hover:text-error"
-                        >
-                          <Trash2 className="h-3 w-3" aria-hidden="true" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-
-                <input
-                  type="text"
-                  required
-                  value={deliveryAddress}
-                  onChange={(e) => {
-                    setAddressTouched(true);
-                    setSelectedAddressId(null);
-                    setDeliveryAddress(e.target.value);
-                  }}
-                  placeholder="House/Flat, Street, Landmark"
-                  className="w-full rounded-xl border border-line px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
-                />
-                <input
-                  type="tel"
-                  required
-                  value={buyerPhone}
-                  onChange={(e) => {
-                    setPhoneTouched(true);
-                    setBuyerPhone(e.target.value);
-                  }}
-                  placeholder="10-digit mobile number"
-                  className="w-full rounded-xl border border-line px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
-                />
-              </div>
-            ) : null}
-
-            <label className="mt-2.5 flex items-center gap-2 border-t border-line pt-2 text-[12px] font-bold text-ink">
-              <input
-                type="checkbox"
-                checked={forSomeoneElse}
-                onChange={(e) => setForSomeoneElse(e.target.checked)}
-                disabled={deliveryPin === null && !forSomeoneElse}
-              />
-              I am ordering for someone else
-            </label>
-            {forSomeoneElse ? (
-              <div className="mt-2 space-y-2">
-                <input
-                  type="text"
-                  value={receiverName}
-                  onChange={(e) => setReceiverName(e.target.value)}
-                  placeholder="Receiver name"
-                  className="w-full rounded-xl border border-line px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
-                />
-                <input
-                  type="tel"
-                  value={receiverPhone}
-                  onChange={(e) => setReceiverPhone(e.target.value.replace(/\D/g, ''))}
-                  placeholder="Receiver 10-digit mobile number"
-                  className="w-full rounded-xl border border-line px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
-                />
-                <p className="m-0 text-[11px] text-muted">
-                  The rider will call the receiver. The receiver pays cash or UPI at the door.
-                </p>
-              </div>
-            ) : null}
-
-            <div className="mt-2.5 flex items-center gap-1.5 border-t border-line pt-2 text-[11px] text-muted">
-              <Clock className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-              Rider can reach in <span className="font-bold text-ink">15 mins</span>
-            </div>
-          </div>
+          {/* Address: pick a saved one, or add it once here */}
+          <CheckoutAddressSection
+            mode={addressMode}
+            onModeChange={setAddressMode}
+            saved={savedAddresses}
+            selected={selectedAddress}
+            onSelect={handleSelectSavedAddress}
+            onDelete={(id) => void handleDeleteSavedAddress(id)}
+            form={form}
+            onFormChange={setForm}
+            forSomeoneElse={forSomeoneElse}
+            onForSomeoneElseChange={setForSomeoneElse}
+            pin={formPin}
+            pinCenter={
+              formPin ?? (activeTown ? { lat: activeTown.lat, lng: activeTown.lng } : { lat: 16.5, lng: 77.5 })
+            }
+            pinStatus={pinStatus}
+            onPinChange={setFormPin}
+            hubName={activeTown?.name}
+          />
+          {!addressesLoaded && user ? (
+            <p className="m-0 text-[11px] text-muted">Loading your saved addresses…</p>
+          ) : null}
 
           {/* Express vs Schedule Later Cards */}
           <div className="grid grid-cols-2 gap-2.5">
@@ -794,7 +780,9 @@ export function CheckoutModal({
               </p>
               <p className="mt-0.5 text-[11px] font-medium text-muted">In 15 MINS</p>
               <p className="mt-1 text-[10px] font-bold text-[var(--color-cta)]">
-                FREE Delivery • Savings of ₹19
+                {totals.deliveryFeePaise === 0
+                  ? 'FREE delivery'
+                  : `Delivery ${formatPaiseToInr(totals.deliveryFeePaise)}`}
               </p>
             </button>
 

@@ -434,6 +434,8 @@ export class SupabaseOrderRepository implements IOrderRepository {
           lat: v.lat ?? null,
           lng: v.lng ?? null,
           town_id: v.townId ?? null,
+          receiver_name: v.receiverName || null,
+          receiver_phone: v.receiverPhone || null,
         })
         .select('*')
         .single();

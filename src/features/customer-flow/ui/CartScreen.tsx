@@ -193,7 +193,7 @@ export function CartScreen({ town }: { readonly town: Town }) {
             ? 'Store closed'
             : shortfallPaise > 0
               ? `Add ${formatPaiseToInr(shortfallPaise)} more to continue`
-              : 'Choose address →'}
+              : 'Continue to checkout →'}
         </PrimaryButton>
         <SecondaryButton onClick={goShopping}>Keep shopping</SecondaryButton>
       </div>

@@ -198,6 +198,8 @@ export const BuyerAddressSchema = z.object({
   lng: z.number().nullable().optional(),
   town_id: z.string().uuid().nullable().optional(),
   is_deliverable: z.boolean().optional(),
+  receiver_name: z.string().nullable().optional(),
+  receiver_phone: z.string().nullable().optional(),
   created_at: z.string().optional(),
   updated_at: z.string().optional(),
 });
@@ -213,6 +215,8 @@ export const CreateBuyerAddressInputSchema = z.object({
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
   townId: z.string().uuid().optional(),
+  receiverName: z.string().trim().max(80).optional(),
+  receiverPhone: z.string().trim().max(16).optional(),
 });
 
 export type CreateBuyerAddressInput = z.infer<typeof CreateBuyerAddressInputSchema>;
