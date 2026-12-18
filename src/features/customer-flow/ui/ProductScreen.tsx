@@ -5,6 +5,7 @@ import { useCartStore, type ShopConflictPrompt } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { LoadingRegion, ProductRowSkeleton, Skeleton } from '@/shared/ui/Skeleton';
+import { useServiceHours } from '../model/useServiceHours';
 import { useStorefront } from '../model/useStorefront';
 import {
   AddControl,
@@ -27,6 +28,7 @@ export function ProductScreen({
 }) {
   const navigate = useNavigate();
   const store = useStorefront(town);
+  const hours = useServiceHours();
   const [conflict, setConflict] = useState<ShopConflictPrompt | null>(null);
   const addItem = useCartStore((state) => state.addItem);
   const cartItems = useCartStore((state) => state.items);
@@ -157,7 +159,7 @@ export function ProductScreen({
           </div>
         ) : (
           <PrimaryButton
-            disabled={item.listing_type === 'PRODUCT' && item.stock_qty <= 0}
+            disabled={(item.listing_type === 'PRODUCT' && item.stock_qty <= 0) || !hours.open}
             onClick={() => {
               const res = addItem(toCartShop(item), toCartItem(item), 1);
               if (res.status === 'shop_conflict') {
@@ -167,7 +169,9 @@ export function ProductScreen({
           >
             {item.listing_type === 'PRODUCT' && item.stock_qty <= 0
               ? 'Out of stock'
-              : `Add to cart · ${formatPaiseToInr(item.price_paise)}`}
+              : !hours.open
+                ? `Closed · opens ${hours.opensAtLabel}`
+                : `Add to cart · ${formatPaiseToInr(item.price_paise)}`}
           </PrimaryButton>
         )}
       </div>

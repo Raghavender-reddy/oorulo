@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Town } from '@/entities/town';
 import type { ShopConflictPrompt } from '@/features/cart';
@@ -25,8 +25,43 @@ export function SearchScreen({ town }: { readonly town: Town }) {
   const [conflict, setConflict] = useState<ShopConflictPrompt | null>(null);
   const [requestState, setRequestState] = useState<string | null>(null);
 
+  const [rankedIds, setRankedIds] = useState<readonly string[]>([]);
+
   const normalized = query.trim().toLowerCase();
-  const results =
+
+  // Catalogue search from migration 011 (fuzzy match, keywords, barcode, SKU). It ranks the
+  // results; anything the server does not know still matches by name on this device.
+  useEffect(() => {
+    if (normalized.length < 2 || !isSupabaseConfigured()) {
+      setRankedIds([]);
+      return;
+    }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void getSupabaseClient()
+        .rpc('search_products', {
+          p_town_id: town.id,
+          p_query: query.trim(),
+          p_category_id: null,
+          p_limit: 30,
+        })
+        .then(({ data, error }) => {
+          if (!active || error || !Array.isArray(data)) {
+            return;
+          }
+          const ids = (data as { listing_id?: string | null }[])
+            .map((row) => row.listing_id)
+            .filter((id): id is string => typeof id === 'string');
+          setRankedIds(ids);
+        });
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [normalized, query, town.id]);
+
+  const localMatches =
     normalized.length > 0
       ? store.listings.filter((item) =>
           `${item.title} ${item.category} ${item.description ?? ''}`
@@ -34,6 +69,14 @@ export function SearchScreen({ town }: { readonly town: Town }) {
             .includes(normalized),
         )
       : [];
+  const byId = new Map(store.listings.map((item) => [item.id, item]));
+  const ranked = rankedIds
+    .map((id) => byId.get(id))
+    .filter((item): item is (typeof store.listings)[number] => item !== undefined);
+  const rankedSet = new Set(ranked.map((item) => item.id));
+  const results = normalized.length > 0
+    ? [...ranked, ...localMatches.filter((item) => !rankedSet.has(item.id))]
+    : [];
 
   const requestItem = async () => {
     if (normalized.length < 2) {

@@ -13,6 +13,7 @@ import {
 } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import { useServiceHours } from '../model/useServiceHours';
 import {
   Button,
   Header,
@@ -164,6 +165,7 @@ export function AddControl({
 
   const shop = toCartShop(item);
   const current = cartShop?.id === shop.id ? items.find((row) => row.listingId === item.id) : undefined;
+  const closed = !useServiceHours().open;
   const outOfStock = item.listing_type === 'PRODUCT' && item.stock_qty <= 0;
   const atLimit = current ? current.qty >= item.stock_qty : false;
 
@@ -187,7 +189,8 @@ export function AddControl({
   return (
     <button
       type="button"
-      disabled={outOfStock}
+      disabled={outOfStock || closed}
+      title={closed ? 'The store is closed now' : undefined}
       onClick={() => {
         const res = addItem(shop, toCartItem(item), 1);
         if (res.status === 'shop_conflict' && onConflict) onConflict(res.existingShopName);
@@ -196,7 +199,7 @@ export function AddControl({
         compact ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3 text-xs'
       }`}
     >
-      {outOfStock ? 'OUT' : 'ADD'}
+      {outOfStock ? 'OUT' : closed ? 'CLOSED' : 'ADD'}
     </button>
   );
 }

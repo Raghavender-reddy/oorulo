@@ -7,6 +7,7 @@ import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
 import { STOREFRONT_CATEGORIES } from '../model/storefrontCategories';
+import { useServiceHours } from '../model/useServiceHours';
 import { useStorefront } from '../model/useStorefront';
 import {
   buildConflictPrompt,
@@ -36,13 +37,14 @@ export function HomeScreen({ town }: { readonly town: Town }) {
   const veggieOffer =
     store.listings.find((item) => /tomato|vegetable|onion/i.test(item.title)) ?? riceOffer;
 
-  const closed = store.hub ? !store.hub.is_open : false;
+  const hours = useServiceHours();
+  const closed = (store.hub ? !store.hub.is_open : false) || !hours.open;
 
   return (
     <CustomerScreen>
       <StoreHeader
         town={town}
-        hoursLabel={closed ? 'Closed' : '7am–7pm'}
+        hoursLabel={closed ? 'Closed' : `${hours.opensAtLabel} – ${hours.closesAtLabel}`}
         placeLabel={
           deliveryPin
             ? (deliveryPin.label ?? `a place in ${town.name}`)
@@ -62,7 +64,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
 
         {closed ? (
           <div className="rounded-[14px] border border-warn-bg bg-warn-bg px-3 py-2.5 text-center text-[12px] font-extrabold text-warn-ink">
-            The store is closed for today. Orders open again at 7am.
+            The store is closed now. You can browse, and ordering opens at {hours.opensAtLabel}.
           </div>
         ) : null}
 
