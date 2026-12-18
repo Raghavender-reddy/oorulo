@@ -31,6 +31,8 @@ export interface TownContextValue {
   readonly userCoords: UserCoordinates | null;
   /** Set when the customer picked a place in the town instead of using GPS. */
   readonly deliveryPin: DeliveryPin | null;
+  /** The visitor has been through the delivery-area check (GPS or a chosen place). */
+  readonly areaChecked: boolean;
   readonly geoStatus: GeoDiscoveryStatus;
   readonly geoErrorMessage: string | null;
   readonly isSwitcherOpen: boolean;
@@ -59,6 +61,8 @@ export function TownProvider({ children }: TownProviderProps) {
     distanceKm,
     userCoords,
     deliveryPin,
+    areaChecked,
+    markAreaChecked,
     setDeliveryPin,
     setSelectedTown,
     setUserCoords,
@@ -212,13 +216,14 @@ export function TownProvider({ children }: TownProviderProps) {
     if (payload.matched && payload.town) {
       setSelectedTown(payload.town, payload.distance_km);
       setDeliveryPin(null);
+      markAreaChecked();
       setGeoStatus('matched');
       return payload;
     }
 
     setGeoStatus('unmatched');
     return payload;
-  }, [configured, setDeliveryPin, setSelectedTown, setUserCoords, townsQuery.data]);
+  }, [configured, markAreaChecked, setDeliveryPin, setSelectedTown, setUserCoords, townsQuery.data]);
 
   const confirmDeliveryPin = useCallback(
     async (lat: number, lng: number, label: string | null = null): Promise<'ok' | 'far' | 'error'> => {
@@ -253,9 +258,10 @@ export function TownProvider({ children }: TownProviderProps) {
 
       setSelectedTown(town, null);
       setDeliveryPin({ lat, lng, label });
+      markAreaChecked();
       return 'ok';
     },
-    [setDeliveryPin, setSelectedTown, townsQuery.data],
+    [markAreaChecked, setDeliveryPin, setSelectedTown, townsQuery.data],
   );
 
   const clearDeliveryPin = useCallback(() => setDeliveryPin(null), [setDeliveryPin]);
@@ -274,6 +280,7 @@ export function TownProvider({ children }: TownProviderProps) {
       radiusKm,
       userCoords,
       deliveryPin,
+      areaChecked,
       geoStatus,
       geoErrorMessage,
       isSwitcherOpen,
@@ -296,6 +303,7 @@ export function TownProvider({ children }: TownProviderProps) {
       radiusKm,
       userCoords,
       deliveryPin,
+      areaChecked,
       geoStatus,
       geoErrorMessage,
       isSwitcherOpen,
