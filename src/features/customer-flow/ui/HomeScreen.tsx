@@ -5,9 +5,9 @@ import type { ShopConflictPrompt } from '@/features/cart';
 import { useTownContext } from '@/features/town-discovery';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
-import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
 import { STOREFRONT_CATEGORIES } from '../model/storefrontCategories';
 import { useStorefront } from '../model/useStorefront';
+import { HomeLoadScreen } from './HomeLoadScreen';
 import {
   buildConflictPrompt,
   CartConflictGate,
@@ -37,6 +37,10 @@ export function HomeScreen({ town }: { readonly town: Town }) {
     store.listings.find((item) => /tomato|vegetable|onion/i.test(item.title)) ?? riceOffer;
 
   const closed = store.hub ? !store.hub.is_open : false;
+
+  if (store.isLoading) {
+    return <HomeLoadScreen />;
+  }
 
   return (
     <CustomerScreen>
@@ -166,9 +170,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
             Today’s savings
           </SectionTitle>
 
-          {store.isLoading ? (
-            <ProductRowSkeleton label="Loading today’s savings…" />
-          ) : savings.length > 0 ? (
+          {savings.length > 0 ? (
             <div className="rounded-2xl border border-line bg-white px-3">
               {savings.map((item) => (
                 <ProductRow

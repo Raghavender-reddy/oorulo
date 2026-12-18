@@ -4,10 +4,10 @@ import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { Town } from '@/entities/town';
 import { CustomerFlow } from '@/features/customer-flow/ui/CustomerFlow';
+import { HomeLoadScreen } from '@/features/customer-flow/ui/HomeLoadScreen';
 import { useTownContext } from '@/features/town-discovery';
 import { townRepository } from '@/shared/config/container';
 import { NotFoundError } from '@/shared/lib/result';
-import { StorefrontSkeleton } from '@/shared/ui/Skeleton';
 
 export interface TownHomePageProps {
   readonly townOverride?: Town;
@@ -39,7 +39,7 @@ export function TownHomePage({ townOverride }: TownHomePageProps = {}) {
   }, [town, selectTown, distanceKm]);
 
   if (!townOverride && townQuery.isLoading) {
-    return <StorefrontSkeleton label="Loading town…" />;
+    return <HomeLoadScreen />;
   }
 
   if ((!townOverride && townQuery.error) || !town) {
