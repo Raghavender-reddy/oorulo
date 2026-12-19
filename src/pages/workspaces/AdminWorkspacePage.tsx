@@ -696,12 +696,31 @@ export function AdminWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
   };
 
+  // Items that were ever ordered stay in order history, so "delete" hides them
+  // (soft delete) instead of removing the row.
+  const archiveListing = async (listingId: string) =>
+    client
+      .from('listings')
+      .update({ deleted_at: new Date().toISOString(), is_available: false })
+      .eq('id', listingId)
+      .select('id');
+
   const deleteProduct = async (prodId: string, legacyListingId: string | null) => {
     if (legacyListingId) {
-      await client.from('listings').delete().eq('id', legacyListingId);
+      const archived = await archiveListing(legacyListingId);
+      if (archived.error) {
+        setFeedback(archived.error.message);
+        return;
+      }
     }
     const { error } = await client.from('products').delete().eq('id', prodId);
-    setFeedback(error ? error.message : 'Product deleted from catalog.');
+    if (error) {
+      // Still referenced by old orders or stock records: switch it off instead.
+      const { error: offError } = await client.from('products').update({ is_active: false }).eq('id', prodId);
+      setFeedback(offError ? offError.message : 'Product removed from the store. It is kept for old orders.');
+    } else {
+      setFeedback('Product deleted from catalog.');
+    }
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
   };
@@ -734,9 +753,18 @@ export function AdminWorkspacePage() {
   };
 
   const deleteListing = async (listingId: string) => {
-    const { error } = await client.from('listings').delete().eq('id', listingId);
-    setFeedback(error ? error.message : 'Storefront item deleted.');
+    const { data, error } = await archiveListing(listingId);
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setFeedback(
+      !data || data.length === 0
+        ? 'You do not have permission to remove this item.'
+        : 'Item removed from the store. It is kept for old orders.',
+    );
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
+    void queryClient.invalidateQueries({ queryKey: ['storefront'] });
   };
 
   const saveRadiusConfig = async (e: FormEvent) => {
