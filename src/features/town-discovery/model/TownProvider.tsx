@@ -9,7 +9,8 @@ import {
 } from 'react';
 import type { ResolveNearestTownResult, Town } from '@/entities/town';
 import { townRepository } from '@/shared/config/container';
-import { isSupabaseConfigured } from '@/shared/lib/supabase';
+import { DEFAULT_PLATFORM_CONFIG } from '@/shared/lib/platformConfig';
+import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { useTownStore, type DeliveryPin, type UserCoordinates } from './townStore';
 
 export type GeoDiscoveryStatus =
@@ -83,7 +84,39 @@ export function TownProvider({ children }: TownProviderProps) {
       if (!result.ok) {
         throw result.error;
       }
-      return result.value;
+      const towns = result.value;
+      if (towns.length <= 1) return towns;
+
+      try {
+        const client = getSupabaseClient();
+        const [hubsRes, pilotRes] = await Promise.all([
+          client.from('shops').select('town_id').eq('is_hub', true).is('deleted_at', null),
+          client.from('platform_settings').select('value').eq('key', 'pilot_town_id').limit(1),
+        ]);
+        const hubTownIds = new Set(
+          ((hubsRes.data ?? []) as Array<{ town_id?: string }>)
+            .map((h) => h.town_id)
+            .filter((id): id is string => Boolean(id)),
+        );
+        const pilotRaw = Array.isArray(pilotRes.data)
+          ? (pilotRes.data[0] as { value?: unknown } | undefined)?.value
+          : undefined;
+        const pilotTownId =
+          typeof pilotRaw === 'string' && pilotRaw.trim().length > 0
+            ? pilotRaw.trim()
+            : DEFAULT_PLATFORM_CONFIG.pilotTownId;
+
+        return [...towns].sort((a, b) => {
+          const aHub = hubTownIds.has(a.id);
+          const bHub = hubTownIds.has(b.id);
+          if (aHub !== bHub) return aHub ? -1 : 1;
+          if (a.id === pilotTownId && b.id !== pilotTownId) return -1;
+          if (b.id === pilotTownId && a.id !== pilotTownId) return 1;
+          return a.name.localeCompare(b.name);
+        });
+      } catch {
+        return towns;
+      }
     },
   });
 

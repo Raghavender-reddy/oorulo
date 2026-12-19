@@ -33,6 +33,8 @@ function makeQueryBuilder(table: string) {
       return builder;
     },
     eq: () => builder,
+    in: () => builder,
+    is: () => builder,
     not: () => builder,
     gt: () => builder,
     lte: () => builder,

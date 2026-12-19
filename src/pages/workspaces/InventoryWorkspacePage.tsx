@@ -29,6 +29,7 @@ import { formatPaiseToInr } from '@/shared/lib/format';
 import { parseBulkProductCsv } from '@/shared/lib/inventory';
 import { CardListSkeleton, LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { Spinner } from '@/shared/ui/Spinner';
+import { useOperatingStorefronts } from '@/shared/lib/storefronts';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
@@ -218,7 +219,8 @@ interface StockCountItemRow {
 
 export function InventoryWorkspacePage() {
   const { user, capabilities } = useAuth();
-  const { activeTown, launchedTowns } = useTownContext();
+  const { activeTown } = useTownContext();
+  const { storefronts, currentStorefront } = useOperatingStorefronts();
   const client = getSupabaseClient();
   const queryClient = useQueryClient();
 
@@ -642,8 +644,8 @@ export function InventoryWorkspacePage() {
       });
     }
 
-    // Sync catalog product directly into the active/selected town storefront listings so customers see it right away
-    const resolvedTownId = targetTownId || activeTown?.id || launchedTowns[0]?.id || null;
+    // Sync catalog product directly into the operating storefront town so customers see it right away
+    const resolvedTownId = targetTownId || currentStorefront?.id || activeTown?.id || null;
     const { error: syncErr } = await client.rpc('sync_variant_to_storefront_listing', {
       p_product_id: prod.id,
       p_variant_id: variant.id,
@@ -1651,7 +1653,7 @@ export function InventoryWorkspacePage() {
                 <p className="text-[11px] text-muted">Only active Admin categories are listed.</p>
               </div>
 
-              {launchedTowns.length > 0 ? (
+              {storefronts.length > 0 ? (
                 <div className="space-y-1">
                   <label htmlFor="inv-storefront-town" className="block text-xs font-bold text-ink">
                     Storefront Town
@@ -1659,17 +1661,19 @@ export function InventoryWorkspacePage() {
                   <select
                     id="inv-storefront-town"
                     aria-label="Storefront Town"
-                    value={targetTownId || activeTown?.id || launchedTowns[0]?.id || ''}
+                    value={targetTownId || currentStorefront?.id || ''}
                     onChange={(e) => setTargetTownId(e.target.value)}
                     className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
                   >
-                    {launchedTowns.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
+                    {storefronts.map((sf) => (
+                      <option key={sf.id} value={sf.id} disabled={!sf.isOperating}>
+                        {sf.isOperating ? sf.name : `${sf.name} (Not operating)`}
                       </option>
                     ))}
                   </select>
-                  <p className="text-[11px] text-muted">Town store where this product appears.</p>
+                  <p className="text-[11px] text-muted">
+                    Operating storefront defaults first; inactive towns are disabled.
+                  </p>
                 </div>
               ) : null}
 

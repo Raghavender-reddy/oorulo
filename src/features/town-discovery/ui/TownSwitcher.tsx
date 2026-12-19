@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Town } from '@/entities/town';
 import { useAuth } from '@/features/auth';
 import { formatMetersToKm, formatPaiseToInr } from '@/shared/lib/format';
+import { useOperatingStorefronts } from '@/shared/lib/storefronts';
 import { useTownContext } from '../model/TownProvider';
 
 export function TownSwitcher() {
@@ -18,6 +19,7 @@ export function TownSwitcher() {
     selectTown,
     resolveFromGps,
   } = useTownContext();
+  const { storefronts } = useOperatingStorefronts();
 
   const handleSelectTown = (town: Town) => {
     selectTown(town);
@@ -92,39 +94,70 @@ export function TownSwitcher() {
             </button>
 
             <div className="mt-4 max-h-72 space-y-2 overflow-y-auto pr-0.5">
-              {launchedTowns.length === 0 ? (
+              {launchedTowns.length === 0 && storefronts.length === 0 ? (
                 <p className="rounded-xl border border-line bg-tint p-4 text-center text-sm text-muted">
                   No launched towns loaded yet.
                 </p>
               ) : (
-                launchedTowns.map((town) => {
-                  const isActive = activeTown?.id === town.id;
+                (storefronts.length > 0
+                  ? storefronts
+                  : launchedTowns.map((t) => ({
+                      id: t.id,
+                      name: t.name,
+                      slug: t.slug,
+                      state: t.state,
+                      isLaunched: t.is_launched,
+                      isOperating: true,
+                      hubName: null,
+                      hubOpen: null,
+                      town: t,
+                    }))
+                ).map((sf) => {
+                  const town = sf.town ?? launchedTowns.find((t) => t.id === sf.id) ?? null;
+                  const isActive = activeTown?.id === sf.id;
+                  const disabled = !sf.isOperating || !town;
                   return (
                     <button
-                      key={town.id}
+                      key={sf.id}
                       type="button"
-                      onClick={() => handleSelectTown(town)}
+                      disabled={disabled}
+                      onClick={() => {
+                        if (!disabled && town) handleSelectTown(town);
+                      }}
                       className={`flex w-full items-center justify-between rounded-xl border p-3.5 text-left transition ${
-                        isActive
-                          ? 'border-brand bg-tint/70'
-                          : 'border-line bg-white hover:border-line hover:bg-tint'
+                        disabled
+                          ? 'cursor-not-allowed border-line bg-bg opacity-55'
+                          : isActive
+                            ? 'border-brand bg-tint/70'
+                            : 'border-line bg-white hover:border-line hover:bg-tint'
                       }`}
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-ink">{town.name}</span>
+                          <span className="font-semibold text-ink">{sf.name}</span>
                           <span className="rounded-full bg-tint px-2 py-0.5 text-[11px] font-medium text-muted">
-                            {town.state}
+                            {sf.state}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              sf.isOperating
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-line text-muted'
+                            }`}
+                          >
+                            {sf.isOperating ? 'Operating' : 'Not operating'}
                           </span>
                         </div>
-                        <p className="mt-1 text-xs text-muted">
-                          {formatMetersToKm(town.default_search_radius_meters)} radius •{' '}
-                          {town.default_delivery_fee_paise === 0
-                            ? 'Free delivery'
-                            : `${formatPaiseToInr(town.default_delivery_fee_paise)} delivery`}
-                        </p>
+                        {town ? (
+                          <p className="mt-1 text-xs text-muted">
+                            {formatMetersToKm(town.default_search_radius_meters)} radius •{' '}
+                            {town.default_delivery_fee_paise === 0
+                              ? 'Free delivery'
+                              : `${formatPaiseToInr(town.default_delivery_fee_paise)} delivery`}
+                          </p>
+                        ) : null}
                       </div>
-                      {isActive ? (
+                      {isActive && !disabled ? (
                         <Check className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
                       ) : null}
                     </button>

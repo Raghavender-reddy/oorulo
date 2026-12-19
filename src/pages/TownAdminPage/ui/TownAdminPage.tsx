@@ -5,19 +5,19 @@ import { useAuth } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { analyticsTracker, shopRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { useOperatingStorefronts } from '@/shared/lib/storefronts';
 import { CardListSkeleton, StatCardsSkeleton } from '@/shared/ui/Skeleton';
 
 export function TownAdminPage() {
   const { user, openAuthModal } = useAuth();
-  const { launchedTowns, activeTown } = useTownContext();
+  const { activeTown } = useTownContext();
+  const { storefronts, currentStorefront } = useOperatingStorefronts();
   const queryClient = useQueryClient();
 
-  const [selectedTownId, setSelectedTownId] = useState(
-    activeTown?.id ?? launchedTowns[0]?.id ?? '',
-  );
+  const [selectedTownId, setSelectedTownId] = useState('');
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
-  const townId = selectedTownId || activeTown?.id || launchedTowns[0]?.id || '';
+  const townId = selectedTownId || currentStorefront?.id || activeTown?.id || '';
 
   const summaryQuery = useQuery({
     queryKey: ['admin', 'summary', townId, user?.id],
@@ -95,9 +95,11 @@ export function TownAdminPage() {
           onChange={(e) => setSelectedTownId(e.target.value)}
           className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink"
         >
-          {launchedTowns.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}, {t.state}
+          {storefronts.map((sf) => (
+            <option key={sf.id} value={sf.id} disabled={!sf.isOperating}>
+              {sf.isOperating
+                ? `${sf.name}, ${sf.state}`
+                : `${sf.name}, ${sf.state} (Not operating)`}
             </option>
           ))}
         </select>
