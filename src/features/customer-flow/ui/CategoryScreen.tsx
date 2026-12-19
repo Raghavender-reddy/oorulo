@@ -45,7 +45,8 @@ export function CategoryScreen({
     <CustomerScreen>
       <ScreenHeader title={title} subtitle="Fresh today" />
 
-      <div className="grid grid-cols-[84px_1fr]">
+      <div className={categories.length > 0 ? 'grid grid-cols-[84px_1fr]' : 'block'}>
+        {categories.length > 0 ? (
         <nav
           aria-label="Categories"
           className="no-scrollbar sticky top-0 h-[calc(100dvh-9rem)] self-start overflow-y-auto border-r border-line bg-white"
@@ -84,6 +85,7 @@ export function CategoryScreen({
             },
           )}
         </nav>
+        ) : null}
 
         <div className="min-w-0 p-3">
           <p className="m-0 mb-2 text-[12px] font-extrabold text-muted">

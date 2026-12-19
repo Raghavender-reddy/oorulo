@@ -140,6 +140,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
           ) : null}
         </div>
 
+        {categories.length > 0 ? (
         <section className="space-y-3">
           <SectionTitle>Categories</SectionTitle>
           <div className="grid grid-cols-4 gap-x-2.5 gap-y-3.5">
@@ -160,6 +161,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
             ))}
           </div>
         </section>
+        ) : null}
 
         <section className="space-y-2">
           <SectionTitle
