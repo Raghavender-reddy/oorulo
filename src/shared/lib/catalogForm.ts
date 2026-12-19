@@ -237,6 +237,7 @@ export interface GoLiveCatalogProductParams {
   readonly productId: string;
   readonly variantId?: string | null;
   readonly name: string;
+  readonly description?: string | null;
   readonly categoryId?: string | null;
   readonly categoryName?: string | null;
   readonly sellingPricePaise: number;
@@ -246,6 +247,7 @@ export interface GoLiveCatalogProductParams {
   readonly legacyListingId?: string | null;
   readonly imageUrl?: string | null;
   readonly townId?: string | null;
+  readonly hubId?: string | null;
   readonly availableQty?: number | null;
 }
 
@@ -253,10 +255,151 @@ export type GoLiveResult =
   | { readonly ok: true; readonly available: boolean; readonly message: string }
   | { readonly ok: false; readonly error: string };
 
+async function resolveHubIdForTown(
+  client: SupabaseClient,
+  townId?: string | null,
+  explicitHubId?: string | null,
+): Promise<string | null> {
+  if (explicitHubId) return explicitHubId;
+  if (!townId) return null;
+  const { data } = await client
+    .from('shops')
+    .select('id')
+    .eq('town_id', townId)
+    .eq('is_hub', true)
+    .is('deleted_at', null)
+    .limit(1);
+  const first = Array.isArray(data) ? (data[0] as { id?: string } | undefined) : null;
+  return first?.id ?? null;
+}
+
+export async function syncStorefrontListingRecord(params: {
+  readonly client: SupabaseClient;
+  readonly productId: string;
+  readonly variantId?: string | null;
+  readonly title: string;
+  readonly description?: string | null;
+  readonly categoryLabel: string;
+  readonly pricePaise: number;
+  readonly mrpPaise: number;
+  readonly unitLabel: string;
+  readonly imageUrl: string | null;
+  readonly isAvailable: boolean;
+  readonly stockQty?: number | null;
+  readonly legacyListingId?: string | null;
+  readonly townId?: string | null;
+  readonly hubId?: string | null;
+}): Promise<{ readonly listingId: string | null; readonly error: string | null }> {
+  const {
+    client,
+    productId,
+    variantId,
+    title,
+    description,
+    categoryLabel,
+    pricePaise,
+    mrpPaise,
+    unitLabel,
+    imageUrl,
+    isAvailable,
+    stockQty,
+    legacyListingId,
+    townId,
+    hubId,
+  } = params;
+
+  const effectiveMrpPaise = mrpPaise > 0 ? mrpPaise : pricePaise;
+  const resolvedHubId = await resolveHubIdForTown(client, townId, hubId);
+
+  let syncedListingId: string | null = legacyListingId ?? null;
+  let syncErrMsg: string | null = null;
+
+  if (variantId) {
+    const { data, error } = await client.rpc('sync_variant_to_storefront_listing', {
+      p_product_id: productId,
+      p_variant_id: variantId,
+      p_town_id: townId ?? null,
+      p_category: categoryLabel,
+      p_price_paise: pricePaise,
+      p_mrp_paise: effectiveMrpPaise,
+      p_image_url: imageUrl,
+    });
+    if (error) {
+      syncErrMsg = error.message;
+    } else if (typeof data === 'string' && data.length > 0) {
+      syncedListingId = data;
+    }
+  }
+
+  if (syncedListingId) {
+    const updatePayload: Record<string, unknown> = {
+      title,
+      description: description?.trim() || null,
+      category: categoryLabel,
+      price_paise: pricePaise,
+      mrp_paise: effectiveMrpPaise,
+      unit_label: unitLabel,
+      image_url: imageUrl,
+      is_available: isAvailable,
+    };
+    if (resolvedHubId) {
+      updatePayload.shop_id = resolvedHubId;
+    }
+    if (townId) {
+      updatePayload.town_id = townId;
+    }
+    if (stockQty !== null && stockQty !== undefined) {
+      updatePayload.stock_qty = stockQty;
+    }
+    const { error: updateErr } = await client
+      .from('listings')
+      .update(updatePayload)
+      .eq('id', syncedListingId);
+    if (updateErr) {
+      return { listingId: syncedListingId, error: updateErr.message };
+    }
+    return { listingId: syncedListingId, error: null };
+  }
+
+  if (resolvedHubId && townId) {
+    const { data: inserted, error: insertErr } = await client
+      .from('listings')
+      .insert({
+        shop_id: resolvedHubId,
+        town_id: townId,
+        listing_type: 'PRODUCT',
+        title,
+        description: description?.trim() || null,
+        category: categoryLabel,
+        price_paise: pricePaise,
+        mrp_paise: effectiveMrpPaise,
+        unit_label: unitLabel,
+        stock_qty: stockQty ?? 0,
+        image_url: imageUrl,
+        is_available: isAvailable,
+      })
+      .select('id')
+      .single();
+    const insertedId = (inserted as { id?: string } | null)?.id ?? null;
+    if (!insertErr && insertedId) {
+      await client
+        .from('products')
+        .update({ legacy_listing_id: insertedId })
+        .eq('id', productId);
+      return { listingId: insertedId, error: null };
+    }
+    if (insertErr) {
+      return { listingId: null, error: insertErr.message };
+    }
+  }
+
+  return { listingId: null, error: syncErrMsg };
+}
+
 /**
  * Ensures all publish prerequisites (active variant, pack unit, MRP >= price,
  * optional fallback product image row for legacy DB triggers, and storefront
- * listing sync) are satisfied before bringing a product live.
+ * listing sync onto the operating hub) are satisfied before bringing a product live.
  */
 export async function goLiveCatalogProduct(
   params: GoLiveCatalogProductParams,
@@ -266,6 +409,7 @@ export async function goLiveCatalogProduct(
     productId,
     variantId,
     name,
+    description,
     categoryId,
     categoryName,
     sellingPricePaise,
@@ -275,6 +419,7 @@ export async function goLiveCatalogProduct(
     legacyListingId,
     imageUrl,
     townId,
+    hubId,
     availableQty,
   } = params;
 
@@ -358,28 +503,31 @@ export async function goLiveCatalogProduct(
     }
   }
 
-  const resolvedCatLabel = categoryName?.trim() || 'General';
-  if (variantId) {
-    await client.rpc('sync_variant_to_storefront_listing', {
-      p_product_id: productId,
-      p_variant_id: variantId,
-      p_town_id: townId ?? null,
-      p_category: resolvedCatLabel,
-      p_price_paise: sellingPricePaise,
-      p_mrp_paise: effectiveMrpPaise,
-      p_image_url: resolvedImageUrl,
-    });
-  }
-
   const hasStock = availableQty === null || availableQty === undefined || availableQty > 0;
-  if (legacyListingId) {
-    await client
-      .from('listings')
-      .update({
-        is_available: hasStock,
-        ...(availableQty !== null && availableQty !== undefined ? { stock_qty: availableQty } : {}),
-      })
-      .eq('id', legacyListingId);
+  const resolvedCatLabel = categoryName?.trim() || 'General';
+  const syncRes = await syncStorefrontListingRecord({
+    client,
+    productId,
+    variantId,
+    title: name,
+    description,
+    categoryLabel: resolvedCatLabel,
+    pricePaise: sellingPricePaise,
+    mrpPaise: effectiveMrpPaise,
+    unitLabel: safePackSize,
+    imageUrl: resolvedImageUrl,
+    isAvailable: hasStock,
+    stockQty: availableQty,
+    legacyListingId,
+    townId,
+    hubId,
+  });
+
+  if (syncRes.error) {
+    return {
+      ok: false,
+      error: `Published in catalog, but storefront sync failed: ${syncRes.error}`,
+    };
   }
 
   if (!hasStock) {
@@ -409,6 +557,7 @@ export interface SaveCatalogProductEditParams {
   readonly previousMinThreshold?: number;
   readonly previousTargetLevel?: number;
   readonly townId?: string | null;
+  readonly hubId?: string | null;
   readonly availableQty?: number | null;
   readonly draft: CatalogProductDraft;
   readonly categories: readonly CatalogCategoryOption[];
@@ -434,6 +583,7 @@ export async function saveCatalogProductEdit(
     previousMinThreshold,
     previousTargetLevel,
     townId,
+    hubId,
     availableQty,
     draft,
     categories,
@@ -589,6 +739,7 @@ export async function saveCatalogProductEdit(
       productId,
       variantId,
       name: trimmedName,
+      description: draft.description.trim() || null,
       categoryId: draft.categoryId || null,
       categoryName,
       sellingPricePaise: sellingPaise,
@@ -598,16 +749,14 @@ export async function saveCatalogProductEdit(
       legacyListingId,
       imageUrl: cleanedImageUrl,
       townId,
+      hubId,
       availableQty,
     });
     if (!liveRes.ok) {
       return { ok: false, error: liveRes.error };
     }
     liveNotice = liveRes.message;
-  }
-
-  if (legacyListingId) {
-    const hasStock = availableQty === null || availableQty === undefined || availableQty > 0;
+  } else if (legacyListingId) {
     await client
       .from('listings')
       .update({
@@ -617,7 +766,7 @@ export async function saveCatalogProductEdit(
         mrp_paise: effectiveMrpPaise > 0 ? effectiveMrpPaise : sellingPaise,
         unit_label: formattedPackSize,
         image_url: cleanedImageUrl,
-        is_available: draft.isActive && hasStock,
+        is_available: false,
         ...(categoryName ? { category: categoryName } : {}),
       })
       .eq('id', legacyListingId);

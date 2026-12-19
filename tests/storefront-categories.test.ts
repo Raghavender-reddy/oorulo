@@ -23,6 +23,29 @@ describe('storefront categories from the database', () => {
     expect(matchesStorefrontCategory(item('Kurkure Masala', 'Snacks'), 'snacks', cats)).toBe(true);
   });
 
+  it('folds active child subcategories into parent storefront category matching', () => {
+    const cats = categoriesFromRows([
+      {
+        id: 'cat-snacks',
+        parent_id: null,
+        name: 'Snacks',
+        slug: 'snacks',
+        image_url: null,
+        match_terms: ['chips'],
+      },
+      {
+        id: 'cat-biscuits',
+        parent_id: 'cat-snacks',
+        name: 'Glucose Biscuits',
+        slug: 'glucose-biscuits',
+        image_url: null,
+        match_terms: ['parle'],
+      },
+    ]);
+    expect(cats.map((c) => c.id)).toEqual(['snacks']);
+    expect(matchesStorefrontCategory(item('Parle - G', 'Glucose Biscuits'), 'snacks', cats)).toBe(true);
+  });
+
   it('keeps grocery Snacks out of Food while classifying restaurant dishes as food', () => {
     expect(isFoodListing(item('Kurkure Masala', 'Snacks'))).toBe(false);
     expect(isFoodListing(item('Evening Snack Mix', 'Snacks'))).toBe(false);

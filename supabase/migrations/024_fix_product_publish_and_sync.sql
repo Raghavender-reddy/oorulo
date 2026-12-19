@@ -10,6 +10,21 @@
 --      publishing, restoring, or archiving products.
 -- ============================================================================
 
+-- 0. Ensure can_manage_catalog() exists even if earlier migrations ran selectively
+CREATE OR REPLACE FUNCTION public.can_manage_catalog()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT
+    public.is_super_admin()
+    OR EXISTS (SELECT 1 FROM public.town_admins WHERE user_id = auth.uid())
+    OR public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','CATALOG_MANAGER','INVENTORY_MANAGER','OPERATIONS_MANAGER']);
+$$;
+GRANT EXECUTE ON FUNCTION public.can_manage_catalog() TO authenticated;
+
 -- 1. Align catalog table policies with can_manage_catalog()
 DROP POLICY IF EXISTS "Catalog staff manage catalog" ON public.products;
 CREATE POLICY "Catalog staff manage catalog" ON public.products
@@ -306,3 +321,19 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.delete_product_safe(UUID, TEXT) TO authenticated;
+
+-- 5. Route storefront listing writes to catalog managers and move stranded hub products
+DROP POLICY IF EXISTS "Catalog RBAC manage listings" ON public.listings;
+CREATE POLICY "Catalog RBAC manage listings" ON public.listings
+  FOR ALL TO authenticated
+  USING (public.can_manage_catalog())
+  WITH CHECK (public.can_manage_catalog());
+
+UPDATE public.listings l
+SET shop_id = hub.id,
+    updated_at = now()
+FROM public.products p
+JOIN public.shops hub ON hub.is_hub = true AND hub.deleted_at IS NULL
+WHERE p.legacy_listing_id = l.id
+  AND l.town_id = hub.town_id
+  AND l.shop_id <> hub.id;

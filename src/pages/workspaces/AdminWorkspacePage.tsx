@@ -292,7 +292,7 @@ export function AdminWorkspacePage() {
       const { data, error } = await client
         .from('listings')
         .select(
-          'id, title, description, category, price_paise, mrp_paise, unit_label, stock_qty, image_url, is_available, shop:shops(name)',
+          'id, shop_id, town_id, listing_type, title, description, category, price_paise, mrp_paise, unit_label, stock_qty, image_url, is_available, shop:shops(id, name, is_hub)',
         )
         .is('deleted_at', null)
         .order('created_at', { ascending: false })
@@ -300,6 +300,9 @@ export function AdminWorkspacePage() {
       if (error) throw error;
       return (data ?? []) as Array<{
         id: string;
+        shop_id?: string | null;
+        town_id?: string | null;
+        listing_type?: string | null;
         title: string;
         description?: string | null;
         category: string;
@@ -309,7 +312,10 @@ export function AdminWorkspacePage() {
         stock_qty: number;
         image_url?: string | null;
         is_available: boolean;
-        shop?: { name?: string } | Array<{ name?: string }> | null;
+        shop?:
+          | { id?: string; name?: string; is_hub?: boolean }
+          | Array<{ id?: string; name?: string; is_hub?: boolean }>
+          | null;
       }>;
     },
   });
@@ -779,6 +785,7 @@ export function AdminWorkspacePage() {
         productId: p.id,
         variantId: firstVar?.id,
         name: p.name,
+        description: p.description,
         categoryId: resolvedCategoryId || null,
         categoryName: catObj?.name ?? null,
         sellingPricePaise: firstVar?.selling_price_paise ?? 0,
@@ -788,6 +795,7 @@ export function AdminWorkspacePage() {
         legacyListingId: p.legacy_listing_id,
         imageUrl: primaryImage,
         townId: currentStorefront?.id ?? activeTown?.id ?? null,
+        hubId: currentStorefront?.hubId ?? null,
         availableQty,
       });
       if (!res.ok) {
@@ -830,6 +838,7 @@ export function AdminWorkspacePage() {
       existingImageId: primaryImageId,
       existingBarcodeId: firstBarcodeId,
       townId: currentStorefront?.id ?? activeTown?.id ?? null,
+      hubId: currentStorefront?.hubId ?? null,
       availableQty,
       draft: editProdDraft,
       categories: categoriesQuery.data ?? [],
@@ -845,6 +854,24 @@ export function AdminWorkspacePage() {
     setEditingProdId(null);
     setEditProdDraft(null);
     setFeedback(res.message);
+    invalidateAdminCatalog();
+  };
+
+  const moveListingToHub = async (listingId: string, stockQty: number) => {
+    if (!currentStorefront?.hubId) return;
+    const { error } = await client
+      .from('listings')
+      .update({
+        shop_id: currentStorefront.hubId,
+        town_id: currentStorefront.id,
+        is_available: stockQty > 0,
+      })
+      .eq('id', listingId);
+    setFeedback(
+      error
+        ? error.message
+        : `Moved listing to ${currentStorefront.hubName ?? currentStorefront.name}.`,
+    );
     invalidateAdminCatalog();
   };
 
@@ -1739,6 +1766,13 @@ export function AdminWorkspacePage() {
                               >
                                 {l.is_available ? 'Live' : 'Disabled'}
                               </span>
+                              {l.listing_type === 'PRODUCT' &&
+                              shopObj?.is_hub === false &&
+                              currentStorefront?.hubId ? (
+                                <span className="rounded-full bg-warn-bg px-2 py-0.5 text-[10px] font-bold text-warn-ink">
+                                  Wrong shop ({shopObj.name ?? 'Non-hub'})
+                                </span>
+                              ) : null}
                             </div>
                             <p className="text-[11px] text-muted">
                               {l.category} • {formatPaiseToInr(l.price_paise)}
@@ -1751,6 +1785,17 @@ export function AdminWorkspacePage() {
                           </div>
                         </div>
                         <div className="flex shrink-0 gap-1.5">
+                          {l.listing_type === 'PRODUCT' &&
+                          shopObj?.is_hub === false &&
+                          currentStorefront?.hubId ? (
+                            <button
+                              type="button"
+                              onClick={() => void moveListingToHub(l.id, l.stock_qty)}
+                              className="rounded-lg bg-cta px-2.5 py-1 text-[10px] font-bold text-white"
+                            >
+                              Move to Hub
+                            </button>
+                          ) : null}
                           <button
                             type="button"
                             onClick={() => {

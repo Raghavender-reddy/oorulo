@@ -33,6 +33,7 @@ import {
   goLiveCatalogProduct,
   parsePackageSize,
   saveCatalogProductEdit,
+  syncStorefrontListingRecord,
   type CatalogProductDraft,
 } from '@/shared/lib/catalogForm';
 import { formatPaiseToInr } from '@/shared/lib/format';
@@ -423,6 +424,53 @@ export function InventoryWorkspacePage() {
     setFeedback('Compressed WebP image uploaded.');
   };
 
+  const activeCategories = categoriesQuery.data ?? [];
+  const resolvedCategory =
+    activeCategories.find((c) => c.id === selectedCategoryId) ?? activeCategories[0] ?? null;
+  const resolvedTownId = targetTownId || currentStorefront?.id || activeTown?.id || null;
+  const targetStorefront =
+    storefronts.find((sf) => sf.id === resolvedTownId) ?? currentStorefront;
+  const resolvedHubId = targetStorefront?.hubId ?? currentStorefront?.hubId ?? null;
+
+  const invalidateCatalogCaches = () => {
+    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
+    void queryClient.invalidateQueries({ queryKey: ['storefront-listings'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
+  };
+
+  const syncVariantStockToStorefront = async (variantId: string, nextStockQty: number) => {
+    const row = (inventoryQuery.data ?? []).find((r) => r.variant_id === variantId);
+    const product = row?.variant?.product;
+    const variant = row?.variant;
+    if (!row || !product?.id || !variant) return;
+    const catName =
+      activeCategories.find((c) => c.id === product.category_id)?.name ?? 'General';
+    const primaryImg =
+      product.images?.find((img) => img.is_primary)?.public_url ??
+      product.images?.[0]?.public_url ??
+      null;
+    const isProductLive = (product.is_active ?? true) && (variant.is_active ?? true);
+    await syncStorefrontListingRecord({
+      client,
+      productId: product.id,
+      variantId: row.variant_id,
+      title: product.name,
+      description: product.description,
+      categoryLabel: catName,
+      pricePaise: variant.selling_price_paise,
+      mrpPaise: variant.mrp_paise ?? variant.selling_price_paise,
+      unitLabel: variant.package_size,
+      imageUrl: primaryImg,
+      isAvailable: isProductLive && nextStockQty > 0,
+      stockQty: nextStockQty,
+      legacyListingId: product.legacy_listing_id,
+      townId: resolvedTownId,
+      hubId: resolvedHubId,
+    });
+  };
+
   const handleAdjust = async (
     variantId: string,
     movementType: 'INWARD' | 'REDUCTION' | 'DAMAGED' | 'EXPIRED',
@@ -441,13 +489,18 @@ export function InventoryWorkspacePage() {
       setFeedback(error.message);
       return;
     }
+    const currentRow = (inventoryQuery.data ?? []).find((r) => r.variant_id === variantId);
+    if (currentRow) {
+      const availChange =
+        movementType === 'INWARD'
+          ? Math.abs(delta)
+          : -Math.abs(delta);
+      const nextAvail = Math.max(0, currentRow.available_qty + availChange);
+      await syncVariantStockToStorefront(variantId, nextAvail);
+    }
     setFeedback(`Stock updated (${movementType}: ${delta}).`);
-    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+    invalidateCatalogCaches();
   };
-
-  const activeCategories = categoriesQuery.data ?? [];
-  const resolvedCategory =
-    activeCategories.find((c) => c.id === selectedCategoryId) ?? activeCategories[0] ?? null;
 
   const mrpNum = Number(mrpInr);
   const sellingNum = Number(priceInr);
@@ -547,8 +600,9 @@ export function InventoryWorkspacePage() {
     }
 
     const qty = Number.parseInt(initialQty, 10) || 0;
+    let stockErrMsg: string | null = null;
     if (qty > 0) {
-      await client.rpc('adjust_stock_atomic', {
+      const { error: stockErr } = await client.rpc('adjust_stock_atomic', {
         p_warehouse_id: CENTRAL_WAREHOUSE_ID,
         p_variant_id: variant.id,
         p_movement_type: 'INWARD',
@@ -557,65 +611,29 @@ export function InventoryWorkspacePage() {
         p_batch_number: batchNumber.trim() || null,
         p_expiry_date: expiryDate || null,
       });
+      if (stockErr) {
+        stockErrMsg = stockErr.message;
+      }
     }
 
     // Sync catalog product directly into the operating storefront hub so customers see it right away
-    const resolvedTownId = targetTownId || currentStorefront?.id || activeTown?.id || null;
-    const targetStorefront =
-      storefronts.find((sf) => sf.id === resolvedTownId) ?? currentStorefront;
     const categoryLabel = resolvedCategory?.name ?? 'General';
-
-    const { data: syncedListingId, error: syncErr } = await client.rpc(
-      'sync_variant_to_storefront_listing',
-      {
-        p_product_id: prod.id,
-        p_variant_id: variant.id,
-        p_town_id: resolvedTownId,
-        p_category: categoryLabel,
-        p_price_paise: sellingPaise,
-        p_mrp_paise: mrpPaise,
-        p_image_url: imageUrl,
-      },
-    );
-
-    let finalSyncError = syncErr?.message ?? null;
-    const listingIdStr = typeof syncedListingId === 'string' ? syncedListingId : null;
-    if (!syncErr && listingIdStr && targetStorefront?.hubId) {
-      await client
-        .from('listings')
-        .update({
-          shop_id: targetStorefront.hubId,
-          town_id: resolvedTownId,
-          category: categoryLabel,
-          is_available: qty > 0,
-        })
-        .eq('id', listingIdStr);
-    } else if ((syncErr || !listingIdStr) && targetStorefront?.hubId && resolvedTownId) {
-      const { data: directListing, error: directErr } = await client
-        .from('listings')
-        .insert({
-          shop_id: targetStorefront.hubId,
-          town_id: resolvedTownId,
-          listing_type: 'PRODUCT',
-          title: productName.trim(),
-          category: categoryLabel,
-          price_paise: sellingPaise,
-          mrp_paise: mrpPaise > 0 ? mrpPaise : sellingPaise,
-          unit_label: formattedPackSize,
-          stock_qty: qty,
-          image_url: imageUrl,
-          is_available: qty > 0,
-        })
-        .select('id')
-        .single();
-      if (!directErr && directListing?.id) {
-        await client
-          .from('products')
-          .update({ legacy_listing_id: directListing.id })
-          .eq('id', prod.id);
-        finalSyncError = null;
-      }
-    }
+    const syncRes = await syncStorefrontListingRecord({
+      client,
+      productId: prod.id,
+      variantId: variant.id,
+      title: productName.trim(),
+      categoryLabel,
+      pricePaise: sellingPaise,
+      mrpPaise,
+      unitLabel: formattedPackSize,
+      imageUrl,
+      isAvailable: qty > 0,
+      stockQty: qty,
+      townId: resolvedTownId,
+      hubId: resolvedHubId,
+    });
+    const finalSyncError = syncRes.error ?? stockErrMsg;
 
     setProductName('');
     setSku('');
@@ -636,19 +654,7 @@ export function InventoryWorkspacePage() {
           : 'Product, variant, barcode, initial stock & customer storefront listing saved.',
     );
     setTab('stock');
-    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
-    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
-    void queryClient.invalidateQueries({ queryKey: ['storefront-listings'] });
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
-  };
-
-  const invalidateCatalogCaches = () => {
-    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
-    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
-    void queryClient.invalidateQueries({ queryKey: ['storefront-listings'] });
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
+    invalidateCatalogCaches();
   };
 
   const startEditingRow = (row: InventoryRow) => {
@@ -670,7 +676,6 @@ export function InventoryWorkspacePage() {
       setFeedback('No valid CSV rows found.');
       return;
     }
-    const resolvedTownId = targetTownId || currentStorefront?.id || activeTown?.id || null;
     const categoryLabel = resolvedCategory?.name ?? 'General';
     let imported = 0;
     for (const row of rows) {
@@ -720,14 +725,20 @@ export function InventoryWorkspacePage() {
           p_reason: 'CSV bulk inward',
         });
       }
-      await client.rpc('sync_variant_to_storefront_listing', {
-        p_product_id: prod.id,
-        p_variant_id: variant.id,
-        p_town_id: resolvedTownId,
-        p_category: categoryLabel,
-        p_price_paise: row.sellingPricePaise,
-        p_mrp_paise: row.mrpPaise,
-        p_image_url: null,
+      await syncStorefrontListingRecord({
+        client,
+        productId: prod.id,
+        variantId: variant.id,
+        title: row.name,
+        categoryLabel,
+        pricePaise: row.sellingPricePaise,
+        mrpPaise: row.mrpPaise,
+        unitLabel: row.packageSize,
+        imageUrl: null,
+        isAvailable: row.initialStock > 0,
+        stockQty: row.initialStock,
+        townId: resolvedTownId,
+        hubId: resolvedHubId,
       });
       imported += 1;
     }
@@ -752,6 +763,7 @@ export function InventoryWorkspacePage() {
         productId: product.id,
         variantId: row.variant_id,
         name: product.name,
+        description: product.description,
         categoryId: product.category_id,
         categoryName: catName,
         sellingPricePaise: variant?.selling_price_paise ?? 0,
@@ -760,7 +772,8 @@ export function InventoryWorkspacePage() {
         unitOfMeasure: variant?.unit_of_measure,
         legacyListingId: product.legacy_listing_id,
         imageUrl: primaryImg,
-        townId: targetTownId || currentStorefront?.id || activeTown?.id || null,
+        townId: resolvedTownId,
+        hubId: resolvedHubId,
         availableQty: row.available_qty,
       });
       if (!res.ok) {
@@ -810,7 +823,8 @@ export function InventoryWorkspacePage() {
       existingBarcodeId: firstBarcodeId,
       previousMinThreshold: row.min_stock_threshold,
       previousTargetLevel: row.target_stock_level ?? 0,
-      townId: targetTownId || currentStorefront?.id || activeTown?.id || null,
+      townId: resolvedTownId,
+      hubId: resolvedHubId,
       availableQty: row.available_qty,
       draft: editDraft,
       categories: activeCategories,
@@ -847,6 +861,7 @@ export function InventoryWorkspacePage() {
       productId: product.id,
       variantId: row.variant_id,
       name: product.name,
+      description: product.description,
       categoryId: product.category_id,
       categoryName: catName,
       sellingPricePaise: variant?.selling_price_paise ?? 0,
@@ -855,7 +870,8 @@ export function InventoryWorkspacePage() {
       unitOfMeasure: variant?.unit_of_measure,
       legacyListingId: product.legacy_listing_id,
       imageUrl: primaryImg,
-      townId: targetTownId || currentStorefront?.id || activeTown?.id || null,
+      townId: resolvedTownId,
+      hubId: resolvedHubId,
       availableQty: row.available_qty,
     });
 
@@ -1046,8 +1062,12 @@ export function InventoryWorkspacePage() {
           .eq('id', data.id);
       }
     }
+    const currentRow = (inventoryQuery.data ?? []).find((r) => r.variant_id === variantId);
+    if (currentRow) {
+      await syncVariantStockToStorefront(variantId, Math.max(0, currentRow.available_qty + qty));
+    }
     setFeedback(`Received ${qty} unit(s)${supplier.trim() ? ` from ${supplier.trim()}` : ''}.`);
-    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+    invalidateCatalogCaches();
     void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'movements'] });
   };
 

@@ -161,6 +161,7 @@ beforeEach(() => {
   rpcCalls.length = 0;
   tableOps.length = 0;
   rpcBehavior.failPublishUnauthorized = false;
+  mockTables.shops = [];
   mockTables.categories = [
     { id: 'cat-dairy', name: 'Dairy & Eggs', slug: 'dairy-eggs', is_active: true, sort_order: 1 },
     { id: 'cat-rice', name: 'Rice & Dal', slug: 'rice-dal', is_active: true, sort_order: 2 },
@@ -305,6 +306,42 @@ describe('goLiveCatalogProduct & full edit UI', () => {
       expect.objectContaining({
         fn: 'sync_variant_to_storefront_listing',
         args: expect.objectContaining({ p_product_id: 'prod-1', p_variant_id: 'var-1' }),
+      }),
+    );
+  });
+
+  it('routes listings onto the operating town hub shop during goLiveCatalogProduct', async () => {
+    mockTables.shops = [{ id: 'hub-makthal-1' }];
+
+    const result = await goLiveCatalogProduct({
+      client: mockClient as never,
+      productId: 'prod-1',
+      variantId: 'var-1',
+      name: 'Parle - G',
+      categoryId: 'cat-snacks',
+      categoryName: 'Snacks',
+      sellingPricePaise: 1000,
+      mrpPaise: 1000,
+      packageSize: '100 g',
+      unitOfMeasure: 'g',
+      legacyListingId: 'list-1',
+      imageUrl: null,
+      townId: 'town-makthal',
+      availableQty: 20,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(tableOps).toContainEqual(
+      expect.objectContaining({
+        table: 'listings',
+        op: 'update',
+        payload: expect.objectContaining({
+          shop_id: 'hub-makthal-1',
+          town_id: 'town-makthal',
+          title: 'Parle - G',
+          category: 'Snacks',
+          is_available: true,
+        }),
       }),
     );
   });

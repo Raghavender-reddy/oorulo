@@ -34,6 +34,14 @@ export function HomeScreen({ town }: { readonly town: Town }) {
     return rows.slice(0, 5);
   }, [store.savings, store.listings]);
 
+  const newest = useMemo(() => {
+    const savingsIds = new Set(savings.map((item) => item.id));
+    return [...store.grocery]
+      .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
+      .filter((item) => !savingsIds.has(item.id))
+      .slice(0, 6);
+  }, [store.grocery, savings]);
+
   const riceOffer = store.listings.find((item) => /rice/i.test(item.title)) ?? store.listings[0];
   const veggieOffer =
     store.listings.find((item) => /tomato|vegetable|onion/i.test(item.title)) ?? riceOffer;
@@ -198,6 +206,34 @@ export function HomeScreen({ town }: { readonly town: Town }) {
             />
           )}
         </section>
+
+        {newest.length > 0 ? (
+          <section className="space-y-2">
+            <SectionTitle
+              action={
+                <button
+                  type="button"
+                  onClick={() => navigate(`${base}?view=category&cat=all`)}
+                  className="text-[12px] font-extrabold text-brand"
+                >
+                  See all
+                </button>
+              }
+            >
+              New in store
+            </SectionTitle>
+            <div className="rounded-2xl border border-line bg-white px-3">
+              {newest.map((item) => (
+                <ProductRow
+                  key={item.id}
+                  item={item}
+                  onOpen={() => navigate(`${base}?view=product&id=${item.id}`)}
+                  onConflict={(name) => setConflict(buildConflictPrompt(item, name))}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
 
       <CartSummaryBar />

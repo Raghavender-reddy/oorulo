@@ -17,8 +17,7 @@ export function useStorefrontCategories(): readonly StorefrontCategory[] {
     queryFn: async () => {
       const { data, error } = await getSupabaseClient()
         .from('categories')
-        .select('name, slug, image_url, match_terms')
-        .is('parent_id', null)
+        .select('id, parent_id, name, slug, image_url, match_terms')
         .eq('is_active', true)
         .order('sort_order');
       if (error) throw error;

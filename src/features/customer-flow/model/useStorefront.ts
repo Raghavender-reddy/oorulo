@@ -78,6 +78,8 @@ export function useStorefront(town: Town): StorefrontData {
         .eq('town_id', town.id)
         .eq('is_hub', true)
         .is('deleted_at', null)
+        .order('created_at', { ascending: true })
+        .limit(1)
         .maybeSingle();
       if (error) throw error;
       return (data ?? null) as Shop | null;
@@ -90,7 +92,7 @@ export function useStorefront(town: Town): StorefrontData {
   // straight from that hub's listings (no nearby-shop search, no distance rules).
   const listingsQuery = useQuery({
     queryKey: ['storefront-listings', town.id, hub?.id],
-    staleTime: 1000 * 30,
+    staleTime: 1000 * 5,
     enabled: configured && hub !== null,
     queryFn: async () => {
       if (!hub) {
