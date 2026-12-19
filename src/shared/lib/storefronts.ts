@@ -27,6 +27,7 @@ export interface StorefrontOption {
   readonly state: string;
   readonly isLaunched: boolean;
   readonly isOperating: boolean;
+  readonly hubId: string | null;
   readonly hubName: string | null;
   readonly hubOpen: boolean | null;
   readonly town: Town | null;
@@ -65,6 +66,7 @@ export function resolveStorefronts(params: {
         state: t.state,
         isLaunched: t.is_launched,
         isOperating,
+        hubId: hub?.id ?? null,
         hubName: hub?.name ?? null,
         hubOpen: hub ? hub.is_open : null,
         town: launchedById.get(t.id) ?? null,
@@ -86,6 +88,7 @@ export function resolveStorefronts(params: {
         state: t.state,
         isLaunched: t.is_launched ?? true,
         isOperating: hasHubData ? hub !== null : true,
+        hubId: hub?.id ?? null,
         hubName: hub?.name ?? null,
         hubOpen: hub ? hub.is_open : null,
         town: t,

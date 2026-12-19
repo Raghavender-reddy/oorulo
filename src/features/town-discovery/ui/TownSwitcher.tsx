@@ -108,6 +108,7 @@ export function TownSwitcher() {
                       state: t.state,
                       isLaunched: t.is_launched,
                       isOperating: true,
+                      hubId: null,
                       hubName: null,
                       hubOpen: null,
                       town: t,

@@ -18,7 +18,7 @@ export interface StorefrontData {
   readonly minOrderPaise: number;
 }
 
-const FOOD_CATEGORY_RE = /(food|restaurant|biryani|tiffin|cafe|dosa|meal|snack)/i;
+const FOOD_CATEGORY_RE = /(food|restaurant|biryani|tiffin|cafe|dosa|meal)/i;
 
 export function isFoodListing(listing: NearbyListing): boolean {
   return FOOD_CATEGORY_RE.test(listing.category) || FOOD_CATEGORY_RE.test(listing.title);

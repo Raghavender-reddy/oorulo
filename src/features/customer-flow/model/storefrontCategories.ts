@@ -19,6 +19,13 @@ export function matchesStorefrontCategory(
   if (!category) {
     return true;
   }
+  const itemCategory = item.category.trim().toLowerCase();
+  if (
+    itemCategory === category.label.trim().toLowerCase() ||
+    itemCategory === category.id.trim().toLowerCase()
+  ) {
+    return true;
+  }
   const haystack = `${item.title} ${item.category} ${item.description ?? ''}`.toLowerCase();
   return category.match.some((term) => haystack.includes(term));
 }
