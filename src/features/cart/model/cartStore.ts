@@ -52,6 +52,8 @@ interface CartStoreState {
   updateQty: (listingId: string, qty: number) => void;
   removeItem: (listingId: string) => void;
   reconcileWithListings: (listings: readonly Listing[]) => string[];
+  /** Take the current price and stock of one line (after the customer accepts a change). */
+  syncLine: (listingId: string, patch: { pricePaise?: number; stockQty?: number }) => void;
   clearCart: () => void;
 }
 
@@ -252,6 +254,19 @@ export const useCartStore = create<CartStoreState>()(
           return { ...i, qty: capped };
         });
         set({ items: nextItems });
+      },
+      syncLine: (listingId, patch) => {
+        const state = get();
+        set({
+          items: state.items.map((i) => {
+            if (i.listingId !== listingId) {
+              return i;
+            }
+            const stockQty = patch.stockQty ?? i.stockQty;
+            const qty = i.listingType === 'PRODUCT' ? Math.min(i.qty, Math.max(1, stockQty)) : i.qty;
+            return { ...i, pricePaise: patch.pricePaise ?? i.pricePaise, stockQty, qty };
+          }),
+        });
       },
       removeItem: (listingId) => {
         const state = get();

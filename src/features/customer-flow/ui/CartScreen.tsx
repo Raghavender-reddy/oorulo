@@ -6,6 +6,8 @@ import { computeCartTotals, useCartStore, type CartItem } from '@/features/cart'
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
+import { isFoodLine, useCartCheck, type LineCheck } from '../model/useCartCheck';
+import { useServiceHours } from '../model/useServiceHours';
 import { useStorefront } from '../model/useStorefront';
 import {
   CustomerScreen,
@@ -18,15 +20,22 @@ import {
 export function CartScreen({ town }: { readonly town: Town }) {
   const navigate = useNavigate();
   const store = useStorefront(town);
-  const { shop, items, updateQty, removeItem } = useCartStore();
+  const { shop, items, updateQty, removeItem, syncLine } = useCartStore();
+  const hours = useServiceHours();
+  const { checks } = useCartCheck(items);
 
-  const totals = computeCartTotals(items, shop);
-  const grocery = items.filter((item) => item.listingType !== 'SERVICE');
-  const food = items.filter((item) => item.listingType === 'SERVICE');
-  const closed = store.hub ? !store.hub.is_open : false;
-  const minOrderPaise = store.minOrderPaise;
+  // Fee and minimum come from platform_settings, the same values the server uses.
+  const totals = computeCartTotals(items, shop, hours.config);
+  const grocery = items.filter((item) => !isFoodLine(item));
+  const food = items.filter(isFoodLine);
+  const closed = (store.hub ? !store.hub.is_open : false) || !hours.open;
+  const minOrderPaise = hours.config.minOrderPaise;
   const shortfallPaise = Math.max(0, minOrderPaise - totals.subtotalPaise);
-  const canCheckout = totals.itemCount > 0 && shortfallPaise === 0 && !closed;
+  const blocked = items.some((item) => {
+    const status = checks.get(item.listingId)?.status;
+    return status === 'unavailable' || status === 'restaurant_closed' || status === 'stock_changed';
+  });
+  const canCheckout = totals.itemCount > 0 && shortfallPaise === 0 && !closed && !blocked;
 
   const suggestions = store.listings
     .filter((item) => !items.some((row) => row.listingId === item.id))
@@ -83,8 +92,7 @@ export function CartScreen({ town }: { readonly town: Town }) {
       <div className="space-y-4 px-4 py-4">
         {closed ? (
           <div className="rounded-[14px] bg-warn-bg px-3 py-2.5 text-[12px] font-bold text-warn-ink">
-            The store stopped taking orders. Your cart is saved — please try again during
-            opening hours.
+            The store is closed now. Your cart is saved. Orders open at {hours.opensAtLabel}.
           </div>
         ) : null}
 
@@ -94,8 +102,10 @@ export function CartScreen({ town }: { readonly town: Town }) {
               <CartLine
                 key={item.listingId}
                 item={item}
+                check={checks.get(item.listingId)}
                 onQty={updateQty}
                 onRemove={removeItem}
+                onSync={syncLine}
               />
             ))}
           </DeliveryGroup>
@@ -107,11 +117,19 @@ export function CartScreen({ town }: { readonly town: Town }) {
               <CartLine
                 key={item.listingId}
                 item={item}
+                check={checks.get(item.listingId)}
                 onQty={updateQty}
                 onRemove={removeItem}
+                onSync={syncLine}
               />
             ))}
           </DeliveryGroup>
+        ) : null}
+
+        {grocery.length > 0 && food.length > 0 ? (
+          <p className="m-0 rounded-[14px] bg-tint px-3 py-2 text-[12px] font-extrabold text-brand">
+            2 deliveries, one fee. Groceries and food arrive separately and you pay delivery once.
+          </p>
         ) : null}
 
         {shortfallPaise > 0 ? (
@@ -191,9 +209,11 @@ export function CartScreen({ town }: { readonly town: Town }) {
         >
           {closed
             ? 'Store closed'
-            : shortfallPaise > 0
-              ? `Add ${formatPaiseToInr(shortfallPaise)} more to continue`
-              : 'Continue to checkout →'}
+            : blocked
+              ? 'Fix the items marked above'
+              : shortfallPaise > 0
+                ? `Add ${formatPaiseToInr(shortfallPaise)} more to continue`
+                : 'Continue to checkout →'}
         </PrimaryButton>
         <SecondaryButton onClick={goShopping}>Keep shopping</SecondaryButton>
       </div>
@@ -220,15 +240,22 @@ function DeliveryGroup({
 
 function CartLine({
   item,
+  check,
   onQty,
   onRemove,
+  onSync,
 }: {
   readonly item: CartItem;
+  readonly check?: LineCheck;
   readonly onQty: (listingId: string, qty: number) => void;
   readonly onRemove: (listingId: string) => void;
+  readonly onSync: (listingId: string, patch: { pricePaise?: number; stockQty?: number }) => void;
 }) {
+  const status = check?.status ?? 'ok';
+  const flagged = status === 'unavailable' || status === 'restaurant_closed';
   return (
-    <div className="flex items-center gap-3 py-3">
+    <div className="py-3">
+    <div className={`flex items-center gap-3 ${flagged ? 'opacity-60' : ''}`}>
       <img
         src={item.imageUrl ?? '/images/grocery/welcome-basket.webp'}
         alt=""
@@ -273,6 +300,51 @@ function CartLine({
           <Trash2 className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
+    </div>
+    {status !== 'ok' && check ? (
+      <div
+        role="status"
+        className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warn-bg px-3 py-2 text-[11px] font-bold text-warn-ink"
+      >
+        <span>
+          {status === 'price_changed' && check.newPricePaise !== undefined
+            ? `Price changed: ${formatPaiseToInr(item.pricePaise)} → ${formatPaiseToInr(check.newPricePaise)}`
+            : check.note}
+        </span>
+        {status === 'price_changed' && check.newPricePaise !== undefined ? (
+          <button
+            type="button"
+            onClick={() => onSync(item.listingId, { pricePaise: check.newPricePaise })}
+            className="font-extrabold text-brand underline"
+          >
+            Update price
+          </button>
+        ) : null}
+        {status === 'stock_changed' && check.availableQty !== undefined ? (
+          <button
+            type="button"
+            onClick={() =>
+              onSync(item.listingId, {
+                stockQty: check.availableQty,
+                pricePaise: check.newPricePaise,
+              })
+            }
+            className="font-extrabold text-brand underline"
+          >
+            Set to {check.availableQty}
+          </button>
+        ) : null}
+        {status === 'unavailable' || status === 'restaurant_closed' ? (
+          <button
+            type="button"
+            onClick={() => onRemove(item.listingId)}
+            className="font-extrabold text-error underline"
+          >
+            Remove
+          </button>
+        ) : null}
+      </div>
+    ) : null}
     </div>
   );
 }
