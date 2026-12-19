@@ -141,8 +141,8 @@ describe('R_GpsOff — Mana Oori GPS-off screen', () => {
       'font-extrabold',
       'text-white',
     );
-    expect(screen.getAllByRole('button')).toHaveLength(2);
-    expect(screen.getByRole('button', { name: 'Just browse the store' })).toBeInTheDocument();
+    // The bare screen only has Retry; the page adds browse / pick-a-place when it can.
+    expect(screen.getAllByRole('button')).toHaveLength(1);
 
     fireEvent.click(retry);
     expect(onRetry).toHaveBeenCalledTimes(1);

@@ -168,7 +168,6 @@ export const CreateOrderV3InputSchema = z.object({
   serviceSlot: z.string().trim().max(120).optional(),
   notes: z.string().trim().max(400).optional(),
   couponCode: z.string().trim().max(40).optional(),
-  houseNo: z.string().trim().max(60).optional(),
   receiverName: z.string().trim().max(80).optional(),
   receiverPhone: z.string().trim().max(16).optional(),
 });
@@ -217,6 +216,7 @@ export const CreateBuyerAddressInputSchema = z.object({
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
   townId: z.string().uuid().optional(),
+  houseNo: z.string().trim().max(60).optional(),
   receiverName: z.string().trim().max(80).optional(),
   receiverPhone: z.string().trim().max(16).optional(),
 });
