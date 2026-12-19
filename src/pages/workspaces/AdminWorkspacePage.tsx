@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import type { OrderStatus } from '@/entities/order';
 import { useAuth } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { formatPaiseToInr } from '@/shared/lib/format';
@@ -29,6 +28,7 @@ import {
   StatCardsSkeleton,
 } from '@/shared/ui/Skeleton';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
+import { AdminOrderDesk } from './admin-orders/AdminOrderDesk';
 
 type AdminTab =
   | 'overview'
@@ -162,28 +162,6 @@ export function AdminWorkspacePage() {
     return d.toISOString().slice(0, 10);
   });
   const [reportTo, setReportTo] = useState(() => new Date().toISOString().slice(0, 10));
-
-  const ordersQuery = useQuery({
-    queryKey: ['admin-ws', 'orders'],
-    enabled: Boolean(user && capabilities.isAdmin && tab === 'orders'),
-    queryFn: async () => {
-      const { data, error } = await client
-        .from('orders')
-        .select('id, order_number, status, payment_method, payment_status, total_paise, created_at')
-        .order('created_at', { ascending: false })
-        .limit(40);
-      if (error) throw error;
-      return (data ?? []) as Array<{
-        id: string;
-        order_number: string;
-        status: string;
-        payment_method: string;
-        payment_status: string;
-        total_paise: number;
-        created_at: string;
-      }>;
-    },
-  });
 
   const brandsQuery = useQuery({
     queryKey: ['admin-ws', 'brands'],
@@ -920,20 +898,6 @@ export function AdminWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'coupons'] });
   };
 
-  const transitionAdminOrder = async (orderId: string, toStatus: OrderStatus) => {
-    const { error } = await client.rpc('transition_order_status', {
-      p_order_id: orderId,
-      p_to_status: toStatus,
-      p_reason: `Operations workspace moved order to ${toStatus}`,
-    });
-    if (error) {
-      setFeedback(error.message);
-      return;
-    }
-    setFeedback(`Order moved to ${toStatus}.`);
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'orders'] });
-  };
-
   const tabs: ReadonlyArray<{ id: AdminTab; label: string; icon: typeof ShieldCheck }> = [
     { id: 'overview', label: 'Overview', icon: ShieldCheck },
     { id: 'alerts', label: 'Alerts', icon: BellRing },
@@ -1581,69 +1545,7 @@ export function AdminWorkspacePage() {
         </div>
       ) : null}
 
-      {tab === 'orders' ? (
-        <div className="space-y-2">
-          {ordersQuery.isLoading ? (
-            <CardListSkeleton label="Loading orders…" count={3} compact />
-          ) : null}
-          {(ordersQuery.data ?? []).map((o) => (
-            <div
-              key={o.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white p-3.5 text-xs"
-            >
-              <div>
-                <p className="font-extrabold text-ink">
-                  #{o.order_number} • {formatPaiseToInr(o.total_paise)}
-                </p>
-                <p className="text-[11px] text-muted">
-                  {o.payment_method} ({o.payment_status}) • {new Date(o.created_at).toLocaleString('en-IN')}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold text-brand">
-                  {o.status}
-                </span>
-                {o.status === 'PENDING' ? (
-                  <button
-                    type="button"
-                    onClick={() => void transitionAdminOrder(o.id, 'CONFIRMED')}
-                    className="rounded-lg bg-cta px-2 py-1 text-[10px] font-bold text-white"
-                  >
-                    Confirm
-                  </button>
-                ) : null}
-                {o.status === 'CONFIRMED' ? (
-                  <button
-                    type="button"
-                    onClick={() => void transitionAdminOrder(o.id, 'PREPARING')}
-                    className="rounded-lg bg-brand px-2 py-1 text-[10px] font-bold text-white"
-                  >
-                    Prepare
-                  </button>
-                ) : null}
-                {o.status === 'PREPARING' ? (
-                  <button
-                    type="button"
-                    onClick={() => void transitionAdminOrder(o.id, 'OUT_FOR_DELIVERY')}
-                    className="rounded-lg bg-brand px-2 py-1 text-[10px] font-bold text-white"
-                  >
-                    Dispatch
-                  </button>
-                ) : null}
-                {o.status !== 'DELIVERED' && o.status !== 'CANCELLED' ? (
-                  <button
-                    type="button"
-                    onClick={() => void transitionAdminOrder(o.id, 'CANCELLED')}
-                    className="rounded-lg bg-error-bg px-2 py-1 text-[10px] font-bold text-error"
-                  >
-                    Cancel
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      {tab === 'orders' ? <AdminOrderDesk /> : null}
 
       {tab === 'platform' ? (
         <div className="space-y-3">
