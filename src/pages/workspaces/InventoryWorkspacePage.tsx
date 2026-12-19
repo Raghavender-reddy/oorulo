@@ -37,7 +37,8 @@ import {
   type CatalogProductDraft,
 } from '@/shared/lib/catalogForm';
 import { formatPaiseToInr } from '@/shared/lib/format';
-import { parseBulkProductCsv } from '@/shared/lib/inventory';
+import { AddStockPanel } from './AddStockPanel';
+import { stockDelta, type ExistingVariant, type ImportRow, type PlannedRow } from './importPlan';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { useOperatingStorefronts } from '@/shared/lib/storefronts';
 import { getSupabaseClient } from '@/shared/lib/supabase';
@@ -176,9 +177,6 @@ export function InventoryWorkspacePage() {
   const [webSearching, setWebSearching] = useState(false);
   const [webResults, setWebResults] = useState<ExternalProductDraft[]>([]);
   const [webSearchError, setWebSearchError] = useState<string | null>(null);
-  const [csvText, setCsvText] = useState(
-    'name,sku,variant_name,package_size,mrp_inr,selling_inr,barcode,initial_stock\nSona Masoori Rice,RICE-5KG,5 kg Bag,5 kg,320,289,8901234567890,25',
-  );
 
   const categoriesQuery = useQuery({
     queryKey: ['inventory-ws', 'categories'],
@@ -678,82 +676,106 @@ export function InventoryWorkspacePage() {
     );
   };
 
-  const handleBulkCsv = async (e: FormEvent) => {
-    e.preventDefault();
-    const rows = parseBulkProductCsv(csvText);
-    if (rows.length === 0) {
-      setFeedback('No valid CSV rows found.');
-      return;
+  /** Creates one product, variant, barcode, opening stock and storefront listing. Returns an error text or null. */
+  const createImportedProduct = async (
+    row: ImportRow,
+    categorySlug?: string | null,
+  ): Promise<string | null> => {
+    const category =
+      (categorySlug ? activeCategories.find((c) => c.slug === categorySlug) : undefined) ?? resolvedCategory;
+    const categoryLabel = category?.name ?? 'General';
+    const slug = `${row.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
+    const { data: prod, error: prodErr } = await client
+      .from('products')
+      .insert({ name: row.name, slug, category_id: category?.id ?? null, created_by: user.id, is_active: true })
+      .select('id')
+      .single();
+    if (prodErr || !prod) return prodErr?.message ?? 'Could not save the product.';
+
+    const parsedPack = parsePackageSize(row.packageSize, 'pc');
+    const sku =
+      row.sku ||
+      `${row.name.replace(/[^A-Za-z0-9]+/g, '').slice(0, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+    const { data: variant, error: varErr } = await client
+      .from('product_variants')
+      .insert({
+        product_id: prod.id,
+        sku,
+        variant_name: row.variantName,
+        package_size: row.packageSize,
+        unit_of_measure: parsedPack.unit,
+        mrp_paise: row.mrpPaise,
+        selling_price_paise: row.sellingPricePaise,
+      })
+      .select('id')
+      .single();
+    if (varErr || !variant) {
+      await client.from('products').delete().eq('id', prod.id);
+      return varErr?.message ?? 'Could not save the size.';
     }
-    const categoryLabel = resolvedCategory?.name ?? 'General';
-    let imported = 0;
-    for (const row of rows) {
-      const slug = `${row.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
-      const { data: prod } = await client
-        .from('products')
-        .insert({
-          name: row.name,
-          slug,
-          category_id: resolvedCategory?.id ?? null,
-          created_by: user.id,
-          is_active: true,
-        })
-        .select('id')
-        .single();
-      if (!prod) continue;
-
-      const parsedPack = parsePackageSize(row.packageSize, 'pc');
-      const { data: variant } = await client
-        .from('product_variants')
-        .insert({
-          product_id: prod.id,
-          sku: row.sku.toUpperCase(),
-          variant_name: row.variantName,
-          package_size: row.packageSize,
-          unit_of_measure: parsedPack.unit,
-          mrp_paise: row.mrpPaise,
-          selling_price_paise: row.sellingPricePaise,
-        })
-        .select('id')
-        .single();
-      if (!variant) continue;
-
-      if (row.barcode) {
-        await client.from('product_barcodes').insert({
-          variant_id: variant.id,
-          barcode: row.barcode,
-          barcode_format: 'EAN_13',
-        });
-      }
-      if (row.initialStock > 0) {
-        await client.rpc('adjust_stock_atomic', {
-          p_warehouse_id: CENTRAL_WAREHOUSE_ID,
-          p_variant_id: variant.id,
-          p_movement_type: 'INWARD',
-          p_qty_delta: row.initialStock,
-          p_reason: 'CSV bulk inward',
-        });
-      }
-      await syncStorefrontListingRecord({
-        client,
-        productId: prod.id,
-        variantId: variant.id,
-        title: row.name,
-        categoryLabel,
-        pricePaise: row.sellingPricePaise,
-        mrpPaise: row.mrpPaise,
-        unitLabel: row.packageSize,
-        imageUrl: null,
-        isAvailable: row.initialStock > 0,
-        stockQty: row.initialStock,
-        townId: resolvedTownId,
-        hubId: resolvedHubId,
+    if (row.barcode) {
+      await client
+        .from('product_barcodes')
+        .insert({ variant_id: variant.id, barcode: row.barcode, barcode_format: 'EAN_13' });
+    }
+    const qty = row.qty ?? 0;
+    if (qty > 0) {
+      await client.rpc('adjust_stock_atomic', {
+        p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+        p_variant_id: variant.id,
+        p_movement_type: 'INWARD',
+        p_qty_delta: qty,
+        p_reason: 'File or catalogue import',
       });
-      imported += 1;
     }
-    setFeedback(`Imported ${imported} / ${rows.length} products.`);
-    invalidateCatalogCaches();
+    await syncStorefrontListingRecord({
+      client,
+      productId: prod.id,
+      variantId: variant.id,
+      title: row.name,
+      categoryLabel,
+      pricePaise: row.sellingPricePaise,
+      mrpPaise: row.mrpPaise,
+      unitLabel: row.packageSize,
+      imageUrl: null,
+      isAvailable: qty > 0,
+      stockQty: qty,
+      townId: resolvedTownId,
+      hubId: resolvedHubId,
+    });
+    return null;
   };
+
+  /** Matched product: update price, and make the shelf quantity equal the file. Never deletes. */
+  const updateImportedProduct = async (planned: Extract<PlannedRow, { kind: 'update' }>): Promise<string | null> => {
+    const { row, match } = planned;
+    const { error } = await client
+      .from('product_variants')
+      .update({ mrp_paise: row.mrpPaise, selling_price_paise: row.sellingPricePaise })
+      .eq('id', match.variantId);
+    if (error) return error.message;
+    const delta = stockDelta(row, match);
+    if (delta !== 0) {
+      const { error: stockErr } = await client.rpc('adjust_stock_atomic', {
+        p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+        p_variant_id: match.variantId,
+        p_movement_type: 'ADJUSTMENT',
+        p_qty_delta: delta,
+        p_reason: 'File or catalogue import',
+      });
+      if (stockErr) return stockErr.message;
+    }
+    return null;
+  };
+
+  const existingVariants: ExistingVariant[] = (inventoryQuery.data ?? []).map((r) => ({
+    variantId: r.variant_id,
+    sku: r.variant?.sku ?? '',
+    productName: r.variant?.product?.name ?? '',
+    packageSize: r.variant?.package_size ?? '',
+    barcodes: (r.variant?.barcodes ?? []).map((b) => b.barcode ?? '').filter(Boolean),
+    physicalQty: r.physical_qty,
+  }));
 
   const toggleVariantAvailability = async (row: InventoryRow) => {
     const product = row.variant?.product;
@@ -2197,24 +2219,16 @@ export function InventoryWorkspacePage() {
       ) : null}
 
       {tab === 'bulk' ? (
-        <form onSubmit={handleBulkCsv} className="space-y-3 rounded-2xl border border-line bg-white p-4">
+        <div className="space-y-2">
           <h2 className="text-sm font-extrabold text-ink">Bulk CSV Product Upload</h2>
-          <p className="text-[11px] text-muted">
-            Columns: <code>name,sku,variant_name,package_size,mrp_inr,selling_inr,barcode,initial_stock</code>
-          </p>
-          <textarea
-            rows={5}
-            value={csvText}
-            onChange={(e) => setCsvText(e.target.value)}
-            className="w-full rounded-xl border border-line p-3 font-mono text-[11px]"
+          <AddStockPanel
+            userId={user.id}
+            existing={existingVariants}
+            createRow={createImportedProduct}
+            updateRow={updateImportedProduct}
+            onFinished={invalidateCatalogCaches}
           />
-          <button
-            type="submit"
-            className={`rounded-xl px-4 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}
-          >
-            Import CSV Rows
-          </button>
-        </form>
+        </div>
       ) : null}
 
       <BarcodeScannerModal
