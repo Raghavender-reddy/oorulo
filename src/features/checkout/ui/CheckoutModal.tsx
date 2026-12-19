@@ -23,6 +23,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { BuyerAddress, Order, PaymentMethod } from '@/entities/order';
 import { useAuth } from '@/features/auth';
 import { computeCartTotals, useCartStore } from '@/features/cart';
+import { cartDiscountPaise, useLiveOffers } from '@/features/offers';
 import {
   isAcceptableAccuracy,
   isValidAddress,
@@ -87,6 +88,7 @@ export function CheckoutModal({
   const { shop, items, couponDiscountPaise: storeCouponDiscountPaise, clearCart, setDrawerOpen } = useCartStore();
   const [platformConfig, setPlatformConfig] = useState<PlatformConfig>(DEFAULT_PLATFORM_CONFIG);
   const totals = computeCartTotals(items, shop, platformConfig);
+  const liveOffers = useLiveOffers();
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI_INTENT');
   const [deliveryMode, setDeliveryMode] = useState<'express' | 'schedule'>('express');
@@ -278,9 +280,10 @@ export function CheckoutModal({
   };
 
   const couponDiscountPaise = Math.min(storeCouponDiscountPaise, totals.subtotalPaise);
+  const offerDiscountPaise = cartDiscountPaise(totals.subtotalPaise, liveOffers);
   const grandTotalPaise = Math.max(
     0,
-    totals.totalPaise - couponDiscountPaise,
+    totals.totalPaise - couponDiscountPaise - offerDiscountPaise,
   );
   const hasTemplateItems =
     Boolean(shop?.id.startsWith('template-')) ||
@@ -940,6 +943,14 @@ export function CheckoutModal({
                   {formatPaiseToInr(totals.deliveryFeePaise)}
                 </span>
               </div>
+              {offerDiscountPaise > 0 ? (
+                <div className="flex justify-between">
+                  <span>Offer</span>
+                  <span className="font-bold text-[var(--color-cta)]">
+                    -{formatPaiseToInr(offerDiscountPaise)}
+                  </span>
+                </div>
+              ) : null}
               {couponDiscountPaise > 0 ? (
                 <div className="flex justify-between">
                   <span>Coupon Discount</span>

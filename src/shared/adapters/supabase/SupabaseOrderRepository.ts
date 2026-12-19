@@ -87,10 +87,12 @@ export class SupabaseOrderRepository implements IOrderRepository {
       };
 
       // v4 is v3 plus an idempotency key (migration 018). Until it is applied, fall back to v3.
-      let { data, error } = await this.client.rpc('create_order_v4', {
-        ...args,
-        p_idempotency_key: v.idempotencyKey ?? null,
-      });
+      // v5 adds the server-side offer discount (migration 025). Fall back step by step.
+      const withKey = { ...args, p_idempotency_key: v.idempotencyKey ?? null };
+      let { data, error } = await this.client.rpc('create_order_v5', withKey);
+      if (error && (error.code === 'PGRST202' || /create_order_v5/.test(error.message))) {
+        ({ data, error } = await this.client.rpc('create_order_v4', withKey));
+      }
       if (error && (error.code === 'PGRST202' || /create_order_v4/.test(error.message))) {
         ({ data, error } = await this.client.rpc('create_order_v3', args));
       }

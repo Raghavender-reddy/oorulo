@@ -4,8 +4,8 @@ import type { Town } from '@/entities/town';
 import type { ShopConflictPrompt } from '@/features/cart';
 import { useTownContext } from '@/features/town-discovery';
 import { formatPaiseToInr } from '@/shared/lib/format';
-import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
+import { bannerOffers, useLiveOffers } from '@/features/offers';
 import { useStorefrontCategories } from '../model/useStorefrontCategories';
 import { useServiceHours } from '../model/useServiceHours';
 import { useStorefront } from '../model/useStorefront';
@@ -42,9 +42,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
       .slice(0, 6);
   }, [store.grocery, savings]);
 
-  const riceOffer = store.listings.find((item) => /rice/i.test(item.title)) ?? store.listings[0];
-  const veggieOffer =
-    store.listings.find((item) => /tomato|vegetable|onion/i.test(item.title)) ?? riceOffer;
+  const banners = bannerOffers(useLiveOffers(town.id));
 
   const hours = useServiceHours();
   const closed = (store.hub ? !store.hub.is_open : false) || !hours.open;
@@ -102,51 +100,23 @@ export function HomeScreen({ town }: { readonly town: Town }) {
           </button>
         </div>
 
-        <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
-          {riceOffer ? (
-            <button
-              type="button"
-              onClick={() => navigate(`${base}?view=product&id=${riceOffer.id}`)}
-              className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-gold p-4 text-left text-ink"
-            >
-              <span>
-                <span className="block text-[11px] font-extrabold tracking-wide">BEST OFFER</span>
-                <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
-                  {riceOffer.title}
-                  <br />
-                  {formatPaiseToInr(riceOffer.price_paise)}
-                </span>
-              </span>
-              <img
-                src={resolveProductImageUrl(riceOffer.title, riceOffer.category, riceOffer.image_url)}
-                alt=""
-                className="h-20 w-24 rounded-xl object-cover"
-              />
-            </button>
-          ) : null}
-
-          {veggieOffer ? (
-            <button
-              type="button"
-              onClick={() => navigate(`${base}?view=category&cat=vegetables`)}
-              className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-brand p-4 text-left text-white"
-            >
-              <span>
-                <span className="block text-[11px] font-extrabold tracking-wide">FRESH TODAY</span>
-                <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
-                  Veggies
-                  <br />
-                  20% off
-                </span>
-              </span>
-              <img
-                src={resolveProductImageUrl(veggieOffer.title, veggieOffer.category, veggieOffer.image_url)}
-                alt=""
-                className="h-20 w-24 rounded-xl object-cover"
-              />
-            </button>
-          ) : null}
-        </div>
+        {banners.length > 0 ? (
+          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1" aria-label="Offers">
+            {banners.map((banner) => (
+              <button
+                key={banner.id}
+                type="button"
+                onClick={() => {
+                  if (banner.link_url?.startsWith('/')) navigate(banner.link_url);
+                  else if (banner.link_url) window.open(banner.link_url, '_blank', 'noopener');
+                }}
+                className="relative h-[134px] w-[310px] shrink-0 overflow-hidden rounded-[24px] bg-gold text-left"
+              >
+                <img src={banner.image_url ?? ''} alt={banner.title} className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         {categories.length > 0 ? (
         <section className="space-y-3">

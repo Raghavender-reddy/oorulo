@@ -5,6 +5,7 @@ import type { Town } from '@/entities/town';
 import { buildTemplateListings } from '@/shared/lib/templateGroceries';
 import { isSupabaseConfigured, getSupabaseClient } from '@/shared/lib/supabase';
 import { listingRepository } from '@/shared/config/container';
+import { applyOffer, useLiveOffers } from '@/features/offers';
 
 export interface StorefrontData {
   readonly hub: Shop | null;
@@ -87,6 +88,7 @@ export function useStorefront(town: Town): StorefrontData {
   });
 
   const hub = hubQuery.data ?? null;
+  const offers = useLiveOffers(town.id);
 
   // Each town has its own hub. A customer sees only the items of their own town's hub, read
   // straight from that hub's listings (no nearby-shop search, no distance rules).
@@ -106,7 +108,8 @@ export function useStorefront(town: Town): StorefrontData {
     },
   });
 
-  const live = hub ? (listingsQuery.data ?? []) : [];
+  // Live offers lower the price here once, so every screen and the cart show the same number.
+  const live = hub ? (listingsQuery.data ?? []).map((item) => applyOffer(item, offers)) : [];
   const template = buildTemplateListings(town, hub);
   // The bundled template catalogue is demo data. It is only used when the app runs without
   // Supabase; a configured (live) app never shows it, so nobody can put fake items in a cart.

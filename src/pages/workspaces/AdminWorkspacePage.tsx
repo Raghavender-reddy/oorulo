@@ -48,6 +48,7 @@ import {
   StatCardsSkeleton,
 } from '@/shared/ui/Skeleton';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
+import { AdminOffersPanel } from '@/features/offers/AdminOffersPanel';
 import { AdminOrderDesk } from './admin-orders/AdminOrderDesk';
 
 type AdminTab =
@@ -58,6 +59,7 @@ type AdminTab =
   | 'orders'
   | 'roles'
   | 'coupons'
+  | 'offers'
   | 'platform'
   | 'reports'
   | 'audit';
@@ -1178,6 +1180,7 @@ export function AdminWorkspacePage() {
     { id: 'catalog', label: 'Catalog', icon: FolderTree },
     { id: 'orders', label: 'Orders', icon: Package },
     { id: 'roles', label: 'Users & Roles', icon: Users },
+    { id: 'offers', label: 'Offers', icon: Tag },
     { id: 'coupons', label: 'Coupons', icon: Tag },
     { id: 'platform', label: 'Platform Config', icon: Sliders },
     { id: 'reports', label: 'Reports', icon: BarChart3 },
@@ -2158,7 +2161,10 @@ export function AdminWorkspacePage() {
           </div>
 
           <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
-            <h3 className="text-sm font-extrabold text-ink">Home Banners (start / end dates)</h3>
+            <h3 className="text-sm font-extrabold text-ink">Old home banners</h3>
+            <p className="text-[11px] text-muted">
+              These old banners no longer show to customers. Create banners in the Offers tab instead.
+            </p>
             <form onSubmit={createBanner} className="grid grid-cols-1 gap-2 sm:grid-cols-4">
               <input
                 required
@@ -2302,6 +2308,8 @@ export function AdminWorkspacePage() {
           </div>
         </div>
       ) : null}
+
+      {tab === 'offers' ? <AdminOffersPanel townId={activeTown?.id ?? null} /> : null}
 
       {tab === 'coupons' ? (
         <div className="space-y-3">

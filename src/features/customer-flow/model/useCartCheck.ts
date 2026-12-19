@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { CartItem } from '@/features/cart';
+import { applyOffer, useLiveOffers, type LiveOffer } from '@/features/offers';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { restaurantStatus, type RestaurantShop } from './useFoodCatalog';
 
@@ -21,6 +22,7 @@ export interface LineCheck {
 interface ListingRow {
   readonly id: string;
   readonly price_paise: number;
+  readonly category?: string | null;
   readonly stock_qty: number;
   readonly is_available: boolean;
   readonly deleted_at: string | null;
@@ -80,8 +82,15 @@ export function checkLine(
  * Re-checks every cart line against the current listings (one query) and, for food lines,
  * the restaurants' open or closed state (one more query). Runs each time the cart opens.
  */
+function withOffer(row: ListingRow | undefined, offers: readonly LiveOffer[]): ListingRow | undefined {
+  if (!row) return row;
+  const priced = applyOffer({ id: row.id, category: row.category ?? '', price_paise: row.price_paise, mrp_paise: null }, offers);
+  return { ...row, price_paise: priced.price_paise };
+}
+
 export function useCartCheck(items: readonly CartItem[]) {
   const configured = isSupabaseConfigured();
+  const offers = useLiveOffers();
   const ids = items.map((item) => item.listingId).sort();
   const foodShopIds = [
     ...new Set(items.filter(isFoodLine).map((item) => item.shopId).filter((id): id is string => !!id)),
@@ -97,7 +106,7 @@ export function useCartCheck(items: readonly CartItem[]) {
       const client = getSupabaseClient();
       const listingReq = client
         .from('listings')
-        .select('id, price_paise, stock_qty, is_available, deleted_at')
+        .select('id, price_paise, category, stock_qty, is_available, deleted_at')
         .in('id', ids);
       const shopReq =
         foodShopIds.length > 0
@@ -122,7 +131,7 @@ export function useCartCheck(items: readonly CartItem[]) {
     for (const item of items) {
       checks.set(
         item.listingId,
-        checkLine(item, query.data.rows.get(item.listingId), item.shopId ? query.data.shops.get(item.shopId) : undefined),
+        checkLine(item, withOffer(query.data.rows.get(item.listingId), offers), item.shopId ? query.data.shops.get(item.shopId) : undefined),
       );
     }
   }

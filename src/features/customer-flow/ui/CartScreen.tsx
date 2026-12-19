@@ -2,6 +2,7 @@ import { Minus, Plus, Trash2 } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Town } from '@/entities/town';
+import { cartDiscountPaise, useLiveOffers } from '@/features/offers';
 import { computeCartTotals, useCartStore, type CartItem } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
@@ -26,6 +27,7 @@ export function CartScreen({ town }: { readonly town: Town }) {
 
   // Fee and minimum come from platform_settings, the same values the server uses.
   const totals = computeCartTotals(items, shop, hours.config);
+  const offerPaise = cartDiscountPaise(totals.subtotalPaise, useLiveOffers(town.id));
   const grocery = items.filter((item) => !isFoodLine(item));
   const food = items.filter(isFoodLine);
   const closed = (store.hub ? !store.hub.is_open : false) || !hours.open;
@@ -152,10 +154,16 @@ export function CartScreen({ town }: { readonly town: Town }) {
               {formatPaiseToInr(totals.deliveryFeePaise)}
             </span>
           </div>
+          {offerPaise > 0 ? (
+            <div className="flex items-center justify-between border-t border-line py-3 text-sm">
+              <span className="text-muted">Offer</span>
+              <span className="font-extrabold text-brand">-{formatPaiseToInr(offerPaise)}</span>
+            </div>
+          ) : null}
           <div className="flex items-center justify-between border-t border-line py-3 text-base">
             <span className="font-extrabold text-ink">To pay</span>
             <span className="font-extrabold text-ink">
-              {formatPaiseToInr(totals.totalPaise)}
+              {formatPaiseToInr(totals.totalPaise - offerPaise)}
             </span>
           </div>
         </section>
