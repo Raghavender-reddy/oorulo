@@ -23,6 +23,14 @@ import { orderRepository, paymentGateway } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { CardListSkeleton } from '@/shared/ui/Skeleton';
+import {
+  canCancel,
+  cancelFailure,
+  delayMinutes,
+  isActiveStatus,
+  orderPhase,
+  refundNote,
+} from '../model/orderLife';
 import { LiveOrderTrackingCard } from './LiveOrderTrackingCard';
 
 interface SubstitutionRow {
@@ -53,6 +61,15 @@ export function OrdersPage() {
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [cancelReason, setCancelReason] = useState('Ordered by mistake');
+  const [cancelLate, setCancelLate] = useState<Order | null>(null);
+  const [cancelDone, setCancelDone] = useState<Order | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  // Keep delay banners honest without a reload.
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
 
   const ordersQuery = useQuery({
     queryKey: ['orders', 'buyer', user?.id],
@@ -182,7 +199,7 @@ export function OrdersPage() {
           filter: `buyer_id=eq.${user.id}`,
         },
         () => {
-          void queryClient.invalidateQueries({ queryKey: ['orders', 'buyer', user.id] });
+          void queryClient.invalidateQueries({ queryKey: ['orders'] });
         },
       )
       .subscribe();
@@ -270,17 +287,28 @@ export function OrdersPage() {
     setDrawerOpen(true);
   };
 
-  const handleCancelOrder = async (orderId: string, reason: string) => {
+  const handleCancelOrder = async (order: Order, reason: string) => {
     const { error } = await getSupabaseClient().rpc('customer_cancel_order', {
-      p_order_id: orderId,
+      p_order_id: order.id,
       p_reason: reason || null,
     });
     if (error) {
-      setFeedbackMsg(error.message);
+      void queryClient.invalidateQueries({ queryKey: ['orders'] });
+      const kind = cancelFailure(error);
+      if (kind === 'late') {
+        // The shop confirmed while the customer was deciding.
+        setCancelLate(order);
+      } else {
+        setFeedbackMsg(
+          kind === 'missing'
+            ? 'We could not find this order.'
+            : 'Could not cancel right now. Please try again.',
+        );
+      }
       return;
     }
-    setFeedbackMsg('Order cancelled and stock restored.');
-    void queryClient.invalidateQueries({ queryKey: ['orders', 'buyer', user.id] });
+    setCancelDone(order);
+    void queryClient.invalidateQueries({ queryKey: ['orders'] });
   };
 
   const updateOrderItemQty = async (
@@ -555,7 +583,17 @@ export function OrdersPage() {
             const shopName = order.shop?.name ?? 'Mana Oori Hub';
             const shopWhatsapp = order.shop?.phone_whatsapp ?? '';
             const food = orderHasFood(order);
-            const active = order.status !== 'DELIVERED' && order.status !== 'CANCELLED';
+            const active = isActiveStatus(order.status);
+            const phase = orderPhase(order.status);
+            const orderLegs = (fulfillmentsQuery.data ?? []).filter((f) => f.order_id === order.id);
+            const lateBy = delayMinutes(
+              order,
+              orderLegs
+                .map((f) => etaQuery.data?.[f.id]?.minutes_remaining)
+                .find((m): m is number => typeof m === 'number'),
+              now,
+            );
+            const rejectedLeg = orderLegs.find((f) => f.fulfillment_status === 'REJECTED');
             return (
               <article
                 key={order.id}
@@ -583,17 +621,46 @@ export function OrdersPage() {
                     </p>
                     <span
                       className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                        order.status === 'DELIVERED'
+                        phase.tone === 'done'
                           ? 'bg-tint text-brand'
-                          : order.status === 'CANCELLED'
+                          : phase.tone === 'cancelled' || phase.tone === 'neutral'
                             ? 'bg-disabled text-muted'
                             : 'bg-gold text-ink'
                       }`}
                     >
-                      {order.status.replace(/_/g, ' ')}
+                      {phase.label}
                     </span>
                   </div>
                 </div>
+
+                {phase.hint && active ? (
+                  <p className="mt-2 text-[11px] font-bold text-brand">{phase.hint}</p>
+                ) : null}
+
+                {rejectedLeg ? (
+                  <div
+                    role="alert"
+                    className="mt-2 rounded-xl border border-error/30 bg-error-bg px-3 py-2 text-[11px] font-bold text-error"
+                  >
+                    The restaurant could not accept your food order. We are sorting out the rest of
+                    your order. Tap Help if you need us.
+                  </div>
+                ) : null}
+
+                {lateBy > 0 ? (
+                  <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-gold bg-gold/30 px-3 py-2">
+                    <p className="m-0 text-[11px] font-bold text-ink">
+                      Your order is running about {lateBy} min late. Sorry for the wait.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/support')}
+                      className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-[11px] font-extrabold text-brand"
+                    >
+                      Help
+                    </button>
+                  </div>
+                ) : null}
 
                 {(() => {
                   const legs = (fulfillmentsQuery.data ?? []).filter((f) => f.order_id === order.id);
@@ -744,12 +811,16 @@ export function OrdersPage() {
                     Bill
                   </button>
 
-                  {order.status === 'PENDING' ? (
+                  {active ? (
                     <button
                       type="button"
                       onClick={() => {
-                        setCancelReason('Ordered by mistake');
-                        setCancelTarget(order);
+                        if (canCancel(order.status)) {
+                          setCancelReason('Ordered by mistake');
+                          setCancelTarget(order);
+                        } else {
+                          setCancelLate(order);
+                        }
                       }}
                       className="inline-flex items-center gap-1 rounded-xl border border-error/30 bg-error-bg px-3 py-2 text-xs font-extrabold text-error"
                     >
@@ -757,6 +828,14 @@ export function OrdersPage() {
                       Cancel
                     </button>
                   ) : null}
+
+                  <button
+                    type="button"
+                    onClick={() => navigate('/support')}
+                    className="inline-flex items-center gap-1 rounded-xl border border-line px-3 py-2 text-xs font-extrabold text-ink"
+                  >
+                    Help
+                  </button>
 
                   {order.status === 'DELIVERED' ? (
                     <button
@@ -823,7 +902,7 @@ export function OrdersPage() {
                 onClick={() => {
                   const target = cancelTarget;
                   setCancelTarget(null);
-                  void handleCancelOrder(target.id, cancelReason);
+                  void handleCancelOrder(target, cancelReason);
                 }}
                 className="h-11 w-full rounded-xl bg-error text-xs font-extrabold text-white"
               >
@@ -837,6 +916,62 @@ export function OrdersPage() {
                 Keep my order
               </button>
             </div>
+          </div>
+        </div>
+      ) : null}
+
+      {cancelLate ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cannot cancel"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5">
+            <h3 className="text-base font-extrabold text-ink">Too late to cancel</h3>
+            <p className="mt-1 text-xs text-muted">
+              The shop already confirmed order {cancelLate.order_number}, so it cannot be cancelled
+              now. If something is wrong, talk to us and we will help.
+            </p>
+            <div className="mt-4 space-y-2">
+              <button
+                type="button"
+                onClick={() => navigate('/support')}
+                className="h-11 w-full rounded-xl bg-brand text-xs font-extrabold text-white"
+              >
+                Get help
+              </button>
+              <button
+                type="button"
+                onClick={() => setCancelLate(null)}
+                className="h-11 w-full rounded-xl border border-line text-xs font-extrabold text-ink"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {cancelDone ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Order cancelled"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5">
+            <h3 className="text-base font-extrabold text-ink">Order cancelled</h3>
+            <p className="mt-1 text-xs text-muted">
+              Order {cancelDone.order_number} is cancelled. {refundNote(cancelDone)}
+            </p>
+            <button
+              type="button"
+              onClick={() => setCancelDone(null)}
+              className="mt-4 h-11 w-full rounded-xl bg-brand text-xs font-extrabold text-white"
+            >
+              Done
+            </button>
           </div>
         </div>
       ) : null}
