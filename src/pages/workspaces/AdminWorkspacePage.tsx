@@ -16,12 +16,22 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
+import { storageProvider } from '@/shared/config/container';
+import {
+  buildDraftFromProduct,
+  goLiveCatalogProduct,
+  saveCatalogProductEdit,
+  type CatalogProductDraft,
+} from '@/shared/lib/catalogForm';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import { useOperatingStorefronts } from '@/shared/lib/storefronts';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { CatalogProductEditor } from '@/shared/ui/CatalogProductEditor';
 import {
   CardListSkeleton,
   LoadingRegion,
@@ -122,9 +132,48 @@ interface AuditRow {
   readonly created_at: string;
 }
 
+interface AdminProductRow {
+  readonly id: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly description?: string | null;
+  readonly category_id?: string | null;
+  readonly brand_id?: string | null;
+  readonly is_active: boolean;
+  readonly legacy_listing_id: string | null;
+  readonly category?: { id?: string; name?: string } | Array<{ id?: string; name?: string }> | null;
+  readonly brand?: { id?: string; name?: string } | Array<{ id?: string; name?: string }> | null;
+  readonly images?: ReadonlyArray<{
+    readonly id?: string;
+    readonly public_url?: string | null;
+    readonly is_primary?: boolean | null;
+  }> | null;
+  readonly variants?: ReadonlyArray<{
+    readonly id: string;
+    readonly sku: string;
+    readonly variant_name?: string | null;
+    readonly package_size: string;
+    readonly unit_of_measure?: string | null;
+    readonly mrp_paise?: number | null;
+    readonly selling_price_paise: number;
+    readonly tax_bps?: number | null;
+    readonly is_active: boolean;
+    readonly barcodes?: ReadonlyArray<{
+      readonly id?: string;
+      readonly barcode?: string | null;
+      readonly barcode_format?: string | null;
+    }> | null;
+    readonly inventory?: ReadonlyArray<{
+      readonly id?: string;
+      readonly available_qty?: number | null;
+    }> | null;
+  }>;
+}
+
 export function AdminWorkspacePage() {
   const { user, capabilities } = useAuth();
   const { activeTown } = useTownContext();
+  const { currentStorefront } = useOperatingStorefronts();
   const client = getSupabaseClient();
   const queryClient = useQueryClient();
 
@@ -149,12 +198,19 @@ export function AdminWorkspacePage() {
   } | null>(null);
   const [catalogSearch, setCatalogSearch] = useState('');
   const [editingProdId, setEditingProdId] = useState<string | null>(null);
-  const [editProdName, setEditProdName] = useState('');
-  const [editProdPriceInr, setEditProdPriceInr] = useState('');
+  const [editProdDraft, setEditProdDraft] = useState<CatalogProductDraft | null>(null);
+  const [savingProdEdit, setSavingProdEdit] = useState(false);
   const [editingListingId, setEditingListingId] = useState<string | null>(null);
   const [editListingTitle, setEditListingTitle] = useState('');
   const [editListingCategory, setEditListingCategory] = useState('');
+  const [editListingDescription, setEditListingDescription] = useState('');
+  const [editListingUnitLabel, setEditListingUnitLabel] = useState('');
+  const [editListingMrpInr, setEditListingMrpInr] = useState('');
   const [editListingPriceInr, setEditListingPriceInr] = useState('');
+  const [editListingStockQty, setEditListingStockQty] = useState('0');
+  const [editListingImageUrl, setEditListingImageUrl] = useState<string | null>(null);
+  const [editListingAvailable, setEditListingAvailable] = useState(true);
+  const [uploadingListingImg, setUploadingListingImg] = useState(false);
   const [serviceRadiusMeters, setServiceRadiusMeters] = useState('10000');
   const [alertNotes, setAlertNotes] = useState<Record<string, string>>({});
   const [bannerTitle, setBannerTitle] = useState('');
@@ -220,26 +276,12 @@ export function AdminWorkspacePage() {
       const { data, error } = await client
         .from('products')
         .select(
-          'id, name, slug, is_active, legacy_listing_id, category:categories(name), variants:product_variants(id, sku, package_size, selling_price_paise, is_active)',
+          'id, name, slug, description, category_id, brand_id, is_active, legacy_listing_id, category:categories(id, name), brand:brands(id, name), images:product_images(id, public_url, is_primary), variants:product_variants(id, sku, variant_name, package_size, unit_of_measure, mrp_paise, selling_price_paise, tax_bps, is_active, barcodes:product_barcodes(id, barcode, barcode_format), inventory(id, available_qty))',
         )
         .order('created_at', { ascending: false })
         .limit(80);
       if (error) throw error;
-      return (data ?? []) as Array<{
-        id: string;
-        name: string;
-        slug: string;
-        is_active: boolean;
-        legacy_listing_id: string | null;
-        category?: { name?: string } | Array<{ name?: string }> | null;
-        variants?: Array<{
-          id: string;
-          sku: string;
-          package_size: string;
-          selling_price_paise: number;
-          is_active: boolean;
-        }>;
-      }>;
+      return (data ?? []) as AdminProductRow[];
     },
   });
 
@@ -249,7 +291,9 @@ export function AdminWorkspacePage() {
     queryFn: async () => {
       const { data, error } = await client
         .from('listings')
-        .select('id, title, category, price_paise, unit_label, stock_qty, is_available, shop:shops(name)')
+        .select(
+          'id, title, description, category, price_paise, mrp_paise, unit_label, stock_qty, image_url, is_available, shop:shops(name)',
+        )
         .is('deleted_at', null)
         .order('created_at', { ascending: false })
         .limit(120);
@@ -257,10 +301,13 @@ export function AdminWorkspacePage() {
       return (data ?? []) as Array<{
         id: string;
         title: string;
+        description?: string | null;
         category: string;
         price_paise: number;
+        mrp_paise?: number | null;
         unit_label: string;
         stock_qty: number;
+        image_url?: string | null;
         is_available: boolean;
         shop?: { name?: string } | Array<{ name?: string }> | null;
       }>;
@@ -682,58 +729,123 @@ export function AdminWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'brands'] });
   };
 
-  const toggleProductActive = async (
-    prodId: string,
-    currentlyActive: boolean,
-    legacyListingId: string | null,
-  ) => {
-    const next = !currentlyActive;
-    const { error } = await client.from('products').update({ is_active: next }).eq('id', prodId);
-    if (error) {
-      setFeedback(error.message);
-      return;
-    }
-    await client.from('product_variants').update({ is_active: next }).eq('product_id', prodId);
-    if (legacyListingId) {
-      await client.from('listings').update({ is_available: next }).eq('id', legacyListingId);
-    }
-    setFeedback(`Product ${next ? 'enabled' : 'disabled'} across catalog & storefront.`);
+  const invalidateAdminCatalog = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
+    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
+    void queryClient.invalidateQueries({ queryKey: ['storefront-listings'] });
   };
 
-  const saveProductEdit = async (
-    prodId: string,
-    firstVariantId: string | undefined,
-    legacyListingId: string | null,
-  ) => {
-    if (!editProdName.trim()) return;
-    const pricePaise = Math.max(0, Math.round(Number(editProdPriceInr) * 100));
-    const { error } = await client
-      .from('products')
-      .update({ name: editProdName.trim() })
-      .eq('id', prodId);
+  const resolveProductCategoryId = (p: AdminProductRow): string => {
+    const catObj = Array.isArray(p.category) ? p.category[0] : p.category;
+    return (
+      p.category_id ??
+      catObj?.id ??
+      (categoriesQuery.data ?? []).find((c) => c.name === catObj?.name)?.id ??
+      ''
+    );
+  };
+
+  const startEditingProduct = (p: AdminProductRow) => {
+    const firstVar = p.variants?.[0] ?? null;
+    const matchedCategoryId = resolveProductCategoryId(p);
+    setEditingProdId(p.id);
+    setEditProdDraft(
+      buildDraftFromProduct({
+        product: {
+          ...p,
+          category_id: matchedCategoryId || null,
+        },
+        variant: firstVar,
+      }),
+    );
+  };
+
+  const toggleProductActive = async (p: AdminProductRow) => {
+    const next = !p.is_active;
+    const firstVar = p.variants?.[0];
+    const catObj = Array.isArray(p.category) ? p.category[0] : p.category;
+    const resolvedCategoryId = resolveProductCategoryId(p);
+
+    if (next) {
+      const primaryImage =
+        p.images?.find((img) => img.is_primary)?.public_url ??
+        p.images?.[0]?.public_url ??
+        null;
+      const availableQty = firstVar?.inventory?.[0]?.available_qty ?? null;
+      const res = await goLiveCatalogProduct({
+        client,
+        productId: p.id,
+        variantId: firstVar?.id,
+        name: p.name,
+        categoryId: resolvedCategoryId || null,
+        categoryName: catObj?.name ?? null,
+        sellingPricePaise: firstVar?.selling_price_paise ?? 0,
+        mrpPaise: firstVar?.mrp_paise ?? firstVar?.selling_price_paise ?? 0,
+        packageSize: firstVar?.package_size,
+        unitOfMeasure: firstVar?.unit_of_measure,
+        legacyListingId: p.legacy_listing_id,
+        imageUrl: primaryImage,
+        townId: currentStorefront?.id ?? activeTown?.id ?? null,
+        availableQty,
+      });
+      if (!res.ok) {
+        startEditingProduct(p);
+        setFeedback(res.error);
+        return;
+      }
+      setFeedback(res.message);
+      invalidateAdminCatalog();
+      return;
+    }
+
+    const { error } = await client.from('products').update({ is_active: false }).eq('id', p.id);
     if (error) {
       setFeedback(error.message);
       return;
     }
-    if (firstVariantId && Number.isFinite(pricePaise)) {
-      await client
-        .from('product_variants')
-        .update({ selling_price_paise: pricePaise })
-        .eq('id', firstVariantId);
+    await client.from('product_variants').update({ is_active: false }).eq('product_id', p.id);
+    if (p.legacy_listing_id) {
+      await client.from('listings').update({ is_available: false }).eq('id', p.legacy_listing_id);
     }
-    if (legacyListingId) {
-      await client
-        .from('listings')
-        .update({
-          title: editProdName.trim(),
-          ...(Number.isFinite(pricePaise) ? { price_paise: pricePaise } : {}),
-        })
-        .eq('id', legacyListingId);
+    setFeedback('Product disabled across catalog & storefront.');
+    invalidateAdminCatalog();
+  };
+
+  const saveProductEdit = async (p: AdminProductRow) => {
+    if (!editProdDraft) return;
+    const firstVar = p.variants?.[0];
+    const primaryImageId =
+      p.images?.find((img) => img.is_primary)?.id ?? p.images?.[0]?.id ?? null;
+    const firstBarcodeId = firstVar?.barcodes?.[0]?.id ?? null;
+    const availableQty = firstVar?.inventory?.[0]?.available_qty ?? null;
+
+    setSavingProdEdit(true);
+    const res = await saveCatalogProductEdit({
+      client,
+      productId: p.id,
+      variantId: firstVar?.id ?? null,
+      legacyListingId: p.legacy_listing_id,
+      existingImageId: primaryImageId,
+      existingBarcodeId: firstBarcodeId,
+      townId: currentStorefront?.id ?? activeTown?.id ?? null,
+      availableQty,
+      draft: editProdDraft,
+      categories: categoriesQuery.data ?? [],
+      syncBrand: true,
+    });
+    setSavingProdEdit(false);
+
+    if (!res.ok) {
+      setFeedback(res.error);
+      return;
     }
+
     setEditingProdId(null);
-    setFeedback('Product updated across catalog & storefront.');
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
+    setEditProdDraft(null);
+    setFeedback(res.message);
+    invalidateAdminCatalog();
   };
 
   // Items that were ever ordered stay in order history, so "delete" hides them
@@ -761,26 +873,50 @@ export function AdminWorkspacePage() {
     } else {
       setFeedback('Product deleted from catalog.');
     }
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
+    invalidateAdminCatalog();
   };
 
   const toggleListingActive = async (listingId: string, currentlyAvailable: boolean) => {
     const next = !currentlyAvailable;
     const { error } = await client.from('listings').update({ is_available: next }).eq('id', listingId);
     setFeedback(error ? error.message : `Storefront item ${next ? 'enabled' : 'disabled'}.`);
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
+    invalidateAdminCatalog();
+  };
+
+  const handleListingImageFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingListingImg(true);
+    const res = await storageProvider.uploadCompressedImage(file, 'catalog');
+    setUploadingListingImg(false);
+    if (!res.ok) {
+      setFeedback(res.error.message);
+      return;
+    }
+    setEditListingImageUrl(res.value.publicUrl);
   };
 
   const saveListingEdit = async (listingId: string) => {
     if (!editListingTitle.trim()) return;
     const pricePaise = Math.max(0, Math.round(Number(editListingPriceInr) * 100));
+    const mrpPaise = Math.max(0, Math.round(Number(editListingMrpInr) * 100));
+    if (mrpPaise > 0 && pricePaise > mrpPaise) {
+      setFeedback('Selling Price cannot be higher than MRP.');
+      return;
+    }
+    const stockQty = Math.max(0, Number.parseInt(editListingStockQty, 10) || 0);
     const { error } = await client
       .from('listings')
       .update({
         title: editListingTitle.trim(),
-        category: editListingCategory.trim() || 'Grocery Essentials',
+        category: editListingCategory.trim() || 'General',
+        description: editListingDescription.trim() || null,
+        unit_label: editListingUnitLabel.trim() || '1 pc',
+        mrp_paise: mrpPaise > 0 ? mrpPaise : pricePaise,
         price_paise: pricePaise,
+        stock_qty: stockQty,
+        image_url: editListingImageUrl?.trim() || null,
+        is_available: editListingAvailable,
       })
       .eq('id', listingId);
     if (error) {
@@ -789,7 +925,7 @@ export function AdminWorkspacePage() {
     }
     setEditingListingId(null);
     setFeedback('Storefront item updated.');
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
+    invalidateAdminCatalog();
   };
 
   const deleteListing = async (listingId: string) => {
@@ -1408,7 +1544,7 @@ export function AdminWorkspacePage() {
                   All Products &amp; Items ({(productsQuery.data ?? []).length})
                 </h2>
                 <p className="text-[11px] text-muted">
-                  Edit name/price, enable or disable storefront visibility, or delete catalog items.
+                  Edit full product &amp; variant details, go live or pause storefront visibility, or delete catalog items.
                 </p>
               </div>
               <div className="flex gap-2">
@@ -1441,97 +1577,104 @@ export function AdminWorkspacePage() {
                 .map((p) => {
                   const firstVar = p.variants?.[0];
                   const catObj = Array.isArray(p.category) ? p.category[0] : p.category;
-                  const isEditing = editingProdId === p.id;
+                  const brandObj = Array.isArray(p.brand) ? p.brand[0] : p.brand;
+                  const primaryImg =
+                    p.images?.find((img) => img.is_primary)?.public_url ??
+                    p.images?.[0]?.public_url ??
+                    null;
+                  const previewUrl = resolveProductImageUrl(
+                    p.name,
+                    catObj?.name ?? 'General',
+                    primaryImg,
+                  );
+                  const isEditing = editingProdId === p.id && editProdDraft !== null;
                   return (
                     <div
                       key={p.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-tint p-3 text-xs"
+                      className="space-y-2.5 rounded-xl border border-line bg-tint p-3 text-xs"
                     >
-                      <div className="min-w-0 flex-1">
-                        {isEditing ? (
-                          <div className="flex flex-wrap gap-2">
-                            <input
-                              type="text"
-                              value={editProdName}
-                              onChange={(e) => setEditProdName(e.target.value)}
-                              className="rounded-lg border border-line bg-white px-2 py-1 text-xs"
-                            />
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={editProdPriceInr}
-                              onChange={(e) => setEditProdPriceInr(e.target.value)}
-                              placeholder="Price ₹"
-                              className="w-24 rounded-lg border border-line bg-white px-2 py-1 text-xs"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void saveProductEdit(p.id, firstVar?.id, p.legacy_listing_id)
-                              }
-                              className="rounded-lg bg-cta px-2.5 py-1 text-[11px] font-bold text-white"
-                            >
-                              Save
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingProdId(null)}
-                              className="rounded-lg bg-tint px-2.5 py-1 text-[11px] font-bold text-ink"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <>
-                            <p className="font-extrabold text-ink">
-                              {p.name}{' '}
-                              {firstVar ? (
-                                <span className="font-normal text-muted">
-                                  ({firstVar.package_size} • {firstVar.sku})
-                                </span>
-                              ) : null}
-                            </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <img
+                            src={previewUrl}
+                            alt={p.name}
+                            className="h-10 w-10 shrink-0 rounded-lg border border-line bg-white object-cover"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="font-extrabold text-ink">
+                                {p.name}{' '}
+                                {firstVar ? (
+                                  <span className="font-normal text-muted">
+                                    ({firstVar.package_size} • {firstVar.sku})
+                                  </span>
+                                ) : null}
+                              </p>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  p.is_active ? 'bg-white text-brand' : 'bg-disabled text-muted'
+                                }`}
+                              >
+                                {p.is_active ? 'Live' : 'Draft / Disabled'}
+                              </span>
+                            </div>
                             <p className="text-[11px] text-muted">
-                              {catObj?.name ?? 'Grocery Essentials'} •{' '}
+                              {catObj?.name ?? 'Uncategorised'}
+                              {brandObj?.name ? ` • ${brandObj.name}` : ''} •{' '}
                               {firstVar ? formatPaiseToInr(firstVar.selling_price_paise) : '—'}
+                              {(firstVar?.mrp_paise ?? 0) > (firstVar?.selling_price_paise ?? 0)
+                                ? ` (MRP ${formatPaiseToInr(firstVar?.mrp_paise ?? 0)})`
+                                : ''}
                             </p>
-                          </>
-                        )}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isEditing) {
+                                setEditingProdId(null);
+                                setEditProdDraft(null);
+                              } else {
+                                startEditingProduct(p);
+                              }
+                            }}
+                            className="rounded-lg border border-line bg-white px-2.5 py-1 text-[10px] font-bold text-ink"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void toggleProductActive(p)}
+                            className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
+                              p.is_active ? 'bg-white text-brand' : 'bg-cta text-white'
+                            }`}
+                          >
+                            {p.is_active ? 'Enabled' : 'Disabled'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void deleteProduct(p.id, p.legacy_listing_id)}
+                            className="rounded-lg bg-error-bg px-2.5 py-1 text-[10px] font-bold text-error"
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex shrink-0 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingProdId(p.id);
-                            setEditProdName(p.name);
-                            setEditProdPriceInr(
-                              firstVar ? String((firstVar.selling_price_paise ?? 0) / 100) : '0',
-                            );
+                      {isEditing && editProdDraft ? (
+                        <CatalogProductEditor
+                          draft={editProdDraft}
+                          onChange={setEditProdDraft}
+                          categories={categoriesQuery.data ?? []}
+                          brands={brandsQuery.data ?? []}
+                          saving={savingProdEdit}
+                          onSave={() => void saveProductEdit(p)}
+                          onCancel={() => {
+                            setEditingProdId(null);
+                            setEditProdDraft(null);
                           }}
-                          className="rounded-lg border border-line bg-white px-2.5 py-1 text-[10px] font-bold text-ink"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void toggleProductActive(p.id, p.is_active, p.legacy_listing_id)
-                          }
-                          className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
-                            p.is_active ? 'bg-tint text-brand' : 'bg-tint text-ink'
-                          }`}
-                        >
-                          {p.is_active ? 'Enabled' : 'Disabled'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void deleteProduct(p.id, p.legacy_listing_id)}
-                          className="rounded-lg bg-error-bg px-2.5 py-1 text-[10px] font-bold text-error"
-                        >
-                          Delete
-                        </button>
-                      </div>
+                        />
+                      ) : null}
                     </div>
                   );
                 })}
@@ -1560,93 +1703,248 @@ export function AdminWorkspacePage() {
                 .map((l) => {
                   const shopObj = Array.isArray(l.shop) ? l.shop[0] : l.shop;
                   const isEditing = editingListingId === l.id;
+                  const listingImgPreview = resolveProductImageUrl(
+                    l.title,
+                    l.category,
+                    l.image_url,
+                  );
+                  const categoryOptions = categoriesQuery.data ?? [];
+                  const hasExactCategoryOption = categoryOptions.some(
+                    (c) => c.name === editListingCategory,
+                  );
                   return (
                     <div
                       key={l.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-tint p-3 text-xs"
+                      className="space-y-2.5 rounded-xl border border-line bg-tint p-3 text-xs"
                     >
-                      <div className="min-w-0 flex-1">
-                        {isEditing ? (
-                          <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <img
+                            src={listingImgPreview}
+                            alt={l.title}
+                            className="h-10 w-10 shrink-0 rounded-lg border border-line bg-white object-cover"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="font-extrabold text-ink">
+                                {l.title}{' '}
+                                <span className="font-normal text-muted">({l.unit_label})</span>
+                              </p>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  l.is_available
+                                    ? 'bg-white text-brand'
+                                    : 'bg-disabled text-muted'
+                                }`}
+                              >
+                                {l.is_available ? 'Live' : 'Disabled'}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-muted">
+                              {l.category} • {formatPaiseToInr(l.price_paise)}
+                              {(l.mrp_paise ?? 0) > l.price_paise
+                                ? ` (MRP ${formatPaiseToInr(l.mrp_paise ?? 0)})`
+                                : ''}{' '}
+                              • Stock: {l.stock_qty}
+                              {shopObj?.name ? ` • ${shopObj.name}` : ''}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isEditing) {
+                                setEditingListingId(null);
+                              } else {
+                                setEditingListingId(l.id);
+                                setEditListingTitle(l.title);
+                                setEditListingCategory(l.category);
+                                setEditListingDescription(l.description ?? '');
+                                setEditListingUnitLabel(l.unit_label);
+                                setEditListingMrpInr(
+                                  String((l.mrp_paise ?? l.price_paise ?? 0) / 100),
+                                );
+                                setEditListingPriceInr(String((l.price_paise ?? 0) / 100));
+                                setEditListingStockQty(String(l.stock_qty ?? 0));
+                                setEditListingImageUrl(l.image_url ?? null);
+                                setEditListingAvailable(l.is_available);
+                              }
+                            }}
+                            className="rounded-lg border border-line bg-white px-2.5 py-1 text-[10px] font-bold text-ink"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void toggleListingActive(l.id, l.is_available)}
+                            className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
+                              l.is_available ? 'bg-white text-brand' : 'bg-cta text-white'
+                            }`}
+                          >
+                            {l.is_available ? 'Enabled' : 'Disabled'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void deleteListing(l.id)}
+                            className="rounded-lg bg-error-bg px-2.5 py-1 text-[10px] font-bold text-error"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+
+                      {isEditing ? (
+                        <div className="space-y-2.5 rounded-xl border border-brand/30 bg-bg/60 p-3 text-xs">
+                          <div className="flex items-center justify-between border-b border-line pb-1.5">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wide text-brand">
+                              Edit Storefront Item
+                            </span>
+                            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-ink">
+                              <input
+                                type="checkbox"
+                                checked={editListingAvailable}
+                                onChange={(e) => setEditListingAvailable(e.target.checked)}
+                                className="h-3.5 w-3.5 accent-brand"
+                              />
+                              Available on Storefront
+                            </label>
+                          </div>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <label className="space-y-1">
+                              <span className="block text-[11px] font-bold text-ink">Title</span>
+                              <input
+                                type="text"
+                                value={editListingTitle}
+                                onChange={(e) => setEditListingTitle(e.target.value)}
+                                className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
+                              />
+                            </label>
+                            <label className="space-y-1">
+                              <span className="block text-[11px] font-bold text-ink">Category</span>
+                              <select
+                                value={editListingCategory}
+                                onChange={(e) => setEditListingCategory(e.target.value)}
+                                className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-semibold"
+                              >
+                                {!hasExactCategoryOption && editListingCategory ? (
+                                  <option value={editListingCategory}>{editListingCategory}</option>
+                                ) : null}
+                                {categoryOptions.map((c) => (
+                                  <option key={c.id} value={c.name}>
+                                    {c.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="space-y-1">
+                              <span className="block text-[11px] font-bold text-ink">
+                                Pack Size / Unit
+                              </span>
+                              <input
+                                type="text"
+                                value={editListingUnitLabel}
+                                onChange={(e) => setEditListingUnitLabel(e.target.value)}
+                                placeholder="e.g. 500 g, 1 L, 1 pc"
+                                className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
+                              />
+                            </label>
+                            <label className="space-y-1">
+                              <span className="block text-[11px] font-bold text-ink">
+                                Stock Qty
+                              </span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                value={editListingStockQty}
+                                onChange={(e) => setEditListingStockQty(e.target.value)}
+                                className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
+                              />
+                            </label>
+                            <label className="space-y-1">
+                              <span className="block text-[11px] font-bold text-ink">MRP (₹)</span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={editListingMrpInr}
+                                onChange={(e) => setEditListingMrpInr(e.target.value)}
+                                className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
+                              />
+                            </label>
+                            <label className="space-y-1">
+                              <span className="block text-[11px] font-bold text-ink">
+                                Selling Price (₹)
+                              </span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={editListingPriceInr}
+                                onChange={(e) => setEditListingPriceInr(e.target.value)}
+                                className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
+                              />
+                            </label>
+                            <label className="space-y-1 sm:col-span-2">
+                              <span className="block text-[11px] font-bold text-ink">
+                                Description
+                              </span>
+                              <textarea
+                                rows={2}
+                                value={editListingDescription}
+                                onChange={(e) => setEditListingDescription(e.target.value)}
+                                placeholder="Item description"
+                                className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
+                              />
+                            </label>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-white p-2">
+                            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-line bg-bg px-2.5 py-1.5 text-[11px] font-semibold text-ink">
+                              <ImagePlus className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                              <span>{uploadingListingImg ? 'Uploading...' : 'Upload Photo'}</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => void handleListingImageFile(e)}
+                                className="hidden"
+                              />
+                            </label>
                             <input
-                              type="text"
-                              value={editListingTitle}
-                              onChange={(e) => setEditListingTitle(e.target.value)}
-                              className="rounded-lg border border-line bg-white px-2 py-1 text-xs"
+                              type="url"
+                              value={editListingImageUrl ?? ''}
+                              onChange={(e) => setEditListingImageUrl(e.target.value || null)}
+                              placeholder="Or paste image URL"
+                              className="min-w-44 flex-1 rounded-lg border border-line px-2.5 py-1.5 text-xs"
                             />
-                            <input
-                              type="text"
-                              value={editListingCategory}
-                              onChange={(e) => setEditListingCategory(e.target.value)}
-                              placeholder="Category"
-                              className="rounded-lg border border-line bg-white px-2 py-1 text-xs"
-                            />
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={editListingPriceInr}
-                              onChange={(e) => setEditListingPriceInr(e.target.value)}
-                              className="w-24 rounded-lg border border-line bg-white px-2 py-1 text-xs"
-                            />
+                            {editListingImageUrl ? (
+                              <button
+                                type="button"
+                                onClick={() => setEditListingImageUrl(null)}
+                                className="rounded-lg border border-line px-2 py-1 text-[11px] font-bold text-error"
+                              >
+                                Remove
+                              </button>
+                            ) : null}
+                          </div>
+                          <div className="flex gap-2">
                             <button
                               type="button"
                               onClick={() => void saveListingEdit(l.id)}
-                              className="rounded-lg bg-cta px-2.5 py-1 text-[11px] font-bold text-white"
+                              className="rounded-lg bg-cta px-3 py-1.5 text-[11px] font-bold text-white"
                             >
                               Save
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingListingId(null)}
-                              className="rounded-lg bg-tint px-2.5 py-1 text-[11px] font-bold text-ink"
+                              className="rounded-lg border border-line bg-white px-3 py-1.5 text-[11px] font-bold text-ink"
                             >
                               Cancel
                             </button>
                           </div>
-                        ) : (
-                          <>
-                            <p className="font-extrabold text-ink">
-                              {l.title}{' '}
-                              <span className="font-normal text-muted">({l.unit_label})</span>
-                            </p>
-                            <p className="text-[11px] text-muted">
-                              {l.category} • {formatPaiseToInr(l.price_paise)} • Stock: {l.stock_qty}
-                              {shopObj?.name ? ` • ${shopObj.name}` : ''}
-                            </p>
-                          </>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingListingId(l.id);
-                            setEditListingTitle(l.title);
-                            setEditListingCategory(l.category);
-                            setEditListingPriceInr(String((l.price_paise ?? 0) / 100));
-                          }}
-                          className="rounded-lg border border-line bg-white px-2.5 py-1 text-[10px] font-bold text-ink"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void toggleListingActive(l.id, l.is_available)}
-                          className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
-                            l.is_available ? 'bg-tint text-brand' : 'bg-tint text-ink'
-                          }`}
-                        >
-                          {l.is_available ? 'Enabled' : 'Disabled'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void deleteListing(l.id)}
-                          className="rounded-lg bg-error-bg px-2.5 py-1 text-[10px] font-bold text-error"
-                        >
-                          Delete
-                        </button>
-                      </div>
+                        </div>
+                      ) : null}
                     </div>
                   );
                 })}
