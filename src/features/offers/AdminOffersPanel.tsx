@@ -53,16 +53,22 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
   const [find, setFind] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [clash, setClash] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const offersQuery = useQuery({
     queryKey: ['admin-offers'],
     queryFn: async () => {
-      const { data, error } = await client
+      const full = await client
         .from('offers')
         .select('id, kind, title, value, min_cart_paise, image_url, link_url, starts_at, ends_at, status, offer_targets(listing_id, category_id)')
         .order('created_at', { ascending: false });
-      if (error) return [] as OfferRow[];
-      return (data ?? []) as unknown as OfferRow[];
+      if (!full.error) return (full.data ?? []) as unknown as OfferRow[];
+      const plain = await client
+        .from('offers')
+        .select('id, kind, title, value, min_cart_paise, image_url, link_url, starts_at, ends_at, status')
+        .order('created_at', { ascending: false });
+      if (plain.error) throw plain.error;
+      return ((plain.data ?? []) as unknown as OfferRow[]).map((o) => ({ ...o, offer_targets: [] }));
     },
   });
   const categoriesQuery = useQuery({
@@ -135,7 +141,7 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
     return true;
   };
 
-  const create = async (e: FormEvent) => {
+  const create = async (e: FormEvent, status: 'LIVE' | 'PAUSED' = 'LIVE') => {
     e.preventDefault();
     setMessage(null);
     const num = Number(value);
@@ -158,7 +164,7 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
       return;
     }
     const ok = await save({
-      id: null,
+      id: editingId,
       kind,
       title: title.trim(),
       value: kind === 'BANNER' ? 0 : isPercentKind(kind) ? Math.round(num) : Math.round(num * 100),
@@ -167,12 +173,13 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
       link: link.trim(),
       starts: startIso,
       ends: endIso,
-      status: 'LIVE',
+      status,
       listingIds: isItemKind(kind) ? listingIds : [],
       categoryIds: isItemKind(kind) ? categoryIds : [],
     });
     if (ok) {
-      setMessage('Offer is live. Customers see it now.');
+      setMessage(status === 'LIVE' ? 'Offer is live. Customers see it now.' : 'Saved as a draft. It is paused.');
+      setEditingId(null);
       setTitle('');
       setValue('');
       setMinCart('');
@@ -204,6 +211,43 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
     if (ok) setMessage(next === 'LIVE' ? 'Offer is live.' : 'Offer paused.');
   };
 
+  const toLocalInput = (iso: string | null) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const edit = (o: OfferRow) => {
+    setEditingId(o.id);
+    setKind(o.kind);
+    setTitle(o.title);
+    setValue(o.kind === 'BANNER' ? '' : isPercentKind(o.kind) ? String(o.value) : String(o.value / 100));
+    setMinCart(o.min_cart_paise ? String(o.min_cart_paise / 100) : '');
+    setImage(o.image_url ?? '');
+    setLink(o.link_url ?? '');
+    setStarts(toLocalInput(o.starts_at));
+    setEnds(toLocalInput(o.ends_at));
+    setListingIds(o.offer_targets.map((t) => t.listing_id).filter((x): x is string => !!x));
+    setCategoryIds(o.offer_targets.map((t) => t.category_id).filter((x): x is string => !!x));
+    setMessage(`Editing "${o.title}". Change it and save.`);
+    setClash(null);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setTitle('');
+    setValue('');
+    setMinCart('');
+    setImage('');
+    setLink('');
+    setStarts('');
+    setEnds('');
+    setListingIds([]);
+    setCategoryIds([]);
+    setMessage(null);
+  };
+
   const remove = async (o: OfferRow) => {
     if (!window.confirm(`Delete "${o.title}"? Past orders keep the discount they were charged.`)) return;
     const { error } = await client.rpc('delete_offer', { p_offer_id: o.id });
@@ -232,8 +276,14 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
         <p role="alert" className="m-0 rounded-xl bg-error-bg px-3 py-2 font-bold text-error">{clash}</p>
       ) : null}
 
+      {offersQuery.error ? (
+        <p role="alert" className="m-0 rounded-xl bg-error-bg px-3 py-2 font-bold text-error">
+          Could not load offers: {offersQuery.error instanceof Error ? offersQuery.error.message : 'unknown error'}
+        </p>
+      ) : null}
+
       <form onSubmit={(e) => void create(e)} className="space-y-2 rounded-2xl border border-line bg-white p-4">
-        <h2 className="m-0 text-sm font-extrabold text-ink">New offer</h2>
+        <h2 className="m-0 text-sm font-extrabold text-ink">{editingId ? 'Edit offer' : 'New offer'}</h2>
         <select
           aria-label="Offer type"
           value={kind}
@@ -311,7 +361,23 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
             <input type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} className="mt-1 w-full rounded-xl border border-line px-2 py-2" />
           </label>
         </div>
-        <button type="submit" className="rounded-xl bg-cta px-4 py-2 font-bold text-white">Save and go live</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className="rounded-xl bg-cta px-4 py-2 font-bold text-white">
+            {editingId ? 'Save changes and go live' : 'Save and go live'}
+          </button>
+          <button
+            type="button"
+            onClick={(e) => void create(e as unknown as FormEvent, 'PAUSED')}
+            className="rounded-xl bg-tint px-4 py-2 font-bold text-ink"
+          >
+            Save as draft
+          </button>
+          {editingId ? (
+            <button type="button" onClick={cancelEdit} className="rounded-xl bg-tint px-4 py-2 font-bold text-ink">
+              Cancel
+            </button>
+          ) : null}
+        </div>
       </form>
 
       <div className="space-y-1.5">
@@ -329,6 +395,9 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
               </div>
               <div className="flex shrink-0 gap-1.5">
                 <span className="rounded-full bg-tint px-2 py-1 text-[10px] font-bold text-brand">{st}</span>
+                <button type="button" onClick={() => edit(o)} className="rounded-lg bg-tint px-2 py-1 text-[10px] font-bold text-ink">
+                  Edit
+                </button>
                 <button type="button" onClick={() => void toggle(o)} className="rounded-lg bg-tint px-2 py-1 text-[10px] font-bold text-ink">
                   {o.status === 'LIVE' ? 'Pause' : 'Go live'}
                 </button>
