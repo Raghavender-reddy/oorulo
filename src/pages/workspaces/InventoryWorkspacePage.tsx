@@ -180,7 +180,7 @@ export function InventoryWorkspacePage() {
         .eq('is_active', true)
         .order('sort_order');
       if (error) throw error;
-      return (data ?? []) as Array<{ id: string; name: string; slug: string; is_active: boolean }>;
+      return (Array.isArray(data) ? data : []) as Array<{ id: string; name: string; slug: string; is_active: boolean }>;
     },
   });
 
@@ -194,7 +194,7 @@ export function InventoryWorkspacePage() {
         .eq('is_active', true)
         .order('name');
       if (error) throw error;
-      return (data ?? []) as Array<{ id: string; name: string; is_active: boolean }>;
+      return (Array.isArray(data) ? data : []) as Array<{ id: string; name: string; is_active: boolean }>;
     },
   });
 
@@ -228,7 +228,7 @@ export function InventoryWorkspacePage() {
         .lte('expiry_date', inSevenDays.toISOString().slice(0, 10))
         .limit(500);
       if (error) throw error;
-      return (data ?? []) as Array<{
+      return (Array.isArray(data) ? data : []) as Array<{
         variant_id: string;
         batch_number: string;
         expiry_date: string;
@@ -245,7 +245,7 @@ export function InventoryWorkspacePage() {
         p_town_id: activeTown?.id ?? null,
       });
       if (error) throw error;
-      return (data ?? []) as Array<{
+      return (Array.isArray(data) ? data : []) as Array<{
         variant_id: string;
         title: string;
         sku: string;

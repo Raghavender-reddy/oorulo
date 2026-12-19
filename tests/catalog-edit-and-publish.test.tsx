@@ -65,7 +65,13 @@ const { rpcCalls, tableOps, mockTables, mockClient, rpcBehavior } = vi.hoisted((
       if (fn === 'publish_product' && rpcBehavior.failPublishUnauthorized) {
         return { data: null, error: { message: 'Unauthorized catalog publish' } };
       }
-      return { data: 'list-1', error: null };
+      if (fn === 'get_to_buy_list' || fn === 'category_product_counts') {
+        return { data: [], error: null };
+      }
+      if (fn === 'sync_variant_to_storefront_listing') {
+        return { data: 'list-1', error: null };
+      }
+      return { data: null, error: null };
     },
     functions: {
       invoke: async () => ({ data: null, error: null }),
