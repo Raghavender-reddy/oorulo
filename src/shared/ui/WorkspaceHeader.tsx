@@ -79,7 +79,7 @@ export function WorkspaceHeader({ title, subtitle, badgeText }: WorkspaceHeaderP
                 <span>{currentStorefront?.name ?? 'Makthal'}</span>
                 <span
                   className={`h-2 w-2 rounded-full ${
-                    currentStorefront?.isOperating ? 'bg-emerald-400' : 'bg-white/40'
+                    currentStorefront?.isOperating ? 'bg-cta ring-2 ring-white/50' : 'bg-white/40'
                   }`}
                   aria-hidden="true"
                 />
@@ -128,8 +128,8 @@ export function WorkspaceHeader({ title, subtitle, badgeText }: WorkspaceHeaderP
                             <span
                               className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                                 sf.isOperating
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-line text-muted'
+                                  ? 'bg-tint text-brand'
+                                  : 'bg-disabled text-muted'
                               }`}
                             >
                               {sf.isOperating ? 'Operating' : 'Not operating'}

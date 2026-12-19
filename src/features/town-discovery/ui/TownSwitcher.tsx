@@ -142,8 +142,8 @@ export function TownSwitcher() {
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                               sf.isOperating
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-line text-muted'
+                                ? 'bg-tint text-brand'
+                                : 'bg-disabled text-muted'
                             }`}
                           >
                             {sf.isOperating ? 'Operating' : 'Not operating'}
