@@ -1,11 +1,14 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BuyerAddress } from '@/entities/order';
 import { CheckoutAddressSection } from '@/features/checkout/ui/CheckoutAddressSection';
 
 vi.mock('@/features/geo-map/ui/LocationPickerMap', () => ({
   LocationPickerMap: () => <div data-testid="map" />,
 }));
+
+afterEach(cleanup);
 
 const saved: BuyerAddress = {
   id: '11111111-1111-4111-8111-111111111111',
