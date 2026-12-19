@@ -37,6 +37,7 @@ import {
   storageProvider,
 } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { RestaurantKitchenDesk } from '@/features/restaurant-desk/RestaurantKitchenDesk';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { CardListSkeleton, LoadingRegion, ProductGridSkeleton, Skeleton } from '@/shared/ui/Skeleton';
@@ -890,6 +891,7 @@ export function SellerDashboardPage() {
       {/* TAB 2: Live Seller Order Board (Template F) */}
       {activeShop && activeTab === 'orders' ? (
         <section className="space-y-3.5">
+          <RestaurantKitchenDesk shopId={activeShop.id} />
           {shopOrdersQuery.isLoading ? (
             <CardListSkeleton label="Loading orders…" count={3} rows={3} />
           ) : stageOrders.length === 0 ? (

@@ -1,3 +1,4 @@
+import { RiderTaskDesk } from './rider/RiderTaskDesk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ClipboardList, MapPin, Navigation, Power, Truck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -6,7 +7,7 @@ import { getSupabaseClient } from '@/shared/lib/supabase';
 import { CardListSkeleton, LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
-type DeliveryTab = 'runs' | 'dispatch' | 'history';
+type DeliveryTab = 'runs' | 'dispatch' | 'history' | 'mytasks';
 
 interface DeliveryStopRow {
   readonly id: string;
@@ -253,6 +254,15 @@ export function DeliveryWorkspacePage() {
           >
             <Truck className="h-3.5 w-3.5" />
             Active Runs ({activeRuns.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('mytasks')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+              tab === 'mytasks' ? 'bg-cta text-white' : 'border border-line bg-white text-ink'
+            }`}
+          >
+            My tasks
           </button>
           {isSupervisor ? (
             <button
@@ -571,6 +581,8 @@ export function DeliveryWorkspacePage() {
           </button>
         </form>
       ) : null}
+
+      {tab === 'mytasks' ? <RiderTaskDesk /> : null}
 
       {tab === 'history' ? (
         <div className="space-y-2">
