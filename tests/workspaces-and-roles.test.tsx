@@ -318,7 +318,9 @@ describe('Mana Oori Screens — Role-Based Access & Functionality', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Load$/i }));
 
     expect(screen.getByPlaceholderText(/Product Name/i)).toHaveValue('Parle-G Gold Biscuits');
-    expect(screen.getByPlaceholderText(/Package Size/i)).toHaveValue('100 g');
+    expect(screen.getByPlaceholderText(/Package Size/i)).toHaveValue('100');
+    expect(screen.getByLabelText(/Pack Unit/i)).toHaveValue('g');
+    expect(screen.getByText(/Shows as: 100 g/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Barcode \(EAN-13/i)).toHaveValue('8901063092617');
     vi.restoreAllMocks();
   });
