@@ -3,10 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import type { Town } from '@/entities/town';
 import type { ShopConflictPrompt } from '@/features/cart';
 import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
-import {
-  matchesStorefrontCategory,
-  STOREFRONT_CATEGORIES,
-} from '../model/storefrontCategories';
+import { ALL_CATEGORY_IMAGE, matchesStorefrontCategory } from '../model/storefrontCategories';
+import { useStorefrontCategories } from '../model/useStorefrontCategories';
 import { useStorefront } from '../model/useStorefront';
 import {
   buildConflictPrompt,
@@ -27,17 +25,18 @@ export function CategoryScreen({
 }) {
   const navigate = useNavigate();
   const store = useStorefront(town);
+  const categories = useStorefrontCategories();
   const [conflict, setConflict] = useState<ShopConflictPrompt | null>(null);
 
   const active =
     categoryId === 'all'
       ? null
-      : STOREFRONT_CATEGORIES.find((row) => row.id === categoryId) ?? null;
+      : categories.find((row) => row.id === categoryId) ?? null;
   const title = active?.label ?? 'All grocery';
 
   const items = useMemo(
-    () => store.grocery.filter((item) => matchesStorefrontCategory(item, categoryId)),
-    [store.grocery, categoryId],
+    () => store.grocery.filter((item) => matchesStorefrontCategory(item, categoryId, categories)),
+    [store.grocery, categoryId, categories],
   );
 
   const base = `/t/${town.slug}`;
@@ -51,7 +50,7 @@ export function CategoryScreen({
           aria-label="Categories"
           className="no-scrollbar sticky top-0 h-[calc(100dvh-9rem)] self-start overflow-y-auto border-r border-line bg-white"
         >
-          {[{ id: 'all', label: 'All', imageUrl: '/images/grocery/cat-fruits-veggies.webp' }, ...STOREFRONT_CATEGORIES].map(
+          {[{ id: 'all', label: 'All', imageUrl: ALL_CATEGORY_IMAGE }, ...categories].map(
             (cat) => {
               const selected = cat.id === categoryId || (cat.id === 'all' && !active);
               return (

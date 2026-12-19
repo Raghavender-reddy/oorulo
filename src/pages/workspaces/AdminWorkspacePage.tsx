@@ -136,6 +136,13 @@ export function AdminWorkspacePage() {
   const [couponValue, setCouponValue] = useState('50');
   const [brandName, setBrandName] = useState('');
   const [categoryName, setCategoryName] = useState('');
+  const [catEdit, setCatEdit] = useState<{
+    id: string;
+    name: string;
+    image_url: string;
+    sort_order: string;
+    match_terms: string;
+  } | null>(null);
   const [catalogSearch, setCatalogSearch] = useState('');
   const [editingProdId, setEditingProdId] = useState<string | null>(null);
   const [editProdName, setEditProdName] = useState('');
@@ -192,9 +199,20 @@ export function AdminWorkspacePage() {
     queryKey: ['admin-ws', 'categories'],
     enabled: Boolean(user && capabilities.isAdmin && tab === 'catalog'),
     queryFn: async () => {
-      const { data, error } = await client.from('categories').select('id, name, slug, is_active').order('sort_order');
+      const { data, error } = await client
+        .from('categories')
+        .select('id, name, slug, is_active, image_url, sort_order, match_terms')
+        .order('sort_order');
       if (error) throw error;
-      return (data ?? []) as Array<{ id: string; name: string; slug: string; is_active: boolean }>;
+      return (data ?? []) as Array<{
+        id: string;
+        name: string;
+        slug: string;
+        is_active: boolean;
+        image_url: string | null;
+        sort_order: number;
+        match_terms: string[] | null;
+      }>;
     },
   });
 
@@ -512,30 +530,104 @@ export function AdminWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'brands'] });
   };
 
+  const refreshCategories = () => {
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'categories'] });
+    void queryClient.invalidateQueries({ queryKey: ['storefront', 'categories'] });
+  };
+  const NO_PERMISSION = 'You do not have permission to change categories. Ask a super admin.';
+
   const createCategory = async (e: FormEvent) => {
     e.preventDefault();
-    if (!categoryName.trim()) return;
-    const slug = categoryName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    const { error } = await client.from('categories').insert({ name: categoryName.trim(), slug, is_active: true });
+    const name = categoryName.trim();
+    if (!name) return;
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const nextOrder = Math.max(0, ...(categoriesQuery.data ?? []).map((c) => c.sort_order)) + 10;
+    const { error } = await client
+      .from('categories')
+      .insert({ name, slug, is_active: true, sort_order: nextOrder, match_terms: [name.toLowerCase()] });
     if (error) {
-      setFeedback(error.message);
+      setFeedback(
+        error.code === '23505'
+          ? 'A category with this name already exists.'
+          : error.code === '42501'
+            ? NO_PERMISSION
+            : error.message,
+      );
       return;
     }
     setCategoryName('');
     setFeedback('Category added.');
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'categories'] });
+    refreshCategories();
+  };
+
+  const saveCategory = async () => {
+    if (!catEdit) return;
+    const name = catEdit.name.trim();
+    if (!name) {
+      setFeedback('Category name cannot be empty.');
+      return;
+    }
+    const order = Number.parseInt(catEdit.sort_order, 10);
+    const terms = catEdit.match_terms
+      .split(',')
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean);
+    const { data, error } = await client
+      .from('categories')
+      .update({
+        name,
+        image_url: catEdit.image_url.trim() || null,
+        sort_order: Number.isNaN(order) ? 0 : order,
+        match_terms: terms,
+      })
+      .eq('id', catEdit.id)
+      .select('id');
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    if (!data || data.length === 0) {
+      setFeedback(NO_PERMISSION);
+      return;
+    }
+    setCatEdit(null);
+    setFeedback('Category updated.');
+    refreshCategories();
   };
 
   const toggleCategoryActive = async (id: string, currentlyActive: boolean) => {
-    const { error } = await client.from('categories').update({ is_active: !currentlyActive }).eq('id', id);
-    setFeedback(error ? error.message : `Category ${currentlyActive ? 'disabled' : 'enabled'}.`);
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'categories'] });
+    const { data, error } = await client
+      .from('categories')
+      .update({ is_active: !currentlyActive })
+      .eq('id', id)
+      .select('id');
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    if (!data || data.length === 0) {
+      setFeedback(NO_PERMISSION);
+      return;
+    }
+    setFeedback(`Category ${currentlyActive ? 'disabled' : 'enabled'}.`);
+    refreshCategories();
   };
 
-  const deleteCategory = async (id: string) => {
-    const { error } = await client.from('categories').delete().eq('id', id);
-    setFeedback(error ? error.message : 'Category deleted.');
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'categories'] });
+  const deleteCategory = async (id: string, name: string) => {
+    if (!window.confirm(`Delete "${name}"? Items stay, but this category disappears. Disable it instead to keep it.`)) {
+      return;
+    }
+    const { data, error } = await client.from('categories').delete().eq('id', id).select('id');
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    if (!data || data.length === 0) {
+      setFeedback(NO_PERMISSION);
+      return;
+    }
+    setFeedback('Category deleted.');
+    refreshCategories();
   };
 
   const toggleBrandActive = async (id: string, currentlyActive: boolean) => {
@@ -1041,7 +1133,7 @@ export function AdminWorkspacePage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-3 rounded-2xl border border-line bg-white p-4">
               <h2 className="text-sm font-extrabold text-ink">Categories</h2>
-              <p className="text-[11px] text-muted">Create, enable/disable, or delete categories.</p>
+              <p className="text-[11px] text-muted">Add, edit, enable/disable or delete categories. Changes show in the customer app.</p>
               <form onSubmit={createCategory} className="flex gap-2">
                 <input
                   type="text"
@@ -1057,29 +1149,103 @@ export function AdminWorkspacePage() {
               </form>
               <div className="space-y-1.5 text-xs">
                 {(categoriesQuery.data ?? []).map((c) => (
-                  <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-tint px-3 py-2">
-                    <div className="min-w-0">
-                      <p className="truncate font-bold text-ink">{c.name}</p>
-                      <p className="text-[10px] text-muted">{c.slug}</p>
+                  <div key={c.id} className="space-y-2 rounded-xl bg-tint px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className={`truncate font-bold ${c.is_active ? 'text-ink' : 'text-muted line-through'}`}>
+                          {c.name}
+                        </p>
+                        <p className="text-[10px] text-muted">
+                          {c.slug} · order {c.sort_order}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCatEdit(
+                              catEdit?.id === c.id
+                                ? null
+                                : {
+                                    id: c.id,
+                                    name: c.name,
+                                    image_url: c.image_url ?? '',
+                                    sort_order: String(c.sort_order),
+                                    match_terms: (c.match_terms ?? []).join(', '),
+                                  },
+                            )
+                          }
+                          className="rounded-lg bg-white px-2 py-1 text-[10px] font-bold text-ink"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void toggleCategoryActive(c.id, c.is_active)}
+                          className={`rounded-lg px-2 py-1 text-[10px] font-bold ${
+                            c.is_active ? 'bg-white text-brand' : 'bg-white text-muted'
+                          }`}
+                        >
+                          {c.is_active ? 'Enabled' : 'Disabled'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void deleteCategory(c.id, c.name)}
+                          className="rounded-lg bg-error-bg px-2 py-1 text-[10px] font-bold text-error"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex shrink-0 gap-1">
-                      <button
-                        type="button"
-                        onClick={() => void toggleCategoryActive(c.id, c.is_active)}
-                        className={`rounded-lg px-2 py-1 text-[10px] font-bold ${
-                          c.is_active ? 'bg-tint text-brand' : 'bg-tint text-muted'
-                        }`}
-                      >
-                        {c.is_active ? 'Enabled' : 'Disabled'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void deleteCategory(c.id)}
-                        className="rounded-lg bg-error-bg px-2 py-1 text-[10px] font-bold text-error"
-                      >
-                        Delete
-                      </button>
-                    </div>
+                    {catEdit?.id === c.id ? (
+                      <div className="space-y-1.5">
+                        <input
+                          value={catEdit.name}
+                          onChange={(e) => setCatEdit({ ...catEdit, name: e.target.value })}
+                          aria-label="Category name"
+                          placeholder="Name"
+                          className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
+                        />
+                        <input
+                          value={catEdit.image_url}
+                          onChange={(e) => setCatEdit({ ...catEdit, image_url: e.target.value })}
+                          aria-label="Category image URL"
+                          placeholder="Image URL (optional)"
+                          className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
+                        />
+                        <input
+                          value={catEdit.sort_order}
+                          onChange={(e) => setCatEdit({ ...catEdit, sort_order: e.target.value })}
+                          aria-label="Sort order"
+                          inputMode="numeric"
+                          placeholder="Order (small number shows first)"
+                          className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
+                        />
+                        <input
+                          value={catEdit.match_terms}
+                          onChange={(e) => setCatEdit({ ...catEdit, match_terms: e.target.value })}
+                          aria-label="Match words"
+                          placeholder="Words that put items here: rice, dal, atta"
+                          className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void saveCategory()}
+                            className="rounded-lg bg-cta px-3 py-1.5 text-[11px] font-bold text-white"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCatEdit(null)}
+                            className="rounded-lg bg-white px-3 py-1.5 text-[11px] font-bold text-ink"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 ))}
               </div>

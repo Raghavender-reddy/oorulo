@@ -6,7 +6,7 @@ import { useTownContext } from '@/features/town-discovery';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
-import { STOREFRONT_CATEGORIES } from '../model/storefrontCategories';
+import { useStorefrontCategories } from '../model/useStorefrontCategories';
 import { useServiceHours } from '../model/useServiceHours';
 import { useStorefront } from '../model/useStorefront';
 import {
@@ -22,6 +22,7 @@ import {
 } from './kit';
 
 export function HomeScreen({ town }: { readonly town: Town }) {
+  const categories = useStorefrontCategories();
   const navigate = useNavigate();
   const { deliveryPin, areaChecked } = useTownContext();
   const store = useStorefront(town);
@@ -142,7 +143,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
         <section className="space-y-3">
           <SectionTitle>Categories</SectionTitle>
           <div className="grid grid-cols-4 gap-x-2.5 gap-y-3.5">
-            {STOREFRONT_CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
