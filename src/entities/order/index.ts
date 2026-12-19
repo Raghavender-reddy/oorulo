@@ -170,6 +170,8 @@ export const CreateOrderV3InputSchema = z.object({
   couponCode: z.string().trim().max(40).optional(),
   receiverName: z.string().trim().max(80).optional(),
   receiverPhone: z.string().trim().max(16).optional(),
+  /** One per checkout attempt; makes the call safe to repeat. */
+  idempotencyKey: z.string().uuid().nullable().optional(),
 });
 
 export type CreateOrderV3Input = z.infer<typeof CreateOrderV3InputSchema>;

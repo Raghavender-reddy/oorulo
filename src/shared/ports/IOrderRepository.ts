@@ -48,6 +48,8 @@ export interface IOrderRepository {
     input: CreateBuyerAddressInput,
   ): Promise<Result<BuyerAddress, DomainError>>;
   deleteAddress(addressId: string): Promise<Result<void, DomainError>>;
+  /** The order already placed with this key, if any (null when none). */
+  findOrderByIdempotencyKey(key: string): Promise<Result<PlacedOrderSummary | null, DomainError>>;
   /** Give an older address (saved without a pin) its map point. */
   updateAddressLocation(
     addressId: string,
