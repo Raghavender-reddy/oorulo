@@ -25,6 +25,14 @@ const KIND_LABEL: Record<OfferKind, string> = {
   BANNER: 'Banner only (picture on home)',
 };
 
+function describeError(e: unknown): string {
+  if (e && typeof e === 'object') {
+    const o = e as { message?: string; code?: string; details?: string; hint?: string };
+    return [o.message, o.code ? `(code ${o.code})` : '', o.details, o.hint].filter(Boolean).join(' ') || 'unknown error';
+  }
+  return typeof e === 'string' ? e : 'unknown error';
+}
+
 const isItemKind = (k: OfferKind) => k === 'PERCENT_OFF' || k === 'AMOUNT_OFF';
 const isCartKind = (k: OfferKind) => k === 'CART_PERCENT' || k === 'CART_AMOUNT';
 const isPercentKind = (k: OfferKind) => k === 'PERCENT_OFF' || k === 'CART_PERCENT';
@@ -278,7 +286,7 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
 
       {offersQuery.error ? (
         <p role="alert" className="m-0 rounded-xl bg-error-bg px-3 py-2 font-bold text-error">
-          Could not load offers: {offersQuery.error instanceof Error ? offersQuery.error.message : 'unknown error'}
+          Could not load offers: {describeError(offersQuery.error)}
         </p>
       ) : null}
 
