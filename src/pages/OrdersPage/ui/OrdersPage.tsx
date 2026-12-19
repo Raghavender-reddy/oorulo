@@ -478,6 +478,8 @@ export function OrdersPage() {
         <LiveOrderTrackingCard
           order={latestActiveOrder}
           townName={activeTown?.name ?? 'Makthal'}
+          onRate={() => setReviewOrder(latestActiveOrder)}
+          onOrderChanged={() => void queryClient.invalidateQueries({ queryKey: ['orders'] })}
           onOpenChat={() => {
             setChatTarget({
               orderId: latestActiveOrder.id,

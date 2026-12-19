@@ -4,7 +4,6 @@ import {
   Bike,
   Check,
   HelpCircle,
-  Lock,
   MapPin,
   MessageSquare,
   Phone,
@@ -15,6 +14,8 @@ import { useNavigate } from 'react-router-dom';
 import type { Order, OrderStatus } from '@/entities/order';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
+import { DEFAULT_LOST_AFTER_SECONDS, isSignalLost, telHref } from '../model/delivery';
+import { DeliveredPanel, PayAtDoorPanel, RiderBar, type RiderInfo } from './DeliveryPanels';
 
 interface LiveCoords {
   readonly lat: number;
@@ -26,6 +27,8 @@ export interface LiveOrderTrackingCardProps {
   readonly order?: Order | null;
   readonly townName: string;
   readonly onOpenChat?: () => void;
+  readonly onRate?: () => void;
+  readonly onOrderChanged?: () => void;
 }
 
 const STEPS: ReadonlyArray<{ readonly key: string; readonly label: string }> = [
@@ -110,6 +113,8 @@ export function LiveOrderTrackingCard({
   order,
   townName,
   onOpenChat,
+  onRate,
+  onOrderChanged,
 }: LiveOrderTrackingCardProps) {
   const navigate = useNavigate();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -117,11 +122,40 @@ export function LiveOrderTrackingCard({
   const markerRef = useRef<CircleMarker | null>(null);
   const [liveCoords, setLiveCoords] = useState<LiveCoords | null>(null);
   const [runIds, setRunIds] = useState<string[]>([]);
+  const [rider, setRider] = useState<RiderInfo | null>(null);
+  const [lostAfter, setLostAfter] = useState(DEFAULT_LOST_AFTER_SECONDS);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  // Rider name, phone and the how-long-is-too-long setting come from the server.
+  useEffect(() => {
+    const orderId = order?.id;
+    if (!orderId || orderId.startsWith('demo-') || !isSupabaseConfigured()) return;
+    let alive = true;
+    const client = getSupabaseClient();
+    void (async () => {
+      const { data } = await client.rpc('get_order_rider', { p_order_id: orderId });
+      const row = Array.isArray(data) ? data[0] : data;
+      if (alive) setRider((row as RiderInfo | undefined) ?? null);
+      const settings = await client.rpc('get_tracking_settings');
+      const srow = Array.isArray(settings.data) ? settings.data[0] : settings.data;
+      const secs = (srow as { lost_after_seconds?: number } | undefined)?.lost_after_seconds;
+      if (alive && typeof secs === 'number' && secs > 0) setLostAfter(secs);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [order?.id, order?.status]);
 
   const orderNumber = order?.order_number ?? 'OL123456789';
   const shopName = order?.shop?.name ?? 'Mana Oori Hub';
   const activeStep = getStepIndex(order?.status);
   const totalFormatted = formatPaiseToInr(order?.total_paise ?? 0);
+  const active = order ? order.status !== 'DELIVERED' && order.status !== 'CANCELLED' : true;
   const hasFood = (order?.items ?? []).some((item) => item.listing_type === 'SERVICE');
   const statusLabel =
     order?.status === 'DELIVERED'
@@ -133,6 +167,10 @@ export function LiveOrderTrackingCard({
           : order?.status === 'CONFIRMED'
             ? 'Order confirmed'
             : 'Waiting for confirmation';
+
+  const lastPing = liveCoords?.recordedAt ?? rider?.last_seen_at ?? null;
+  const signalLost = order?.status === 'OUT_FOR_DELIVERY' && isSignalLost(lastPing, now, lostAfter);
+  const riderTel = telHref(rider?.rider_phone);
 
   // Resolve this order's delivery run(s), then load the latest rider point.
   // SEC-03: never read the global rider feed; always scope to the order's run.
@@ -343,12 +381,14 @@ export function LiveOrderTrackingCard({
           <div className="min-w-0">
             <p className="truncate text-xs font-extrabold text-ink">
               {liveCoords
-                ? `Live GPS updated (${liveCoords.lat.toFixed(4)}, ${liveCoords.lng.toFixed(4)})`
+                ? signalLost
+                  ? 'Rider signal lost. Showing last known place'
+                  : 'Rider location is live'
                 : 'Awaiting live rider GPS update'}
             </p>
             <p className="text-[11px] font-medium text-muted">
               {liveCoords
-                ? `Last ping ${new Date(liveCoords.recordedAt).toLocaleTimeString('en-IN')}`
+                ? `Last update ${new Date(liveCoords.recordedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
                 : `Fulfilment in ${townName}`}
             </p>
           </div>
@@ -371,13 +411,6 @@ export function LiveOrderTrackingCard({
                 {shopName} · Order #{orderNumber}
               </p>
             </div>
-            <a
-              href="tel:+919876543210"
-              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[10px] border border-line px-2.5 text-[11px] font-extrabold text-brand"
-            >
-              <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-              Call
-            </a>
           </div>
           <StepBar steps={STEPS} active={activeStep} />
         </section>
@@ -395,22 +428,35 @@ export function LiveOrderTrackingCard({
                 </p>
                 <p className="text-[11px] text-muted">Mana Oori Kitchen</p>
               </div>
-              <a
-                href="tel:+919876543210"
-                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[10px] border border-food/30 bg-white px-2.5 text-[11px] font-extrabold text-food"
-              >
-                <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                Call
-              </a>
             </div>
             <StepBar steps={FOOD_STEPS} active={activeStep} />
           </section>
         ) : null}
 
-        <div className="flex items-center gap-2 rounded-xl border border-line bg-tint px-3.5 py-2.5 text-xs font-extrabold text-ink">
-          <Lock className="h-4 w-4 text-brand" aria-hidden="true" />
-          Give Delivery PIN to rider: <span className="tracking-wider">7314</span>
-        </div>
+        {signalLost ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-gold bg-gold/30 px-3.5 py-2.5 text-xs font-bold text-ink"
+          >
+            We have not received the rider&apos;s location for a while. The map shows the last known
+            place. Your order is still on its way.
+            {riderTel ? (
+              <a href={riderTel} className="ml-1 font-extrabold text-brand underline">
+                Call rider
+              </a>
+            ) : null}
+          </div>
+        ) : null}
+
+        {active ? <RiderBar rider={rider} /> : null}
+
+        {order && order.status === 'OUT_FOR_DELIVERY' ? (
+          <PayAtDoorPanel order={order} onChanged={onOrderChanged} />
+        ) : null}
+
+        {order && order.status === 'DELIVERED' ? (
+          <DeliveredPanel order={order} onRate={onRate} />
+        ) : null}
 
         <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-white p-3">
           <div className="min-w-0">
