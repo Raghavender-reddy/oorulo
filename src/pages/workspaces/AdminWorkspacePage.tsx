@@ -1197,31 +1197,33 @@ export function AdminWorkspacePage() {
         badgeText="Admin"
       />
 
-      <div
-        role="group"
-        aria-label="Admin sections"
-        className="flex gap-1.5 overflow-x-auto pb-1"
-      >
-        {tabs.map((t) => {
-          const Icon = t.icon;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                tab === t.id
-                  ? 'bg-cta text-white shadow-xs'
-                  : 'border border-line bg-white text-ink hover:bg-tint'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
+      <div className="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-2.5 md:grid-cols-[200px_minmax(0,1fr)] md:gap-4">
+        <div
+          role="group"
+          aria-label="Admin sections"
+          className="sticky top-2 flex max-h-[calc(100dvh-1rem)] flex-col gap-1 overflow-y-auto rounded-2xl border border-line bg-white p-1.5"
+        >
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-center text-[10px] leading-tight font-bold transition md:flex-row md:gap-2.5 md:px-3 md:text-left md:text-xs ${
+                  active ? 'bg-cta text-white shadow-xs' : 'text-ink hover:bg-tint'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="min-w-0 break-words">{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
 
+        <div className="min-w-0 space-y-4">
       <FeedbackBanner message={feedback} sticky onDismiss={() => setFeedback(null)} />
 
       {tab === 'overview' ? (
@@ -2498,6 +2500,8 @@ export function AdminWorkspacePage() {
           ))}
         </div>
       ) : null}
+        </div>
+      </div>
     </div>
   );
 }
