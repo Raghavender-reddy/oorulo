@@ -29,7 +29,6 @@ import { formatPaiseToInr } from '@/shared/lib/format';
 import { parseBulkProductCsv } from '@/shared/lib/inventory';
 import { CardListSkeleton, LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { Spinner } from '@/shared/ui/Spinner';
-import { MART_CATEGORIES } from '@/shared/lib/martCategories';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
@@ -133,7 +132,7 @@ export function InventoryWorkspacePage() {
   const [barcode, setBarcode] = useState('');
   const [barcodeFormat, setBarcodeFormat] = useState<BarcodeScanResult['format']>('EAN_13');
   const [productName, setProductName] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('Grocery Essentials');
+  const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [targetTownId, setTargetTownId] = useState('');
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
   const [editItemName, setEditItemName] = useState('');
@@ -165,11 +164,12 @@ export function InventoryWorkspacePage() {
     queryKey: ['inventory-ws', 'categories'],
     enabled: Boolean(user && capabilities.canAccessInventory),
     queryFn: async () => {
-      const { data } = await client
+      const { data, error } = await client
         .from('categories')
         .select('id, name, slug, is_active')
         .eq('is_active', true)
         .order('sort_order');
+      if (error) throw error;
       return (data ?? []) as Array<{ id: string; name: string; slug: string; is_active: boolean }>;
     },
   });
@@ -382,14 +382,34 @@ export function InventoryWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
   };
 
+  const activeCategories = categoriesQuery.data ?? [];
+  const resolvedCategory =
+    activeCategories.find((c) => c.id === selectedCategoryId) ?? activeCategories[0] ?? null;
+
+  const mrpNum = Number(mrpInr);
+  const sellingNum = Number(priceInr);
+  const hasInvalidPrice =
+    Number.isFinite(mrpNum) && Number.isFinite(sellingNum) && mrpNum > 0 && sellingNum > mrpNum;
+  const discountPct =
+    Number.isFinite(mrpNum) &&
+    Number.isFinite(sellingNum) &&
+    mrpNum > 0 &&
+    sellingNum >= 0 &&
+    sellingNum <= mrpNum
+      ? Math.round(((mrpNum - sellingNum) / mrpNum) * 100)
+      : null;
+
   const handleCreateProduct = async (e: FormEvent) => {
     e.preventDefault();
     if (!productName.trim() || !sku.trim()) return;
     setFeedback(null);
 
-    const matchedDbCategory = (categoriesQuery.data ?? []).find(
-      (c) => c.name.toLowerCase() === selectedCategory.trim().toLowerCase(),
-    );
+    const mrpPaise = Math.max(0, Math.round(Number(mrpInr) * 100));
+    const sellingPaise = Math.max(0, Math.round(Number(priceInr) * 100));
+    if (mrpPaise > 0 && sellingPaise > mrpPaise) {
+      setFeedback('Selling Price cannot be higher than MRP.');
+      return;
+    }
 
     const slug = `${productName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
     const { data: prod, error: prodErr } = await client
@@ -397,7 +417,7 @@ export function InventoryWorkspacePage() {
       .insert({
         name: productName.trim(),
         slug,
-        category_id: matchedDbCategory?.id ?? null,
+        category_id: resolvedCategory?.id ?? null,
         created_by: user.id,
         is_active: true,
       })
@@ -416,8 +436,8 @@ export function InventoryWorkspacePage() {
         sku: sku.trim().toUpperCase(),
         variant_name: variantName.trim() || 'Standard',
         package_size: packageSize.trim() || '1 unit',
-        mrp_paise: Math.max(0, Math.round(Number(mrpInr) * 100)),
-        selling_price_paise: Math.max(0, Math.round(Number(priceInr) * 100)),
+        mrp_paise: mrpPaise,
+        selling_price_paise: sellingPaise,
       })
       .select('id')
       .single();
@@ -463,15 +483,17 @@ export function InventoryWorkspacePage() {
       p_product_id: prod.id,
       p_variant_id: variant.id,
       p_town_id: resolvedTownId,
-      p_category: selectedCategory,
-      p_price_paise: Math.max(0, Math.round(Number(priceInr) * 100)),
-      p_mrp_paise: Math.max(0, Math.round(Number(mrpInr) * 100)),
+      p_category: resolvedCategory?.name ?? 'General',
+      p_price_paise: sellingPaise,
+      p_mrp_paise: mrpPaise,
       p_image_url: imageUrl,
     });
 
     setProductName('');
     setSku('');
+    setVariantName('Standard');
     setBarcode('');
+    setExpiryDate('');
     setImageUrl(null);
     setWebResults([]);
     setWebSearchQuery('');
@@ -1306,24 +1328,34 @@ export function InventoryWorkspacePage() {
       ) : null}
 
       {tab === 'add' ? (
-        <form onSubmit={handleCreateProduct} className="space-y-3 rounded-2xl border border-line bg-white p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-extrabold text-ink">Create Product &amp; Variant</h2>
+        <form onSubmit={handleCreateProduct} className="space-y-4 rounded-2xl border border-line bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-3">
+            <div>
+              <h2 className="text-base font-extrabold text-ink">Create Product &amp; Variant</h2>
+              <p className="text-xs text-muted">
+                Add a new item, set its pack size &amp; price, and add opening stock to list it in the store.
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => setScannerOpen(true)}
-              className="inline-flex items-center gap-1 rounded-xl bg-tint px-3 py-1.5 text-xs font-bold text-brand"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-tint px-3 py-2 text-xs font-bold text-brand hover:bg-tint/80"
             >
               <ScanBarcode className="h-3.5 w-3.5" />
               Scan Camera
             </button>
           </div>
 
-          {/* Search Web & Load panel */}
-          <div className="space-y-2 rounded-xl border border-line bg-tint p-3">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
-              <Globe className="h-3.5 w-3.5 text-brand" />
-              <span>Search Web &amp; Load Product Details</span>
+          {/* Optional Search Web & Load panel */}
+          <div className="space-y-2 rounded-xl border border-line bg-tint/70 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                <Globe className="h-3.5 w-3.5 text-brand" />
+                <span>Search Web &amp; Auto-Fill Details</span>
+              </div>
+              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-muted">
+                Optional
+              </span>
             </div>
             <div className="flex gap-2">
               <input
@@ -1364,7 +1396,7 @@ export function InventoryWorkspacePage() {
                         <img
                           src={item.imageUrl}
                           alt={item.name}
-                          className="h-9 w-9 shrink-0 rounded-lg border border-line object-contain bg-tint"
+                          className="h-9 w-9 shrink-0 rounded-lg border border-line bg-tint object-contain"
                         />
                       ) : (
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-tint text-[10px] font-bold text-muted/60">
@@ -1392,124 +1424,301 @@ export function InventoryWorkspacePage() {
             ) : null}
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <input
-              type="text"
-              value={barcode}
-              onChange={(e) => setBarcode(e.target.value)}
-              placeholder="Barcode (EAN-13 / UPC / Code-128)"
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <input
-              type="text"
-              required
-              value={sku}
-              onChange={(e) => setSku(e.target.value)}
-              placeholder="SKU (e.g. MILK-500ML)"
-              className="rounded-xl border border-line px-3 py-2 text-xs uppercase"
-            />
-            <input
-              type="text"
-              required
-              value={productName}
-              onChange={(e) => setProductName(e.target.value)}
-              placeholder="Product Name (e.g. Nandini Fresh Milk)"
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <select
-              aria-label="Product Category"
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink"
-            >
-              {Array.from(
-                new Set([
-                  ...MART_CATEGORIES.map((c) => c.label),
-                  ...(categoriesQuery.data ?? []).map((c) => c.name),
-                ]),
-              ).map((catLabel) => (
-                <option key={catLabel} value={catLabel}>
-                  Category: {catLabel}
-                </option>
-              ))}
-            </select>
-            {launchedTowns.length > 0 ? (
-              <select
-                aria-label="Storefront Town"
-                value={targetTownId || activeTown?.id || launchedTowns[0]?.id || ''}
-                onChange={(e) => setTargetTownId(e.target.value)}
-                className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink"
-              >
-                {launchedTowns.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    Storefront Town: {t.name}
-                  </option>
-                ))}
-              </select>
-            ) : null}
-            <input
-              type="text"
-              value={packageSize}
-              onChange={(e) => setPackageSize(e.target.value)}
-              placeholder="Package Size (e.g. 500 ml, 5 kg)"
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              value={mrpInr}
-              onChange={(e) => setMrpInr(e.target.value)}
-              placeholder="MRP (₹)"
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              value={priceInr}
-              onChange={(e) => setPriceInr(e.target.value)}
-              placeholder="Selling Price (₹)"
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <input
-              type="number"
-              min="0"
-              value={initialQty}
-              onChange={(e) => setInitialQty(e.target.value)}
-              placeholder="Initial Stock Qty"
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <input
-              type="date"
-              value={expiryDate}
-              onChange={(e) => setExpiryDate(e.target.value)}
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <input
-              type="text"
-              value={batchNumber}
-              onChange={(e) => setBatchNumber(e.target.value)}
-              placeholder="Batch Number"
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-xs font-semibold text-ink">
-              {imageUrl ? (
-                <img src={imageUrl} alt="Product preview" className="h-6 w-6 rounded object-cover" />
-              ) : (
-                <ImagePlus className="h-4 w-4 text-brand" />
-              )}
-              <span className="truncate">
-                {uploadingImg ? 'Compressing & Uploading...' : imageUrl ? 'Product Image Ready (Change)' : 'Upload Product Photo (R2)'}
-              </span>
-              <input type="file" accept="image/*" onChange={(e) => void handleImageFile(e)} className="hidden" />
-            </label>
+          {/* Section 1: Product Basics */}
+          <div className="space-y-3 rounded-xl border border-line bg-bg/50 p-3.5">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-brand">
+              1. Product Details
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label htmlFor="inv-product-name" className="block text-xs font-bold text-ink">
+                  Product Name <span className="text-error">*</span>
+                </label>
+                <input
+                  id="inv-product-name"
+                  type="text"
+                  required
+                  value={productName}
+                  onChange={(e) => setProductName(e.target.value)}
+                  placeholder="Product Name (e.g. Nandini Fresh Milk)"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Name customers see in the app.</p>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="inv-product-category" className="block text-xs font-bold text-ink">
+                    Category <span className="text-error">*</span>
+                  </label>
+                  <span className="text-[10px] font-semibold text-muted">
+                    {activeCategories.length} active
+                  </span>
+                </div>
+                <select
+                  id="inv-product-category"
+                  aria-label="Product Category"
+                  value={resolvedCategory?.id ?? ''}
+                  onChange={(e) => setSelectedCategoryId(e.target.value)}
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
+                >
+                  {activeCategories.length === 0 ? (
+                    <option value="">
+                      {categoriesQuery.isLoading ? 'Loading categories…' : 'No active categories — add in Admin'}
+                    </option>
+                  ) : (
+                    activeCategories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))
+                  )}
+                </select>
+                <p className="text-[11px] text-muted">Only active Admin categories are listed.</p>
+              </div>
+
+              {launchedTowns.length > 0 ? (
+                <div className="space-y-1">
+                  <label htmlFor="inv-storefront-town" className="block text-xs font-bold text-ink">
+                    Storefront Town
+                  </label>
+                  <select
+                    id="inv-storefront-town"
+                    aria-label="Storefront Town"
+                    value={targetTownId || activeTown?.id || launchedTowns[0]?.id || ''}
+                    onChange={(e) => setTargetTownId(e.target.value)}
+                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
+                  >
+                    {launchedTowns.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-muted">Town store where this product appears.</p>
+                </div>
+              ) : null}
+
+              <div className="space-y-1">
+                <span className="block text-xs font-bold text-ink">Product Photo (Optional)</span>
+                <div className="flex items-center gap-2">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-line bg-white px-3 py-2 text-xs font-semibold text-ink hover:border-brand">
+                    {imageUrl ? (
+                      <img src={imageUrl} alt="Product preview" className="h-6 w-6 shrink-0 rounded object-cover" />
+                    ) : (
+                      <ImagePlus className="h-4 w-4 shrink-0 text-brand" />
+                    )}
+                    <span className="truncate">
+                      {uploadingImg
+                        ? 'Compressing & Uploading...'
+                        : imageUrl
+                          ? 'Image Ready (Tap to change)'
+                          : 'Upload Product Photo'}
+                    </span>
+                    <input type="file" accept="image/*" onChange={(e) => void handleImageFile(e)} className="hidden" />
+                  </label>
+                  {imageUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => setImageUrl(null)}
+                      className="rounded-xl border border-line bg-white px-2.5 py-2 text-[11px] font-bold text-error"
+                    >
+                      Remove
+                    </button>
+                  ) : null}
+                </div>
+                <p className="text-[11px] text-muted">Compressed automatically before upload.</p>
+              </div>
+            </div>
           </div>
+
+          {/* Section 2: Pack, Variant & Codes */}
+          <div className="space-y-3 rounded-xl border border-line bg-bg/50 p-3.5">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-brand">
+              2. Pack, Variant &amp; Codes
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label htmlFor="inv-package-size" className="block text-xs font-bold text-ink">
+                  Pack Size <span className="text-error">*</span>
+                </label>
+                <input
+                  id="inv-package-size"
+                  type="text"
+                  required
+                  value={packageSize}
+                  onChange={(e) => setPackageSize(e.target.value)}
+                  placeholder="Package Size (e.g. 500 ml, 5 kg, 1 pack)"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Weight, volume, or count per unit.</p>
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="inv-variant-name" className="block text-xs font-bold text-ink">
+                  Variant Label
+                </label>
+                <input
+                  id="inv-variant-name"
+                  type="text"
+                  value={variantName}
+                  onChange={(e) => setVariantName(e.target.value)}
+                  placeholder="e.g. Standard, Full Cream, Salted"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Distinguishes flavors or pack styles of the same item.</p>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="inv-sku" className="block text-xs font-bold text-ink">
+                    Item Code (SKU) <span className="text-error">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setSku(suggestSkuFromName(productName, barcode))}
+                    className="text-[11px] font-bold text-brand hover:underline"
+                  >
+                    Auto-fill
+                  </button>
+                </div>
+                <input
+                  id="inv-sku"
+                  type="text"
+                  required
+                  value={sku}
+                  onChange={(e) => setSku(e.target.value)}
+                  placeholder="SKU (e.g. MILK-500ML)"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs uppercase focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Unique short code for warehouse tracking.</p>
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="inv-barcode" className="block text-xs font-bold text-ink">
+                  Barcode (Optional)
+                </label>
+                <input
+                  id="inv-barcode"
+                  type="text"
+                  value={barcode}
+                  onChange={(e) => setBarcode(e.target.value)}
+                  placeholder="Barcode (EAN-13 / UPC / Code-128)"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Number below pack barcode lines, or use Scan Camera.</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3: Pricing & Opening Stock */}
+          <div className="space-y-3 rounded-xl border border-line bg-bg/50 p-3.5">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-brand">
+              3. Pricing &amp; Opening Stock
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="space-y-1">
+                <label htmlFor="inv-mrp" className="block text-xs font-bold text-ink">
+                  MRP (₹) <span className="text-error">*</span>
+                </label>
+                <input
+                  id="inv-mrp"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value={mrpInr}
+                  onChange={(e) => setMrpInr(e.target.value)}
+                  placeholder="MRP (₹)"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Printed maximum retail price.</p>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="inv-selling-price" className="block text-xs font-bold text-ink">
+                    Selling Price (₹) <span className="text-error">*</span>
+                  </label>
+                  {hasInvalidPrice ? (
+                    <span className="text-[10px] font-bold text-error">Exceeds MRP</span>
+                  ) : discountPct !== null ? (
+                    <span className="rounded-full bg-tint px-2 py-0.5 text-[10px] font-bold text-brand">
+                      {discountPct > 0 ? `${discountPct}% off` : 'At MRP'}
+                    </span>
+                  ) : null}
+                </div>
+                <input
+                  id="inv-selling-price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value={priceInr}
+                  onChange={(e) => setPriceInr(e.target.value)}
+                  placeholder="Selling Price (₹)"
+                  className={`w-full rounded-xl border bg-white px-3 py-2 text-xs focus:outline-none ${
+                    hasInvalidPrice ? 'border-error' : 'border-line focus:border-brand'
+                  }`}
+                />
+                <p className={`text-[11px] ${hasInvalidPrice ? 'font-semibold text-error' : 'text-muted'}`}>
+                  {hasInvalidPrice
+                    ? 'Selling Price cannot be higher than MRP.'
+                    : 'Final price customers pay.'}
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="inv-initial-qty" className="block text-xs font-bold text-ink">
+                  Opening Stock Qty
+                </label>
+                <input
+                  id="inv-initial-qty"
+                  type="number"
+                  min="0"
+                  value={initialQty}
+                  onChange={(e) => setInitialQty(e.target.value)}
+                  placeholder="Initial Stock Qty"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Units currently ready in warehouse.</p>
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="inv-batch" className="block text-xs font-bold text-ink">
+                  Batch Number (Optional)
+                </label>
+                <input
+                  id="inv-batch"
+                  type="text"
+                  value={batchNumber}
+                  onChange={(e) => setBatchNumber(e.target.value)}
+                  placeholder="Batch Number"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Supplier lot tag for inward tracking.</p>
+              </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <label htmlFor="inv-expiry" className="block text-xs font-bold text-ink">
+                  Expiry Date (Optional)
+                </label>
+                <input
+                  id="inv-expiry"
+                  type="date"
+                  value={expiryDate}
+                  onChange={(e) => setExpiryDate(e.target.value)}
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Leave blank for items that do not expire.</p>
+              </div>
+            </div>
+          </div>
+
           <button
             type="submit"
-            className="w-full rounded-xl bg-cta py-2.5 text-xs font-extrabold text-white hover:bg-cta"
+            disabled={hasInvalidPrice}
+            className="w-full rounded-xl bg-cta py-3 text-xs font-extrabold text-white hover:bg-cta disabled:opacity-60"
           >
             Save Product &amp; Stock Inward
           </button>

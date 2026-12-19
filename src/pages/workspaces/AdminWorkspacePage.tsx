@@ -533,6 +533,7 @@ export function AdminWorkspacePage() {
   const refreshCategories = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'categories'] });
     void queryClient.invalidateQueries({ queryKey: ['storefront', 'categories'] });
+    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'categories'] });
   };
   const NO_PERMISSION = 'You do not have permission to change categories. Ask a super admin.';
 
