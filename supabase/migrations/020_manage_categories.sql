@@ -11,7 +11,6 @@ SET search_path = public
 AS $$
   SELECT
     public.is_super_admin()
-    OR EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role IN ('SUPER_ADMIN', 'ADMIN'))
     OR EXISTS (SELECT 1 FROM public.town_admins WHERE user_id = auth.uid())
     OR public.has_exact_role(ARRAY['SUPER_ADMIN','ADMIN','CATALOG_MANAGER','INVENTORY_MANAGER','OPERATIONS_MANAGER']);
 $$;
