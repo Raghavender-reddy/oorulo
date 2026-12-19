@@ -44,8 +44,9 @@ export function MapViewModal({
 
       const map = L.map(containerRef.current).setView([centerLat, centerLng], 13);
 
+      map.attributionControl.setPrefix(false);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
+        attribution: '© OSM',
         maxZoom: 19,
       }).addTo(map);
 

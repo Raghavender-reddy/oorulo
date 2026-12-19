@@ -247,8 +247,9 @@ export function LiveOrderTrackingCard({
           [liveCoords.lat, liveCoords.lng],
           15,
         );
+        map.attributionControl.setPrefix(false);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap contributors',
+          attribution: '© OSM',
         }).addTo(map);
         markerRef.current = L.circleMarker([liveCoords.lat, liveCoords.lng], {
           radius: 8,
