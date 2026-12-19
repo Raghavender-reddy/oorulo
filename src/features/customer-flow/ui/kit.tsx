@@ -264,6 +264,59 @@ export function ProductRow({
   );
 }
 
+/** Product card for the two-column grid beside the category rail. */
+export function ProductTile({
+  item,
+  onOpen,
+  onConflict,
+}: {
+  readonly item: NearbyListing;
+  readonly onOpen?: () => void;
+  readonly onConflict?: (existingShopName: string) => void;
+}) {
+  const outOfStock = item.listing_type === 'PRODUCT' && item.stock_qty <= 0;
+  const mrp = item.mrp_paise ?? 0;
+  const hasDiscount = mrp > item.price_paise;
+  const off = hasDiscount ? Math.round(((mrp - item.price_paise) / mrp) * 100) : 0;
+  return (
+    <article className="flex min-w-0 flex-col">
+      <button type="button" onClick={onOpen} className="relative block text-left">
+        <img
+          src={resolveProductImageUrl(item.title, item.category, item.image_url)}
+          alt=""
+          loading="lazy"
+          className={`aspect-square w-full rounded-2xl border border-line bg-white object-cover ${
+            outOfStock ? 'opacity-50' : ''
+          }`}
+        />
+        {off > 0 ? (
+          <span className="absolute top-1.5 left-1.5 rounded-md bg-brand px-1.5 py-0.5 text-[9px] font-extrabold text-white">
+            {off}% OFF
+          </span>
+        ) : null}
+      </button>
+      <div className="relative -mt-4 flex justify-end pr-1.5">
+        <AddControl item={item} onConflict={onConflict} compact />
+      </div>
+      <button type="button" onClick={onOpen} className="mt-1 min-w-0 text-left">
+        <p className="m-0 flex flex-wrap items-baseline gap-1.5">
+          <span className="text-[13px] font-extrabold text-ink">{formatPaiseToInr(item.price_paise)}</span>
+          {hasDiscount ? (
+            <span className="text-[11px] text-muted line-through">{formatPaiseToInr(mrp)}</span>
+          ) : null}
+        </p>
+        <p className="m-0 mt-0.5 line-clamp-2 text-[12px] leading-4 font-bold text-ink">{item.title}</p>
+        <p className="m-0 text-[11px] text-muted">{item.unit_label}</p>
+        {outOfStock ? (
+          <span className="mt-1 inline-block rounded bg-error-bg px-1.5 py-0.5 text-[9px] font-extrabold text-error">
+            OUT OF STOCK
+          </span>
+        ) : null}
+      </button>
+    </article>
+  );
+}
+
 export function CartSummaryBar() {
   const shop = useCartStore((state) => state.shop);
   const items = useCartStore((state) => state.items);
