@@ -1,3 +1,4 @@
+import { flattenTree, isDeleteBlock } from './categoryTree';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
@@ -136,6 +137,9 @@ export function AdminWorkspacePage() {
   const [couponValue, setCouponValue] = useState('50');
   const [brandName, setBrandName] = useState('');
   const [categoryName, setCategoryName] = useState('');
+  const [newCategoryParent, setNewCategoryParent] = useState('');
+  const [moveFrom, setMoveFrom] = useState<{ id: string; name: string; count: number } | null>(null);
+  const [moveTo, setMoveTo] = useState('');
   const [catEdit, setCatEdit] = useState<{
     id: string;
     name: string;
@@ -179,7 +183,7 @@ export function AdminWorkspacePage() {
     queryFn: async () => {
       const { data, error } = await client
         .from('categories')
-        .select('id, name, slug, is_active, image_url, sort_order, match_terms')
+        .select('id, name, slug, is_active, image_url, sort_order, match_terms, parent_id')
         .order('sort_order');
       if (error) throw error;
       return (data ?? []) as Array<{
@@ -190,7 +194,22 @@ export function AdminWorkspacePage() {
         image_url: string | null;
         sort_order: number;
         match_terms: string[] | null;
+        parent_id: string | null;
       }>;
+    },
+  });
+
+  const categoryCountsQuery = useQuery({
+    queryKey: ['admin-ws', 'category-counts'],
+    enabled: Boolean(user && capabilities.isAdmin && tab === 'catalog'),
+    queryFn: async () => {
+      const { data, error } = await client.rpc('category_product_counts');
+      if (error) return {} as Record<string, number>;
+      const out: Record<string, number> = {};
+      for (const r of (data ?? []) as Array<{ category_id: string; product_count: number }>) {
+        out[r.category_id] = Number(r.product_count);
+      }
+      return out;
     },
   });
 
@@ -510,6 +529,7 @@ export function AdminWorkspacePage() {
 
   const refreshCategories = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'categories'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'category-counts'] });
     void queryClient.invalidateQueries({ queryKey: ['storefront', 'categories'] });
     void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'categories'] });
   };
@@ -523,7 +543,14 @@ export function AdminWorkspacePage() {
     const nextOrder = Math.max(0, ...(categoriesQuery.data ?? []).map((c) => c.sort_order)) + 10;
     const { error } = await client
       .from('categories')
-      .insert({ name, slug, is_active: true, sort_order: nextOrder, match_terms: [name.toLowerCase()] });
+      .insert({
+        name,
+        slug,
+        is_active: true,
+        sort_order: nextOrder,
+        match_terms: [name.toLowerCase()],
+        parent_id: newCategoryParent || null,
+      });
     if (error) {
       setFeedback(
         error.code === '23505'
@@ -535,6 +562,7 @@ export function AdminWorkspacePage() {
       return;
     }
     setCategoryName('');
+    setNewCategoryParent('');
     setFeedback('Category added.');
     refreshCategories();
   };
@@ -588,7 +616,12 @@ export function AdminWorkspacePage() {
       setFeedback(NO_PERMISSION);
       return;
     }
-    setFeedback(`Category ${currentlyActive ? 'disabled' : 'enabled'}.`);
+    const kids = (categoriesQuery.data ?? []).filter((c) => c.parent_id === id).length;
+    setFeedback(
+      currentlyActive && kids > 0
+        ? `Category disabled. Its ${kids} sub-categories are hidden from customers too.`
+        : `Category ${currentlyActive ? 'disabled' : 'enabled'}.`,
+    );
     refreshCategories();
   };
 
@@ -598,7 +631,16 @@ export function AdminWorkspacePage() {
     }
     const { data, error } = await client.from('categories').delete().eq('id', id).select('id');
     if (error) {
-      setFeedback(error.message);
+      const block = isDeleteBlock(error.code, error.message);
+      if (block === 'products') {
+        setMoveFrom({ id, name, count: categoryCountsQuery.data?.[id] ?? 0 });
+        setMoveTo('');
+        setFeedback(`"${name}" still has products. Move them to another category first.`);
+      } else if (block === 'children') {
+        setFeedback(`"${name}" has sub-categories. Move or delete them first.`);
+      } else {
+        setFeedback(error.message);
+      }
       return;
     }
     if (!data || data.length === 0) {
@@ -606,6 +648,25 @@ export function AdminWorkspacePage() {
       return;
     }
     setFeedback('Category deleted.');
+    refreshCategories();
+  };
+
+  const moveProducts = async () => {
+    if (!moveFrom || !moveTo) {
+      setFeedback('Pick the category to move the products to.');
+      return;
+    }
+    const { data, error } = await client.rpc('move_category_products', {
+      p_from: moveFrom.id,
+      p_to: moveTo,
+    });
+    if (error) {
+      setFeedback(error.code === '42501' ? NO_PERMISSION : error.message);
+      return;
+    }
+    setFeedback(`Moved ${Number(data ?? 0)} products. You can delete "${moveFrom.name}" now.`);
+    setMoveFrom(null);
+    setMoveTo('');
     refreshCategories();
   };
 
@@ -1136,20 +1197,69 @@ export function AdminWorkspacePage() {
                   placeholder="New category name"
                   className="min-w-0 flex-1 rounded-xl border border-line px-3 py-2 text-xs"
                 />
+                <select
+                  aria-label="Parent category"
+                  value={newCategoryParent}
+                  onChange={(e) => setNewCategoryParent(e.target.value)}
+                  className="max-w-[40%] rounded-xl border border-line px-2 py-2 text-xs"
+                >
+                  <option value="">Top level</option>
+                  {(categoriesQuery.data ?? [])
+                    .filter((c) => !c.parent_id)
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        Inside {c.name}
+                      </option>
+                    ))}
+                </select>
                 <button type="submit" className="rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white">
                   Add
                 </button>
               </form>
+              {moveFrom ? (
+                <div role="dialog" aria-label="Move products" className="space-y-2 rounded-xl border border-line bg-white p-3 text-xs">
+                  <p className="m-0 font-extrabold text-ink">
+                    Move {moveFrom.count} products out of {moveFrom.name}
+                  </p>
+                  <select
+                    aria-label="Move products to"
+                    value={moveTo}
+                    onChange={(e) => setMoveTo(e.target.value)}
+                    className="w-full rounded-lg border border-line px-2.5 py-1.5"
+                  >
+                    <option value="">Choose a category</option>
+                    {(categoriesQuery.data ?? [])
+                      .filter((c) => c.id !== moveFrom.id)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                  </select>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => void moveProducts()} className="rounded-lg bg-cta px-3 py-1.5 text-[11px] font-bold text-white">
+                      Move products
+                    </button>
+                    <button type="button" onClick={() => setMoveFrom(null)} className="rounded-lg bg-tint px-3 py-1.5 text-[11px] font-bold text-ink">
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               <div className="space-y-1.5 text-xs">
-                {(categoriesQuery.data ?? []).map((c) => (
-                  <div key={c.id} className="space-y-2 rounded-xl bg-tint px-3 py-2">
+                {flattenTree(categoriesQuery.data ?? []).map(({ cat: c, depth }) => (
+                  <div
+                    key={c.id}
+                    style={{ marginLeft: depth * 16 }}
+                    className="space-y-2 rounded-xl bg-tint px-3 py-2"
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className={`truncate font-bold ${c.is_active ? 'text-ink' : 'text-muted line-through'}`}>
                           {c.name}
                         </p>
                         <p className="text-[10px] text-muted">
-                          {c.slug} · order {c.sort_order}
+                          {c.slug} · order {c.sort_order} · {categoryCountsQuery.data?.[c.id] ?? 0} products
                         </p>
                       </div>
                       <div className="flex shrink-0 gap-1">
