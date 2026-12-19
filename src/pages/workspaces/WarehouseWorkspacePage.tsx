@@ -11,6 +11,8 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { BarcodeScannerModal } from '@/features/barcode-scanner/ui/BarcodeScannerModal';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
+import { BTN_ACTION_GOLD, BTN_SUBMIT, BTN_WARN } from '@/shared/ui/buttonStyles';
 import { CardListSkeleton, LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { Spinner } from '@/shared/ui/Spinner';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
@@ -297,11 +299,7 @@ export function WarehouseWorkspacePage() {
         </button>
       </div>
 
-      {feedback ? (
-        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
-          {feedback}
-        </p>
-      ) : null}
+      <FeedbackBanner message={feedback} sticky onDismiss={() => setFeedback(null)} />
 
       {tab === 'queue' ? (
         <div className="space-y-2.5">
@@ -350,7 +348,7 @@ export function WarehouseWorkspacePage() {
                           <button
                             type="button"
                             onClick={() => void reportShortage(t, item)}
-                            className="shrink-0 rounded-lg border border-warn-ink/25 bg-warn-bg px-2 py-1 text-[10px] font-bold text-warn-ink"
+                            className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold transition ${BTN_WARN}`}
                           >
                             Shortage
                           </button>
@@ -364,7 +362,7 @@ export function WarehouseWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void transitionTask(t.id, 'PICKING')}
-                      className="rounded-xl bg-cta px-3 py-1.5 text-xs font-bold text-white"
+                      className={`rounded-xl px-3 py-1.5 text-xs transition ${BTN_ACTION_GOLD}`}
                     >
                       Start Picking
                     </button>
@@ -383,7 +381,7 @@ export function WarehouseWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void transitionTask(t.id, 'PACKED')}
-                      className="inline-flex items-center gap-1 rounded-xl bg-cta px-3 py-1.5 text-xs font-bold text-white"
+                      className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs transition ${BTN_ACTION_GOLD}`}
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Mark Packed
@@ -393,7 +391,7 @@ export function WarehouseWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void transitionTask(t.id, 'HANDED_OVER')}
-                      className="rounded-xl bg-brand px-3 py-1.5 text-xs font-bold text-white"
+                      className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${BTN_SUBMIT}`}
                     >
                       Hand Over to Fleet
                     </button>
@@ -401,7 +399,7 @@ export function WarehouseWorkspacePage() {
                   <button
                     type="button"
                     onClick={() => void handleReportDamage(t.id)}
-                    className="inline-flex items-center gap-1 rounded-xl bg-warn-bg px-3 py-1.5 text-xs font-bold text-warn-ink"
+                    className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold transition ${BTN_WARN}`}
                   >
                     <AlertTriangle className="h-3.5 w-3.5" />
                     Report Damage
@@ -458,7 +456,7 @@ export function WarehouseWorkspacePage() {
               className="rounded-xl border border-line px-3 py-2 text-xs"
             />
           </div>
-          <button type="submit" className="rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white">
+          <button type="submit" className={`rounded-xl px-4 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}>
             Confirm Goods Receipt
           </button>
         </form>

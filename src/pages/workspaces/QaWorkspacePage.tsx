@@ -32,6 +32,8 @@ import {
   runQaScenario,
 } from '@/features/qa-simulation/model/qaRunner';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
+import { BTN_WARN, toggleStatusButtonClass } from '@/shared/ui/buttonStyles';
 import { CardListSkeleton } from '@/shared/ui/Skeleton';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
@@ -467,11 +469,7 @@ export function QaWorkspacePage() {
         </div>
       </div>
 
-      {feedback ? (
-        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
-          {feedback}
-        </p>
-      ) : null}
+      <FeedbackBanner message={feedback} sticky onDismiss={() => setFeedback(null)} />
 
       {/* Navigation Tabs */}
       <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -678,10 +676,8 @@ export function QaWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void toggleScenarioEnabled(sc.id)}
-                      className={`rounded-xl px-2.5 py-1 text-[10px] font-bold ${
-                        isDisabled
-                          ? 'bg-tint text-ink'
-                          : 'bg-tint text-ink hover:bg-tint'
+                      className={`rounded-xl px-2.5 py-1 text-[10px] font-bold transition ${
+                        isDisabled ? toggleStatusButtonClass(true) : BTN_WARN
                       }`}
                     >
                       {isDisabled ? 'Enable' : 'Disable'}

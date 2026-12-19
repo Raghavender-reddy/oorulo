@@ -503,6 +503,7 @@ describe('goLiveCatalogProduct & full edit UI', () => {
     const wrongShopBadges = await screen.findAllByText(/Wrong shop \(Partner Kirana\)/i);
     expect(wrongShopBadges.length).toBeGreaterThanOrEqual(1);
     const syncBtn = screen.getByRole('button', { name: /Sync to Storefront/i });
+    expect(syncBtn).toHaveClass('bg-gold', 'text-ink');
     fireEvent.click(syncBtn);
 
     await waitFor(() => {
@@ -516,5 +517,51 @@ describe('goLiveCatalogProduct & full edit UI', () => {
         }),
       );
     });
+  });
+
+  it('alerts in error red (role="alert") when go-live validation fails in Admin Catalog', async () => {
+    mockTables.products = [
+      {
+        id: 'prod-bad',
+        name: 'Broken Biscuit',
+        slug: 'broken-biscuit',
+        description: null,
+        category_id: null,
+        brand_id: null,
+        is_active: false,
+        legacy_listing_id: null,
+        category: null,
+        brand: null,
+        images: [],
+        variants: [
+          {
+            id: 'var-bad',
+            sku: 'BROKEN-100G',
+            variant_name: 'Standard',
+            package_size: '100 g',
+            unit_of_measure: 'g',
+            mrp_paise: 1000,
+            selling_price_paise: 0,
+            tax_bps: 0,
+            is_active: false,
+            barcodes: [],
+            inventory: [],
+          },
+        ],
+      },
+    ];
+    mockTables.listings = [];
+
+    renderWrapped(<AdminWorkspacePage />);
+    fireEvent.click(screen.getByRole('button', { name: /^Catalog$/i }));
+    await screen.findByText(/Broken Biscuit/i);
+
+    const disabledBtn = screen.getAllByRole('button', { name: /^Disabled$/i }).at(-1)!;
+    expect(disabledBtn).toHaveClass('bg-warn-bg', 'text-warn-ink');
+    fireEvent.click(disabledBtn);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveClass('bg-error-bg', 'text-error');
+    expect(alert).toHaveTextContent(/Product cannot go live/i);
   });
 });

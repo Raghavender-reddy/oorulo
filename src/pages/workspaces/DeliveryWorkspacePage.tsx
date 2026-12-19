@@ -4,6 +4,8 @@ import { CheckCircle2, ClipboardList, MapPin, Navigation, Power, Truck } from 'l
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
+import { BTN_ACTION_GOLD, BTN_SUBMIT, toggleStatusButtonClass } from '@/shared/ui/buttonStyles';
 import { CardListSkeleton, LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
@@ -292,7 +294,7 @@ export function DeliveryWorkspacePage() {
             <button
               type="button"
               onClick={() => void autoAssignReady()}
-              className="rounded-xl border border-line bg-tint px-3 py-2 text-xs font-bold text-brand"
+              className={`rounded-xl px-3 py-2 text-xs transition ${BTN_ACTION_GOLD}`}
             >
               Auto-assign ready legs
             </button>
@@ -300,9 +302,9 @@ export function DeliveryWorkspacePage() {
           <button
             type="button"
             onClick={() => void toggleAvailability()}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold ${
-              isAvailable ? 'bg-tint text-brand' : 'bg-tint text-ink'
-            }`}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs transition ${toggleStatusButtonClass(
+              isAvailable,
+            )}`}
           >
             <Power className="h-3.5 w-3.5" />
             {isAvailable ? 'Available' : 'Offline'}
@@ -310,11 +312,7 @@ export function DeliveryWorkspacePage() {
         </div>
       </div>
 
-      {feedback ? (
-        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
-          {feedback}
-        </p>
-      ) : null}
+      <FeedbackBanner message={feedback} sticky onDismiss={() => setFeedback(null)} />
 
       {tab === 'runs' ? (
         <div className="space-y-3">
@@ -576,7 +574,7 @@ export function DeliveryWorkspacePage() {
               </label>
             ))}
           </div>
-          <button type="submit" className="rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white">
+          <button type="submit" className={`rounded-xl px-4 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}>
             Assign Delivery Run
           </button>
         </form>

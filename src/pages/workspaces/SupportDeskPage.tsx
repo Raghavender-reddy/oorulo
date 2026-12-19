@@ -3,6 +3,8 @@ import { AlertTriangle, Headphones, RotateCcw, Search, Send } from 'lucide-react
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
+import { BTN_SUBMIT } from '@/shared/ui/buttonStyles';
 import { CardListSkeleton, LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
@@ -192,11 +194,7 @@ export function SupportDeskPage() {
         </select>
       </div>
 
-      {feedback ? (
-        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
-          {feedback}
-        </p>
-      ) : null}
+      <FeedbackBanner message={feedback} sticky onDismiss={() => setFeedback(null)} />
 
       <div className="space-y-2.5">
         {ticketsQuery.isLoading ? (
@@ -313,7 +311,7 @@ export function SupportDeskPage() {
                     />
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1 rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white"
+                      className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}
                     >
                       <Send className="h-3.5 w-3.5" />
                       Send

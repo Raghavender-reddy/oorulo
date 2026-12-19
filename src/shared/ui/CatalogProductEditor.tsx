@@ -1,6 +1,7 @@
 import { ImagePlus } from 'lucide-react';
 import { useId, useState, type ChangeEvent } from 'react';
 import { storageProvider } from '@/shared/config/container';
+import { BTN_CANCEL, BTN_SUBMIT } from './buttonStyles';
 import {
   BARCODE_FORMATS,
   PACK_UNITS,
@@ -365,8 +366,8 @@ export function CatalogProductEditor({
             step="0.01"
             value={draft.sellingPriceInr}
             onChange={(e) => onChange({ ...draft, sellingPriceInr: e.target.value })}
-            className={`w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs focus:outline-none ${
-              hasInvalidPrice ? 'border-error' : 'border-line focus:border-brand'
+            className={`w-full rounded-lg border px-2.5 py-1.5 text-xs focus:outline-none ${
+              hasInvalidPrice ? 'border-error bg-error-bg/40 text-error' : 'border-line bg-white focus:border-brand'
             }`}
           />
         </div>
@@ -428,14 +429,14 @@ export function CatalogProductEditor({
           type="button"
           disabled={saving || hasInvalidPrice}
           onClick={onSave}
-          className="rounded-lg bg-cta px-3.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-60"
+          className={`rounded-lg px-3.5 py-1.5 text-[11px] font-bold transition ${BTN_SUBMIT}`}
         >
           {saving ? 'Saving...' : 'Save'}
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg border border-line bg-white px-3 py-1.5 text-[11px] font-bold text-ink"
+          className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${BTN_CANCEL}`}
         >
           Cancel
         </button>

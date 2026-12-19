@@ -22,6 +22,7 @@ import { useTownContext } from '@/features/town-discovery';
 import { orderRepository, paymentGateway } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
 import { CardListSkeleton } from '@/shared/ui/Skeleton';
 import {
   canCancel,
@@ -468,11 +469,7 @@ export function OrdersPage() {
         </button>
       </header>
 
-      {feedbackMsg ? (
-        <div className="rounded-xl border border-brand/20 bg-tint px-3.5 py-2.5 text-xs font-bold text-brand">
-          {feedbackMsg}
-        </div>
-      ) : null}
+      <FeedbackBanner message={feedbackMsg} sticky onDismiss={() => setFeedbackMsg(null)} />
 
       {latestActiveOrder ? (
         <LiveOrderTrackingCard

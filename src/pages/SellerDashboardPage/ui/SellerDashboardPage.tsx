@@ -40,6 +40,8 @@ import { formatPaiseToInr } from '@/shared/lib/format';
 import { RestaurantKitchenDesk } from '@/features/restaurant-desk/RestaurantKitchenDesk';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
+import { BTN_SUBMIT, toggleStatusButtonClass } from '@/shared/ui/buttonStyles';
 import { CardListSkeleton, LoadingRegion, ProductGridSkeleton, Skeleton } from '@/shared/ui/Skeleton';
 
 // Partner restaurants can accept/reject and mark preparing; fleet riders handle OUT_FOR_DELIVERY & DELIVERED.
@@ -652,11 +654,7 @@ export function SellerDashboardPage() {
         ) : null}
       </header>
 
-      {statusMsg ? (
-        <div className="rounded-xl border border-line bg-tint px-4 py-2.5 text-xs font-semibold text-brand">
-          {statusMsg}
-        </div>
-      ) : null}
+      <FeedbackBanner message={statusMsg} sticky onDismiss={() => setStatusMsg(null)} />
 
       {/* Order Stage Sub-Tabs when on Orders */}
       {ownedShops.length > 0 && activeTab === 'orders' ? (
@@ -880,7 +878,7 @@ export function SellerDashboardPage() {
           <button
             type="submit"
             disabled={isCreatingShop || !onboardTownId}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-cta py-3 text-sm font-semibold text-white hover:bg-cta disabled:opacity-60"
+            className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition ${BTN_SUBMIT}`}
           >
             {isCreatingShop ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             Complete Registration
@@ -1261,7 +1259,7 @@ export function SellerDashboardPage() {
               <button
                 type="submit"
                 disabled={isCreatingListing}
-                className="rounded-xl bg-cta px-5 py-2.5 text-xs font-semibold text-white hover:bg-cta disabled:opacity-60"
+                className={`rounded-xl px-5 py-2.5 text-xs font-semibold transition ${BTN_SUBMIT}`}
               >
                 {isCreatingListing ? 'Saving...' : 'Add to Catalogue'}
               </button>
@@ -1360,7 +1358,7 @@ export function SellerDashboardPage() {
                       <button
                         type="submit"
                         disabled={isSavingEdit}
-                        className="w-full rounded-xl bg-cta py-2 text-xs font-semibold text-white hover:bg-cta disabled:opacity-60"
+                        className={`w-full rounded-xl py-2 text-xs font-semibold transition ${BTN_SUBMIT}`}
                       >
                         {isSavingEdit ? 'Saving...' : 'Save Changes'}
                       </button>
@@ -1406,11 +1404,9 @@ export function SellerDashboardPage() {
                                 }),
                               )
                           }
-                          className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
-                            item.is_available
-                              ? 'bg-tint text-brand'
-                              : 'bg-tint text-muted'
-                          }`}
+                          className={`rounded-xl px-3 py-1.5 text-xs transition ${toggleStatusButtonClass(
+                            item.is_available,
+                          )}`}
                         >
                           {item.is_available ? 'Visible' : 'Hidden'}
                         </button>
@@ -1536,7 +1532,7 @@ export function SellerDashboardPage() {
           <button
             type="submit"
             disabled={isSavingSettings}
-            className="rounded-xl bg-cta px-5 py-2.5 text-xs font-semibold text-white hover:bg-cta disabled:opacity-60"
+            className={`rounded-xl px-5 py-2.5 text-xs font-semibold transition ${BTN_SUBMIT}`}
           >
             {isSavingSettings ? 'Saving Settings...' : 'Save Shop Settings'}
           </button>

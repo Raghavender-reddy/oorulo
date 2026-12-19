@@ -32,6 +32,15 @@ import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { useOperatingStorefronts } from '@/shared/lib/storefronts';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { CatalogProductEditor } from '@/shared/ui/CatalogProductEditor';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
+import {
+  BTN_ACTION_GOLD,
+  BTN_CANCEL,
+  BTN_DANGER,
+  BTN_SECONDARY,
+  BTN_SUBMIT,
+  toggleStatusButtonClass,
+} from '@/shared/ui/buttonStyles';
 import {
   CardListSkeleton,
   LoadingRegion,
@@ -1210,11 +1219,7 @@ export function AdminWorkspacePage() {
         })}
       </div>
 
-      {feedback ? (
-        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
-          {feedback}
-        </p>
-      ) : null}
+      <FeedbackBanner message={feedback} sticky onDismiss={() => setFeedback(null)} />
 
       {tab === 'overview' ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1267,7 +1272,7 @@ export function AdminWorkspacePage() {
             <button
               type="button"
               onClick={() => void alertsQuery.refetch()}
-              className="shrink-0 rounded-xl border border-line px-3 py-1.5 text-xs font-bold text-ink"
+              className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition ${BTN_SECONDARY}`}
             >
               Scan now
             </button>
@@ -1326,7 +1331,7 @@ export function AdminWorkspacePage() {
                       <button
                         type="button"
                         onClick={() => void resolveAlert(alert.id)}
-                        className="shrink-0 rounded-xl bg-cta px-3 py-1.5 text-xs font-bold text-white"
+                        className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition ${BTN_SUBMIT}`}
                       >
                         Resolve
                       </button>
@@ -1360,11 +1365,9 @@ export function AdminWorkspacePage() {
               <button
                 type="button"
                 onClick={() => void toggleService(s)}
-                className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold ${
-                  s.is_enabled_globally
-                    ? 'bg-cta text-white'
-                    : 'bg-tint text-ink'
-                }`}
+                className={`shrink-0 rounded-xl px-3 py-1.5 text-xs transition ${toggleStatusButtonClass(
+                  s.is_enabled_globally,
+                )}`}
               >
                 {s.is_enabled_globally ? 'Enabled' : 'Disabled'}
               </button>
@@ -1415,7 +1418,7 @@ export function AdminWorkspacePage() {
                       </option>
                     ))}
                 </select>
-                <button type="submit" className="rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white">
+                <button type="submit" className={`rounded-xl px-3 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}>
                   Add
                 </button>
               </form>
@@ -1440,10 +1443,10 @@ export function AdminWorkspacePage() {
                       ))}
                   </select>
                   <div className="flex gap-2">
-                    <button type="button" onClick={() => void moveProducts()} className="rounded-lg bg-cta px-3 py-1.5 text-[11px] font-bold text-white">
+                    <button type="button" onClick={() => void moveProducts()} className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${BTN_SUBMIT}`}>
                       Move products
                     </button>
-                    <button type="button" onClick={() => setMoveFrom(null)} className="rounded-lg bg-tint px-3 py-1.5 text-[11px] font-bold text-ink">
+                    <button type="button" onClick={() => setMoveFrom(null)} className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${BTN_CANCEL}`}>
                       Cancel
                     </button>
                   </div>
@@ -1481,23 +1484,23 @@ export function AdminWorkspacePage() {
                                   },
                             )
                           }
-                          className="rounded-lg bg-white px-2 py-1 text-[10px] font-bold text-ink"
+                          className={`rounded-lg px-2 py-1 text-[10px] font-bold transition ${BTN_SECONDARY}`}
                         >
                           Edit
                         </button>
                         <button
                           type="button"
                           onClick={() => void toggleCategoryActive(c.id, c.is_active)}
-                          className={`rounded-lg px-2 py-1 text-[10px] font-bold ${
-                            c.is_active ? 'bg-white text-brand' : 'bg-white text-muted'
-                          }`}
+                          className={`rounded-lg px-2 py-1 text-[10px] transition ${toggleStatusButtonClass(
+                            c.is_active,
+                          )}`}
                         >
                           {c.is_active ? 'Enabled' : 'Disabled'}
                         </button>
                         <button
                           type="button"
                           onClick={() => void deleteCategory(c.id, c.name)}
-                          className="rounded-lg bg-error-bg px-2 py-1 text-[10px] font-bold text-error"
+                          className={`rounded-lg px-2 py-1 text-[10px] font-bold transition ${BTN_DANGER}`}
                         >
                           Delete
                         </button>
@@ -1538,14 +1541,14 @@ export function AdminWorkspacePage() {
                           <button
                             type="button"
                             onClick={() => void saveCategory()}
-                            className="rounded-lg bg-cta px-3 py-1.5 text-[11px] font-bold text-white"
+                            className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${BTN_SUBMIT}`}
                           >
                             Save
                           </button>
                           <button
                             type="button"
                             onClick={() => setCatEdit(null)}
-                            className="rounded-lg bg-white px-3 py-1.5 text-[11px] font-bold text-ink"
+                            className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${BTN_CANCEL}`}
                           >
                             Cancel
                           </button>
@@ -1569,7 +1572,7 @@ export function AdminWorkspacePage() {
                   placeholder="New brand name"
                   className="min-w-0 flex-1 rounded-xl border border-line px-3 py-2 text-xs"
                 />
-                <button type="submit" className="rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white">
+                <button type="submit" className={`rounded-xl px-3 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}>
                   Add
                 </button>
               </form>
@@ -1584,16 +1587,16 @@ export function AdminWorkspacePage() {
                       <button
                         type="button"
                         onClick={() => void toggleBrandActive(b.id, b.is_active)}
-                        className={`rounded-lg px-2 py-1 text-[10px] font-bold ${
-                          b.is_active ? 'bg-tint text-brand' : 'bg-tint text-muted'
-                        }`}
+                        className={`rounded-lg px-2 py-1 text-[10px] transition ${toggleStatusButtonClass(
+                          b.is_active,
+                        )}`}
                       >
                         {b.is_active ? 'Enabled' : 'Disabled'}
                       </button>
                       <button
                         type="button"
                         onClick={() => void deleteBrand(b.id)}
-                        className="rounded-lg bg-error-bg px-2 py-1 text-[10px] font-bold text-error"
+                        className={`rounded-lg px-2 py-1 text-[10px] font-bold transition ${BTN_DANGER}`}
                       >
                         Delete
                       </button>
@@ -1716,7 +1719,7 @@ export function AdminWorkspacePage() {
                               <button
                                 type="button"
                                 onClick={() => void publishProductRowToStorefront(p)}
-                                className="rounded-lg bg-cta px-2.5 py-1 text-[10px] font-bold text-white"
+                                className={`rounded-lg px-2.5 py-1 text-[10px] transition ${BTN_ACTION_GOLD}`}
                               >
                                 Sync to Storefront
                               </button>
@@ -1731,23 +1734,23 @@ export function AdminWorkspacePage() {
                                   startEditingProduct(p);
                                 }
                               }}
-                              className="rounded-lg border border-line bg-white px-2.5 py-1 text-[10px] font-bold text-ink"
+                              className={`rounded-lg px-2.5 py-1 text-[10px] font-bold transition ${BTN_SECONDARY}`}
                             >
                               Edit
                             </button>
                             <button
                               type="button"
                               onClick={() => void toggleProductActive(p)}
-                              className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
-                                p.is_active ? 'bg-white text-brand' : 'bg-cta text-white'
-                              }`}
+                              className={`rounded-lg px-2.5 py-1 text-[10px] transition ${toggleStatusButtonClass(
+                                p.is_active,
+                              )}`}
                             >
                               {p.is_active ? 'Enabled' : 'Disabled'}
                             </button>
                             <button
                               type="button"
                               onClick={() => void deleteProduct(p.id, p.legacy_listing_id)}
-                              className="rounded-lg bg-error-bg px-2.5 py-1 text-[10px] font-bold text-error"
+                              className={`rounded-lg px-2.5 py-1 text-[10px] font-bold transition ${BTN_DANGER}`}
                             >
                               Delete
                             </button>
@@ -1857,7 +1860,7 @@ export function AdminWorkspacePage() {
                             <button
                               type="button"
                               onClick={() => void moveListingToHub(l.id, l.stock_qty)}
-                              className="rounded-lg bg-cta px-2.5 py-1 text-[10px] font-bold text-white"
+                              className={`rounded-lg px-2.5 py-1 text-[10px] transition ${BTN_ACTION_GOLD}`}
                             >
                               Move to Hub
                             </button>
@@ -1882,23 +1885,23 @@ export function AdminWorkspacePage() {
                                 setEditListingAvailable(l.is_available);
                               }
                             }}
-                            className="rounded-lg border border-line bg-white px-2.5 py-1 text-[10px] font-bold text-ink"
+                            className={`rounded-lg px-2.5 py-1 text-[10px] font-bold transition ${BTN_SECONDARY}`}
                           >
                             Edit
                           </button>
                           <button
                             type="button"
                             onClick={() => void toggleListingActive(l.id, l.is_available)}
-                            className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
-                              l.is_available ? 'bg-white text-brand' : 'bg-cta text-white'
-                            }`}
+                            className={`rounded-lg px-2.5 py-1 text-[10px] transition ${toggleStatusButtonClass(
+                              l.is_available,
+                            )}`}
                           >
                             {l.is_available ? 'Enabled' : 'Disabled'}
                           </button>
                           <button
                             type="button"
                             onClick={() => void deleteListing(l.id)}
-                            className="rounded-lg bg-error-bg px-2.5 py-1 text-[10px] font-bold text-error"
+                            className={`rounded-lg px-2.5 py-1 text-[10px] font-bold transition ${BTN_DANGER}`}
                           >
                             Delete
                           </button>
@@ -2032,7 +2035,7 @@ export function AdminWorkspacePage() {
                               <button
                                 type="button"
                                 onClick={() => setEditListingImageUrl(null)}
-                                className="rounded-lg border border-line px-2 py-1 text-[11px] font-bold text-error"
+                                className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${BTN_DANGER}`}
                               >
                                 Remove
                               </button>
@@ -2042,14 +2045,14 @@ export function AdminWorkspacePage() {
                             <button
                               type="button"
                               onClick={() => void saveListingEdit(l.id)}
-                              className="rounded-lg bg-cta px-3 py-1.5 text-[11px] font-bold text-white"
+                              className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${BTN_SUBMIT}`}
                             >
                               Save
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingListingId(null)}
-                              className="rounded-lg border border-line bg-white px-3 py-1.5 text-[11px] font-bold text-ink"
+                              className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${BTN_CANCEL}`}
                             >
                               Cancel
                             </button>
@@ -2095,7 +2098,7 @@ export function AdminWorkspacePage() {
               <button
                 type="submit"
                 disabled={!capabilities.roles.includes('SUPER_ADMIN')}
-                className="rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+                className={`rounded-xl px-4 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}
               >
                 Save Radius (m)
               </button>
@@ -2112,11 +2115,9 @@ export function AdminWorkspacePage() {
               <button
                 type="button"
                 onClick={() => void togglePaymentMethodSetting('cod_enabled')}
-                className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
-                  paymentConfigQuery.data?.cod_enabled !== false
-                    ? 'bg-cta text-white'
-                    : 'bg-tint text-ink'
-                }`}
+                className={`rounded-xl px-3 py-1.5 text-xs transition ${toggleStatusButtonClass(
+                  paymentConfigQuery.data?.cod_enabled !== false,
+                )}`}
               >
                 {paymentConfigQuery.data?.cod_enabled !== false ? 'COD Enabled' : 'COD Disabled'}
               </button>
@@ -2129,11 +2130,9 @@ export function AdminWorkspacePage() {
               <button
                 type="button"
                 onClick={() => void togglePaymentMethodSetting('upi_enabled')}
-                className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
-                  paymentConfigQuery.data?.upi_enabled !== false
-                    ? 'bg-cta text-white'
-                    : 'bg-tint text-ink'
-                }`}
+                className={`rounded-xl px-3 py-1.5 text-xs transition ${toggleStatusButtonClass(
+                  paymentConfigQuery.data?.upi_enabled !== false,
+                )}`}
               >
                 {paymentConfigQuery.data?.upi_enabled !== false ? 'UPI Enabled' : 'UPI Disabled'}
               </button>
@@ -2149,11 +2148,9 @@ export function AdminWorkspacePage() {
                 type="button"
                 onClick={() => void toggleAutoAssign()}
                 disabled={!capabilities.roles.includes('SUPER_ADMIN') && !capabilities.roles.includes('ADMIN')}
-                className={`rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-50 ${
-                  paymentConfigQuery.data?.auto_assign_enabled
-                    ? 'bg-cta text-white'
-                    : 'bg-tint text-ink'
-                }`}
+                className={`rounded-xl px-3 py-1.5 text-xs transition ${toggleStatusButtonClass(
+                  Boolean(paymentConfigQuery.data?.auto_assign_enabled),
+                )}`}
               >
                 {paymentConfigQuery.data?.auto_assign_enabled ? 'Auto-assign On' : 'Auto-assign Off'}
               </button>
@@ -2185,7 +2182,7 @@ export function AdminWorkspacePage() {
               />
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white"
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}
               >
                 <ImagePlus className="h-3.5 w-3.5" /> Schedule
               </button>
@@ -2207,11 +2204,9 @@ export function AdminWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void toggleBanner(banner)}
-                      className={`rounded-lg px-2 py-1 text-[10px] font-bold ${
-                        banner.is_active
-                          ? 'bg-cta text-white'
-                          : 'bg-tint text-ink'
-                      }`}
+                      className={`rounded-lg px-2 py-1 text-[10px] transition ${toggleStatusButtonClass(
+                        banner.is_active,
+                      )}`}
                     >
                       {banner.is_active ? 'Active' : 'Paused'}
                     </button>
@@ -2219,7 +2214,7 @@ export function AdminWorkspacePage() {
                       type="button"
                       onClick={() => void removeBanner(banner)}
                       aria-label={`Delete ${banner.title}`}
-                      className="rounded-lg border border-error/30 bg-error-bg p-1 text-error"
+                      className={`rounded-lg p-1 transition ${BTN_DANGER}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -2274,7 +2269,7 @@ export function AdminWorkspacePage() {
               </select>
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-1 rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white"
+                className={`inline-flex items-center justify-center gap-1 rounded-xl px-3 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}
               >
                 <Plus className="h-3.5 w-3.5" />
                 Assign Role
@@ -2297,7 +2292,7 @@ export function AdminWorkspacePage() {
                   <button
                     type="button"
                     onClick={() => void revokeRole(a.id)}
-                    className="rounded-xl bg-error-bg px-3 py-1 text-[11px] font-bold text-error hover:bg-error-bg"
+                    className={`rounded-xl px-3 py-1 text-[11px] font-bold transition ${BTN_DANGER}`}
                   >
                     Revoke
                   </button>
@@ -2341,7 +2336,7 @@ export function AdminWorkspacePage() {
             />
             <button
               type="submit"
-              className="rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white"
+              className={`rounded-xl px-3 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}
             >
               Create Coupon
             </button>
@@ -2366,9 +2361,9 @@ export function AdminWorkspacePage() {
                 <button
                   type="button"
                   onClick={() => void toggleCouponActive(c)}
-                  className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                    c.is_active ? 'bg-tint text-brand' : 'bg-tint text-muted'
-                  }`}
+                  className={`rounded-full px-2.5 py-1 text-[10px] transition ${toggleStatusButtonClass(
+                    c.is_active,
+                  )}`}
                 >
                   {c.is_active ? 'Active' : 'Inactive'}
                 </button>
@@ -2407,7 +2402,7 @@ export function AdminWorkspacePage() {
               <button
                 type="button"
                 onClick={() => void reportQuery.refetch()}
-                className="rounded-xl bg-cta px-3.5 py-2 text-xs font-bold text-white"
+                className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}
               >
                 Run report
               </button>
@@ -2415,7 +2410,7 @@ export function AdminWorkspacePage() {
                 type="button"
                 onClick={downloadReportCsv}
                 disabled={!reportQuery.data}
-                className="rounded-xl border border-line px-3.5 py-2 text-xs font-bold text-ink disabled:opacity-50"
+                className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${BTN_SECONDARY}`}
               >
                 Export CSV
               </button>

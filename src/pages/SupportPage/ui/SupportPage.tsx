@@ -3,6 +3,8 @@ import { Headphones, MessageSquarePlus, Send } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
+import { BTN_SUBMIT } from '@/shared/ui/buttonStyles';
 import { CardListSkeleton, LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 
 interface SupportTicketRow {
@@ -141,11 +143,11 @@ export function SupportPage() {
           </div>
         </div>
 
-        {feedback ? (
-          <p className="mt-3 rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
-            {feedback}
-          </p>
-        ) : null}
+        <FeedbackBanner
+          message={feedback}
+          onDismiss={() => setFeedback(null)}
+          className="mt-3"
+        />
 
         <form onSubmit={handleCreateTicket} className="mt-4 space-y-2.5">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -178,7 +180,7 @@ export function SupportPage() {
           />
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white hover:bg-cta"
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}
           >
             <MessageSquarePlus className="h-4 w-4" />
             Submit Ticket
@@ -243,7 +245,7 @@ export function SupportPage() {
                     />
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1 rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white"
+                      className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}
                     >
                       <Send className="h-3.5 w-3.5" />
                     </button>

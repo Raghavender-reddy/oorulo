@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/features/auth';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
+import { BTN_ACTION_GOLD, toggleStatusButtonClass } from '@/shared/ui/buttonStyles';
 import { CardListSkeleton } from '@/shared/ui/Skeleton';
 import {
   allPacked,
@@ -258,7 +260,7 @@ export function AdminOrderDesk() {
             <button
               type="button"
               onClick={() => void autoAssignNow()}
-              className="rounded-lg bg-tint px-2.5 py-1.5 text-[11px] font-bold text-brand"
+              className={`rounded-lg px-2.5 py-1.5 text-[11px] transition ${BTN_ACTION_GOLD}`}
             >
               Assign now
             </button>
@@ -266,18 +268,16 @@ export function AdminOrderDesk() {
           <button
             type="button"
             onClick={() => void setAuto(!autoQuery.data)}
-            className="rounded-lg bg-brand px-2.5 py-1.5 text-[11px] font-bold text-white"
+            className={`rounded-lg px-2.5 py-1.5 text-[11px] transition ${toggleStatusButtonClass(
+              !autoQuery.data,
+            )}`}
           >
             {autoQuery.data ? 'Turn off' : 'Turn on'}
           </button>
         </div>
       </div>
 
-      {feedback ? (
-        <div role="status" className="rounded-xl border border-brand/20 bg-tint px-3 py-2 text-xs font-bold text-brand">
-          {feedback}
-        </div>
-      ) : null}
+      <FeedbackBanner message={feedback} sticky onDismiss={() => setFeedback(null)} />
 
       <div role="tablist" className="flex gap-2">
         {DESK_TABS.map((t) => (

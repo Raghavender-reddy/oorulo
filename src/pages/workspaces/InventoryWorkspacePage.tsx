@@ -42,6 +42,15 @@ import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { useOperatingStorefronts } from '@/shared/lib/storefronts';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { CatalogProductEditor } from '@/shared/ui/CatalogProductEditor';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
+import {
+  BTN_ACTION_GOLD,
+  BTN_DANGER,
+  BTN_SECONDARY,
+  BTN_SUBMIT,
+  BTN_WARN,
+  toggleStatusButtonClass,
+} from '@/shared/ui/buttonStyles';
 import { CardListSkeleton, LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { Spinner } from '@/shared/ui/Spinner';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
@@ -1233,11 +1242,7 @@ export function InventoryWorkspacePage() {
         </button>
       </div>
 
-      {feedback ? (
-        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
-          {feedback}
-        </p>
-      ) : null}
+      <FeedbackBanner message={feedback} sticky onDismiss={() => setFeedback(null)} />
 
       {tab === 'stock' ? (
         <div className="space-y-2.5">
@@ -1412,14 +1417,14 @@ export function InventoryWorkspacePage() {
                             onClick={() =>
                               void handleAdjust(r.variant_id, 'INWARD', 10, 'Quick inward +10')
                             }
-                            className="rounded-xl bg-tint px-2.5 py-1.5 text-[11px] font-bold text-brand hover:bg-tint"
+                            className="rounded-xl border border-brand/30 bg-tint px-2.5 py-1.5 text-[11px] font-bold text-brand transition hover:bg-brand hover:text-white"
                           >
                             +10 Inward
                           </button>
                           <button
                             type="button"
                             onClick={() => void receiveStockWithSupplier(r.variant_id)}
-                            className="inline-flex items-center gap-1 rounded-xl bg-cta px-2.5 py-1.5 text-[11px] font-bold text-white"
+                            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] transition ${BTN_ACTION_GOLD}`}
                           >
                             <PackagePlus className="h-3 w-3" />
                             Receive
@@ -1429,7 +1434,7 @@ export function InventoryWorkspacePage() {
                             onClick={() =>
                               void handleAdjust(r.variant_id, 'REDUCTION', -1, 'Manual reduction')
                             }
-                            className="rounded-xl bg-tint px-2.5 py-1.5 text-[11px] font-bold text-ink"
+                            className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_SECONDARY}`}
                           >
                             -1
                           </button>
@@ -1438,7 +1443,7 @@ export function InventoryWorkspacePage() {
                             onClick={() =>
                               void handleAdjust(r.variant_id, 'DAMAGED', 1, 'Damaged stock')
                             }
-                            className="inline-flex items-center gap-1 rounded-xl bg-warn-bg px-2.5 py-1.5 text-[11px] font-bold text-warn-ink"
+                            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_WARN}`}
                           >
                             <AlertTriangle className="h-3 w-3" />
                             Damaged
@@ -1448,21 +1453,21 @@ export function InventoryWorkspacePage() {
                             onClick={() =>
                               void handleAdjust(r.variant_id, 'EXPIRED', 1, 'Expired stock')
                             }
-                            className="rounded-xl bg-error-bg px-2.5 py-1.5 text-[11px] font-bold text-error"
+                            className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_DANGER}`}
                           >
                             Expired
                           </button>
                           <button
                             type="button"
                             onClick={() => void updateTargetLevel(r)}
-                            className="rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-semibold text-ink"
+                            className={`rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition ${BTN_SECONDARY}`}
                           >
                             Target +10
                           </button>
                           <button
                             type="button"
                             onClick={() => void updateMinThreshold(r.id, r.min_stock_threshold)}
-                            className="rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-semibold text-ink"
+                            className={`rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition ${BTN_SECONDARY}`}
                           >
                             Min +5
                           </button>
@@ -1478,21 +1483,21 @@ export function InventoryWorkspacePage() {
                             startEditingRow(r);
                           }
                         }}
-                        className="rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-bold text-ink"
+                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_SECONDARY}`}
                       >
                         Edit
                       </button>
                       <button
                         type="button"
                         onClick={() => void publishProductRow(r)}
-                        className="rounded-xl bg-cta px-2.5 py-1.5 text-[11px] font-bold text-white"
+                        className={`rounded-xl px-2.5 py-1.5 text-[11px] transition ${BTN_ACTION_GOLD}`}
                       >
                         Publish / Go Live
                       </button>
                       <button
                         type="button"
                         onClick={() => void archiveProductRow(r)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-bold text-ink"
+                        className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_WARN}`}
                       >
                         <Archive className="h-3 w-3" />
                         Archive
@@ -1500,7 +1505,7 @@ export function InventoryWorkspacePage() {
                       <button
                         type="button"
                         onClick={() => void restoreProductRow(r)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-bold text-ink"
+                        className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_SECONDARY}`}
                       >
                         <RotateCcw className="h-3 w-3" />
                         Restore
@@ -1508,14 +1513,18 @@ export function InventoryWorkspacePage() {
                       <button
                         type="button"
                         onClick={() => void toggleVariantAvailability(r)}
-                        className="rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-bold text-ink"
+                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${
+                          r.variant?.is_active === false
+                            ? toggleStatusButtonClass(true)
+                            : BTN_WARN
+                        }`}
                       >
                         {r.variant?.is_active === false ? 'Enable / Restore' : 'Disable / OOS'}
                       </button>
                       <button
                         type="button"
                         onClick={() => void deleteInventoryItem(r)}
-                        className="rounded-xl bg-error-bg px-2.5 py-1.5 text-[11px] font-bold text-error"
+                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_DANGER}`}
                       >
                         Delete
                       </button>
@@ -2026,7 +2035,7 @@ export function InventoryWorkspacePage() {
           <button
             type="submit"
             disabled={hasInvalidPrice}
-            className="w-full rounded-xl bg-cta py-3 text-xs font-extrabold text-white hover:bg-cta disabled:opacity-60"
+            className={`w-full rounded-xl py-3 text-xs font-extrabold transition ${BTN_SUBMIT}`}
           >
             Save Product &amp; Stock Inward
           </button>
@@ -2046,7 +2055,7 @@ export function InventoryWorkspacePage() {
             <button
               type="button"
               onClick={() => void startStockCount()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-cta px-3.5 py-2 text-xs font-bold text-white"
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs transition ${BTN_ACTION_GOLD}`}
             >
               <ClipboardList className="h-3.5 w-3.5" />
               Start new count
@@ -2100,7 +2109,7 @@ export function InventoryWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void postStockCount(activeCountId)}
-                      className="rounded-xl bg-ink px-3 py-1.5 text-xs font-bold text-white"
+                      className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${BTN_SUBMIT}`}
                     >
                       Post count
                     </button>
@@ -2201,7 +2210,7 @@ export function InventoryWorkspacePage() {
           />
           <button
             type="submit"
-            className="rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white"
+            className={`rounded-xl px-4 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}
           >
             Import CSV Rows
           </button>
