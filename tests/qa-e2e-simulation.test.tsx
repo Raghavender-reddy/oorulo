@@ -99,8 +99,9 @@ const { rpcCalls, tableOps, mockTables, mockSupabaseClient } = vi.hoisted(() => 
     },
     channel: () => {
       const ch = {
-        subscribe: (cb: (status: string) => void) => {
-          cb('SUBSCRIBED');
+        on: () => ch,
+        subscribe: (cb?: (status: string) => void) => {
+          cb?.('SUBSCRIBED');
           return ch;
         },
       };
@@ -463,7 +464,9 @@ describe('Mana Oori Automated QA, Geo Accuracy & Cross-Role Wiring', () => {
         name: /^Orders$/i,
       }),
     );
-    fireEvent.click(await screen.findByRole('button', { name: /^Confirm$/i }));
+    // The order desk lists the order; open it, then accept it.
+    fireEvent.click(await screen.findByRole('button', { name: /ORL-QA-100/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Accept order$/i }));
     await waitFor(() => {
       expect(rpcCalls).toContainEqual(
         expect.objectContaining({
