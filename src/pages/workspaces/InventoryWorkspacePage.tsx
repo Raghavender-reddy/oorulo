@@ -101,17 +101,57 @@ function formatPackageSize(qty: string, unit: string): string {
   return `${trimmed} ${unit}`;
 }
 
-function suggestSkuFromName(name: string, code?: string): string {
-  const words = name
+function buildSuggestedSku(params: {
+  name: string;
+  packSize: string;
+  variant?: string;
+  barcode?: string;
+  existingSkus?: ReadonlySet<string>;
+}): string {
+  const nameWords = params.name
     .trim()
     .toUpperCase()
     .replace(/[^A-Z0-9\s]+/g, ' ')
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2);
-  const prefix = words.length > 0 ? words.join('-') : 'ITEM';
-  const suffix = code ? code.slice(-4) : String(Date.now()).slice(-4);
-  return `${prefix}-${suffix}`;
+  if (nameWords.length === 0) return '';
+
+  const variantTrimmed = (params.variant ?? '').trim();
+  const variantTokens =
+    variantTrimmed && variantTrimmed.toLowerCase() !== 'standard'
+      ? variantTrimmed
+          .toUpperCase()
+          .replace(/[^A-Z0-9\s]+/g, ' ')
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 1)
+      : [];
+
+  const packToken = params.packSize
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9.]+/g, '')
+    .replace(/^\.+|\.+$/g, '');
+
+  const base = [...nameWords, ...variantTokens, ...(packToken ? [packToken] : [])].join('-');
+  if (!params.existingSkus || !params.existingSkus.has(base)) {
+    return base;
+  }
+
+  const barcodeCode = (params.barcode ?? '').replace(/[^A-Z0-9]/gi, '').toUpperCase();
+  if (barcodeCode.length >= 4) {
+    const withBarcode = `${base}-${barcodeCode.slice(-4)}`;
+    if (!params.existingSkus.has(withBarcode)) {
+      return withBarcode;
+    }
+  }
+
+  let seq = 2;
+  while (params.existingSkus.has(`${base}-${seq}`)) {
+    seq += 1;
+  }
+  return `${base}-${seq}`;
 }
 
 interface InventoryRow {
@@ -208,6 +248,7 @@ export function InventoryWorkspacePage() {
   const [editItemUnit, setEditItemUnit] = useState('unit');
   const [editItemTaxBps, setEditItemTaxBps] = useState('0');
   const [sku, setSku] = useState('');
+  const [skuEditedManually, setSkuEditedManually] = useState(false);
   const [variantName, setVariantName] = useState('Standard');
   const [packQty, setPackQty] = useState('500');
   const [packUnit, setPackUnit] = useState('g');
@@ -346,6 +387,31 @@ export function InventoryWorkspacePage() {
     return <WorkspaceUnauthorized workspaceName="Mana Oori Inventory Workspace" />;
   }
 
+  const existingSkus = new Set(
+    (inventoryQuery.data ?? [])
+      .map((r) => r.variant?.sku?.trim().toUpperCase())
+      .filter((code): code is string => Boolean(code)),
+  );
+
+  const syncAutoSku = (overrides?: {
+    name?: string;
+    qty?: string;
+    unit?: string;
+    variant?: string;
+    code?: string;
+  }) => {
+    const nextPack = formatPackageSize(overrides?.qty ?? packQty, overrides?.unit ?? packUnit);
+    setSku(
+      buildSuggestedSku({
+        name: overrides?.name ?? productName,
+        packSize: nextPack,
+        variant: overrides?.variant ?? variantName,
+        barcode: overrides?.code ?? barcode,
+        existingSkus,
+      }),
+    );
+  };
+
   const applyExternalDraft = (draft: ExternalProductDraft, fallbackBarcode?: string) => {
     const resolvedBarcode = (draft.barcode ?? fallbackBarcode ?? '').trim();
     const parsedPack = parsePackageSize(draft.packageSize || '1 unit', 'pc');
@@ -356,7 +422,13 @@ export function InventoryWorkspacePage() {
       setBarcode(resolvedBarcode);
     }
     setImageUrl(draft.imageUrl);
-    setSku(suggestSkuFromName(draft.name, resolvedBarcode));
+    setSkuEditedManually(false);
+    syncAutoSku({
+      name: draft.name,
+      qty: parsedPack.qty,
+      unit: parsedPack.unit,
+      code: resolvedBarcode,
+    });
     const sourceLabel = draft.source.replace(/_/g, ' ');
     setFeedback(
       `Loaded "${draft.name}" from ${sourceLabel}. Review SKU, MRP, Selling Price, and Stock before saving.`,
@@ -400,6 +472,7 @@ export function InventoryWorkspacePage() {
       const parsedPack = parsePackageSize(v.package_size ?? '', 'pc');
       setProductName(v.product?.name ?? '');
       setSku(v.sku ?? '');
+      setSkuEditedManually(Boolean(v.sku));
       setVariantName(v.variant_name ?? 'Standard');
       setPackQty(parsedPack.qty);
       setPackUnit(parsedPack.unit);
@@ -410,6 +483,9 @@ export function InventoryWorkspacePage() {
       applyExternalDraft(outcome.draft, scan.code);
     } else {
       setWebSearchQuery(scan.code);
+      if (!skuEditedManually) {
+        syncAutoSku({ code: scan.code });
+      }
       setFeedback(
         `Barcode ${scan.code} not found in Mana Oori or Open Food/Beauty Facts. Use "Search Web & Load" by product name below or enter manually.`,
       );
@@ -476,9 +552,15 @@ export function InventoryWorkspacePage() {
     if (parsed.unit) {
       setPackQty(parsed.qty);
       setPackUnit(parsed.unit);
+      if (!skuEditedManually) {
+        syncAutoSku({ qty: parsed.qty, unit: parsed.unit });
+      }
       return;
     }
     setPackQty(next);
+    if (!skuEditedManually) {
+      syncAutoSku({ qty: next });
+    }
   };
 
   const handleCreateProduct = async (e: FormEvent) => {
@@ -574,6 +656,7 @@ export function InventoryWorkspacePage() {
 
     setProductName('');
     setSku('');
+    setSkuEditedManually(false);
     setVariantName('Standard');
     setPackQty('500');
     setPackUnit('g');
@@ -1524,7 +1607,13 @@ export function InventoryWorkspacePage() {
                   type="text"
                   required
                   value={productName}
-                  onChange={(e) => setProductName(e.target.value)}
+                  onChange={(e) => {
+                    const nextName = e.target.value;
+                    setProductName(nextName);
+                    if (!skuEditedManually) {
+                      syncAutoSku({ name: nextName });
+                    }
+                  }}
                   placeholder="Product Name (e.g. Nandini Fresh Milk)"
                   className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
                 />
@@ -1647,7 +1736,13 @@ export function InventoryWorkspacePage() {
                     id="inv-package-unit"
                     aria-label="Pack Unit"
                     value={packUnit}
-                    onChange={(e) => setPackUnit(e.target.value)}
+                    onChange={(e) => {
+                      const nextUnit = e.target.value;
+                      setPackUnit(nextUnit);
+                      if (!skuEditedManually) {
+                        syncAutoSku({ unit: nextUnit });
+                      }
+                    }}
                     className="w-36 shrink-0 rounded-xl border border-line bg-white px-2.5 py-2 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
                   >
                     {PACK_UNITS.map((u) => (
@@ -1670,7 +1765,13 @@ export function InventoryWorkspacePage() {
                   id="inv-variant-name"
                   type="text"
                   value={variantName}
-                  onChange={(e) => setVariantName(e.target.value)}
+                  onChange={(e) => {
+                    const nextVariant = e.target.value;
+                    setVariantName(nextVariant);
+                    if (!skuEditedManually) {
+                      syncAutoSku({ variant: nextVariant });
+                    }
+                  }}
                   placeholder="e.g. Standard, Full Cream, Salted"
                   className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
                 />
@@ -1682,24 +1783,39 @@ export function InventoryWorkspacePage() {
                   <label htmlFor="inv-sku" className="block text-xs font-bold text-ink">
                     Item Code (SKU) <span className="text-error">*</span>
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => setSku(suggestSkuFromName(productName, barcode))}
-                    className="text-[11px] font-bold text-brand hover:underline"
-                  >
-                    Auto-fill
-                  </button>
+                  {!skuEditedManually && sku ? (
+                    <span className="rounded-full bg-tint px-2 py-0.5 text-[10px] font-bold text-brand">
+                      Auto-generated
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSkuEditedManually(false);
+                        syncAutoSku();
+                      }}
+                      className="text-[11px] font-bold text-brand hover:underline"
+                    >
+                      Auto-fill
+                    </button>
+                  )}
                 </div>
                 <input
                   id="inv-sku"
                   type="text"
                   required
                   value={sku}
-                  onChange={(e) => setSku(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSku(val);
+                    setSkuEditedManually(val.trim() !== '');
+                  }}
                   placeholder="SKU (e.g. MILK-500ML)"
                   className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs uppercase focus:border-brand focus:outline-none"
                 />
-                <p className="text-[11px] text-muted">Unique short code for warehouse tracking.</p>
+                <p className="text-[11px] text-muted">
+                  Auto-generated from product name &amp; pack size (editable).
+                </p>
               </div>
 
               <div className="space-y-1">
@@ -1710,7 +1826,13 @@ export function InventoryWorkspacePage() {
                   id="inv-barcode"
                   type="text"
                   value={barcode}
-                  onChange={(e) => setBarcode(e.target.value)}
+                  onChange={(e) => {
+                    const nextCode = e.target.value;
+                    setBarcode(nextCode);
+                    if (!skuEditedManually) {
+                      syncAutoSku({ code: nextCode });
+                    }
+                  }}
                   placeholder="Barcode (EAN-13 / UPC / Code-128)"
                   className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
                 />

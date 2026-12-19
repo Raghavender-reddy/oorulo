@@ -220,4 +220,27 @@ describe('InventoryWorkspacePage — Create Product & Variant', () => {
     expect(screen.getByText(/Selling Price cannot be higher than MRP/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Save Product & Stock Inward/i })).toBeDisabled();
   });
+
+  it('auto-generates SKU from product name, pack size, unit, and variant label', () => {
+    renderInventoryPage();
+    fireEvent.click(screen.getByRole('button', { name: /Add Product/i }));
+
+    const skuInput = screen.getByLabelText(/Item Code \(SKU\)/i);
+    fireEvent.change(screen.getByLabelText(/Product Name/i), {
+      target: { value: 'Nandini Fresh Milk' },
+    });
+    expect(skuInput).toHaveValue('NANDINI-FRESH-500G');
+
+    fireEvent.change(screen.getByLabelText(/Pack Unit/i), { target: { value: 'ml' } });
+    expect(skuInput).toHaveValue('NANDINI-FRESH-500ML');
+
+    fireEvent.change(screen.getByLabelText(/Variant Label/i), { target: { value: 'Toned' } });
+    expect(skuInput).toHaveValue('NANDINI-FRESH-TONED-500ML');
+
+    // Manual edits stay preserved when pack size changes
+    fireEvent.change(skuInput, { target: { value: 'CUSTOM-MILK-1' } });
+    fireEvent.change(screen.getByLabelText(/Pack Size/i), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText(/Pack Unit/i), { target: { value: 'L' } });
+    expect(skuInput).toHaveValue('CUSTOM-MILK-1');
+  });
 });
