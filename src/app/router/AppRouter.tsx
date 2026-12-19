@@ -38,6 +38,7 @@ import { SupportDeskPage } from '@/pages/workspaces/SupportDeskPage';
 import { WarehouseWorkspacePage } from '@/pages/workspaces/WarehouseWorkspacePage';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { SafeAreaShell } from '@/shared/ui/SafeAreaShell';
+import { Toaster } from '@/shared/ui/Toaster';
 import { BottomNav, type BottomNavItem } from '@/shared/ui/manaOoriKit';
 import { CartDrawer, StickyBasketBar } from '@/widgets/CartDrawer';
 import { Navbar } from '@/widgets/Navbar';
@@ -215,6 +216,7 @@ export function AppRouter() {
       <WorkspaceSwitcherModal />
       <WaitlistModal />
       <CartDrawer />
+      <Toaster />
     </>
   );
 }

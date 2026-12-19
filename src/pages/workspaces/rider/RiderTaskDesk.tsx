@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { telHref } from '@/pages/OrdersPage/model/delivery';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
 import {
   mapsLink,
   NO_SHOW_REASONS,
@@ -48,11 +49,7 @@ export function RiderTaskDesk() {
 
   return (
     <section aria-label="My tasks" className="space-y-2.5">
-      {message ? (
-        <p role="status" className="m-0 rounded-xl bg-tint px-3 py-2 text-xs font-bold text-brand">
-          {message}
-        </p>
-      ) : null}
+      <FeedbackBanner message={message} onDismiss={() => setMessage(null)} />
       {tasks.length === 0 ? (
         <p className="m-0 rounded-2xl border border-line bg-white p-4 text-center text-xs font-bold text-muted">
           No tasks right now. New ones show up here.

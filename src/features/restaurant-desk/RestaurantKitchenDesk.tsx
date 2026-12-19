@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
 import {
   countdownLabel,
   kitchenStep,
@@ -84,11 +85,7 @@ export function RestaurantKitchenDesk({ shopId }: { readonly shopId: string }) {
   return (
     <section aria-label="Kitchen" className="space-y-2.5">
       <h2 className="m-0 text-sm font-extrabold text-ink">Kitchen</h2>
-      {message ? (
-        <p role="status" className="m-0 rounded-xl bg-tint px-3 py-2 text-xs font-bold text-brand">
-          {message}
-        </p>
-      ) : null}
+      <FeedbackBanner message={message} onDismiss={() => setMessage(null)} />
       {tasks.map((task) => {
         const s = kitchenStep(task.status);
         const left = secondsLeft(task.sla_expires_at, now);

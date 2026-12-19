@@ -1,7 +1,9 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackBanner, inferFeedbackTone } from '@/shared/ui/FeedbackBanner';
+import { Toaster } from '@/shared/ui/Toaster';
+import { toast, useToastStore } from '@/shared/ui/toastStore';
 import {
   BTN_ACTION_GOLD,
   BTN_DANGER,
@@ -10,11 +12,13 @@ import {
 } from '@/shared/ui/buttonStyles';
 
 afterEach(() => {
+  useToastStore.getState().clearToasts();
+  vi.useRealTimers();
   cleanup();
 });
 
-describe('FeedbackBanner & semantic button role colors', () => {
-  it('classifies error messages as red alerts with role="alert"', () => {
+describe('Floating Toaster, FeedbackBanner & semantic button role colors', () => {
+  it('classifies error messages as red alerts with role="alert" and renders in floating viewport', () => {
     expect(inferFeedbackTone('Product cannot go live: Selling Price cannot exceed MRP.')).toBe(
       'error',
     );
@@ -31,6 +35,42 @@ describe('FeedbackBanner & semantic button role colors', () => {
     render(<FeedbackBanner message="Permission denied by policy" onDismiss={vi.fn()} />);
     const alert = screen.getByRole('alert');
     expect(alert).toHaveClass('bg-error-bg', 'text-error');
+    expect(alert.parentElement).toHaveClass('fixed', 'top-4', 'right-4', 'z-50');
+  });
+
+  it('routes FeedbackBanner messages to the global <Toaster /> stack and auto-dismisses', () => {
+    vi.useFakeTimers();
+    const dismissSpy = vi.fn();
+
+    render(
+      <>
+        <Toaster />
+        <FeedbackBanner message="Category added." onDismiss={dismissSpy} />
+      </>,
+    );
+
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('Category added.');
+    expect(status).toHaveClass('bg-tint', 'text-brand');
+    expect(dismissSpy).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      toast.error('Selling Price cannot exceed MRP.');
+    });
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Selling Price cannot exceed MRP.');
+    expect(alert).toHaveClass('bg-error-bg', 'text-error');
+
+    // Success toast auto-dismisses after 4500ms while error remains until 9000ms
+    act(() => {
+      vi.advanceTimersByTime(4600);
+    });
+    expect(screen.queryByText('Category added.')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Dismiss message/i }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('uses distinct colors for warnings vs success messages', () => {
