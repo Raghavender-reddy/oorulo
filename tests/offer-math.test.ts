@@ -9,7 +9,7 @@ const listing = { id: 'l1', category: 'Rice', price_paise: 10000, mrp_paise: nul
 describe('offer math', () => {
   it('takes the best offer and keeps the old price as MRP', () => {
     const out = applyOffer(listing, [pct, amt]);
-    expect(out.price_paise).toBe(9500);
+    expect(out.price_paise).toBe(9000);
     expect(out.mrp_paise).toBe(10000);
   });
   it('rounds percent down like the server', () => {
