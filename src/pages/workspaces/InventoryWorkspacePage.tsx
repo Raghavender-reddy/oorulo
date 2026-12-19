@@ -36,6 +36,71 @@ type InventoryTab = 'stock' | 'add' | 'movements' | 'counts' | 'bulk';
 
 const CENTRAL_WAREHOUSE_ID = 'e1000000-0000-4000-8000-000000000001';
 
+const PACK_UNITS = [
+  { value: 'g', label: 'g (Grams)' },
+  { value: 'kg', label: 'kg (Kilograms)' },
+  { value: 'ml', label: 'ml (Milliliters)' },
+  { value: 'L', label: 'L (Liters)' },
+  { value: 'pack', label: 'pack (Pack / Pouch)' },
+  { value: 'pc', label: 'pc (Piece / Unit)' },
+  { value: 'dozen', label: 'dozen (12 pcs)' },
+  { value: 'box', label: 'box (Box)' },
+] as const;
+
+const UNIT_ALIASES: Record<string, string> = {
+  g: 'g',
+  gm: 'g',
+  gms: 'g',
+  gram: 'g',
+  grams: 'g',
+  kg: 'kg',
+  kgs: 'kg',
+  kilogram: 'kg',
+  kilograms: 'kg',
+  ml: 'ml',
+  l: 'L',
+  ltr: 'L',
+  ltrs: 'L',
+  liter: 'L',
+  liters: 'L',
+  litre: 'L',
+  litres: 'L',
+  pack: 'pack',
+  packs: 'pack',
+  pkt: 'pack',
+  pouch: 'pack',
+  pc: 'pc',
+  pcs: 'pc',
+  piece: 'pc',
+  pieces: 'pc',
+  unit: 'pc',
+  units: 'pc',
+  dozen: 'dozen',
+  doz: 'dozen',
+  box: 'box',
+  boxes: 'box',
+};
+
+function parsePackageSize(raw: string, fallbackUnit = 'g'): { qty: string; unit: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { qty: '', unit: fallbackUnit };
+  const match = trimmed.match(/^(\d+(?:\.\d+)?)\s*([a-zA-Z]+)$/);
+  if (match) {
+    const mapped = UNIT_ALIASES[(match[2] ?? '').toLowerCase()];
+    if (mapped) {
+      return { qty: match[1] ?? '', unit: mapped };
+    }
+  }
+  return { qty: trimmed, unit: fallbackUnit };
+}
+
+function formatPackageSize(qty: string, unit: string): string {
+  const trimmed = qty.trim();
+  if (!trimmed) return `1 ${unit}`;
+  if (/[a-zA-Z]/.test(trimmed)) return trimmed;
+  return `${trimmed} ${unit}`;
+}
+
 function suggestSkuFromName(name: string, code?: string): string {
   const words = name
     .trim()
@@ -144,7 +209,8 @@ export function InventoryWorkspacePage() {
   const [editItemTaxBps, setEditItemTaxBps] = useState('0');
   const [sku, setSku] = useState('');
   const [variantName, setVariantName] = useState('Standard');
-  const [packageSize, setPackageSize] = useState('500 g');
+  const [packQty, setPackQty] = useState('500');
+  const [packUnit, setPackUnit] = useState('g');
   const [mrpInr, setMrpInr] = useState('100');
   const [priceInr, setPriceInr] = useState('90');
   const [initialQty, setInitialQty] = useState('20');
@@ -282,8 +348,10 @@ export function InventoryWorkspacePage() {
 
   const applyExternalDraft = (draft: ExternalProductDraft, fallbackBarcode?: string) => {
     const resolvedBarcode = (draft.barcode ?? fallbackBarcode ?? '').trim();
+    const parsedPack = parsePackageSize(draft.packageSize || '1 unit', 'pc');
     setProductName(draft.name);
-    setPackageSize(draft.packageSize || '1 unit');
+    setPackQty(parsedPack.qty);
+    setPackUnit(parsedPack.unit);
     if (resolvedBarcode) {
       setBarcode(resolvedBarcode);
     }
@@ -329,10 +397,12 @@ export function InventoryWorkspacePage() {
 
     if (outcome.found && outcome.source === 'MANA_OORI_INTERNAL' && outcome.internalVariant) {
       const v = outcome.internalVariant;
+      const parsedPack = parsePackageSize(v.package_size ?? '', 'pc');
       setProductName(v.product?.name ?? '');
       setSku(v.sku ?? '');
       setVariantName(v.variant_name ?? 'Standard');
-      setPackageSize(v.package_size ?? '');
+      setPackQty(parsedPack.qty);
+      setPackUnit(parsedPack.unit);
       setMrpInr(String((v.mrp_paise ?? 0) / 100));
       setPriceInr(String((v.selling_price_paise ?? 0) / 100));
       setFeedback(`Loaded existing Mana Oori variant (${v.sku}). You can replenish stock below or in Stock & Levels.`);
@@ -399,6 +469,18 @@ export function InventoryWorkspacePage() {
       ? Math.round(((mrpNum - sellingNum) / mrpNum) * 100)
       : null;
 
+  const formattedPackSize = formatPackageSize(packQty, packUnit);
+
+  const handlePackQtyChange = (next: string) => {
+    const parsed = parsePackageSize(next, '');
+    if (parsed.unit) {
+      setPackQty(parsed.qty);
+      setPackUnit(parsed.unit);
+      return;
+    }
+    setPackQty(next);
+  };
+
   const handleCreateProduct = async (e: FormEvent) => {
     e.preventDefault();
     if (!productName.trim() || !sku.trim()) return;
@@ -435,7 +517,8 @@ export function InventoryWorkspacePage() {
         product_id: prod.id,
         sku: sku.trim().toUpperCase(),
         variant_name: variantName.trim() || 'Standard',
-        package_size: packageSize.trim() || '1 unit',
+        package_size: formattedPackSize,
+        unit_of_measure: packUnit,
         mrp_paise: mrpPaise,
         selling_price_paise: sellingPaise,
       })
@@ -492,6 +575,8 @@ export function InventoryWorkspacePage() {
     setProductName('');
     setSku('');
     setVariantName('Standard');
+    setPackQty('500');
+    setPackUnit('g');
     setBarcode('');
     setExpiryDate('');
     setImageUrl(null);
@@ -1539,19 +1624,42 @@ export function InventoryWorkspacePage() {
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <label htmlFor="inv-package-size" className="block text-xs font-bold text-ink">
-                  Pack Size <span className="text-error">*</span>
-                </label>
-                <input
-                  id="inv-package-size"
-                  type="text"
-                  required
-                  value={packageSize}
-                  onChange={(e) => setPackageSize(e.target.value)}
-                  placeholder="Package Size (e.g. 500 ml, 5 kg, 1 pack)"
-                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
-                />
-                <p className="text-[11px] text-muted">Weight, volume, or count per unit.</p>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="inv-package-size" className="block text-xs font-bold text-ink">
+                    Pack Size &amp; Unit <span className="text-error">*</span>
+                  </label>
+                  <span className="rounded-full bg-tint px-2 py-0.5 text-[10px] font-bold text-brand">
+                    Shows as: {formattedPackSize}
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    id="inv-package-size"
+                    type="text"
+                    inputMode="decimal"
+                    required
+                    value={packQty}
+                    onChange={(e) => handlePackQtyChange(e.target.value)}
+                    placeholder="Package Size (e.g. 500)"
+                    className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                  />
+                  <select
+                    id="inv-package-unit"
+                    aria-label="Pack Unit"
+                    value={packUnit}
+                    onChange={(e) => setPackUnit(e.target.value)}
+                    className="w-36 shrink-0 rounded-xl border border-line bg-white px-2.5 py-2 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
+                  >
+                    {PACK_UNITS.map((u) => (
+                      <option key={u.value} value={u.value}>
+                        {u.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <p className="text-[11px] text-muted">
+                  Enter number + pick unit: grams (g), kg, ml, liters (L), pack, or piece.
+                </p>
               </div>
 
               <div className="space-y-1">

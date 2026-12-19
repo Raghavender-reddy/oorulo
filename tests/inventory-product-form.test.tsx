@@ -161,7 +161,9 @@ describe('InventoryWorkspacePage — Create Product & Variant', () => {
     fireEvent.change(screen.getByLabelText(/Item Code \(SKU\)/i), {
       target: { value: 'RICE-5KG' },
     });
-    fireEvent.change(screen.getByLabelText(/Pack Size/i), { target: { value: '5 kg' } });
+    fireEvent.change(screen.getByLabelText(/Pack Size/i), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText(/Pack Unit/i), { target: { value: 'kg' } });
+    expect(screen.getByText(/Shows as: 5 kg/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Save Product & Stock Inward/i }));
 
     await waitFor(() => {
@@ -172,6 +174,16 @@ describe('InventoryWorkspacePage — Create Product & Variant', () => {
           payload: expect.objectContaining({
             name: 'Sona Masoori Rice',
             category_id: 'cat-2',
+          }),
+        }),
+      );
+      expect(tableOps).toContainEqual(
+        expect.objectContaining({
+          table: 'product_variants',
+          op: 'insert',
+          payload: expect.objectContaining({
+            package_size: '5 kg',
+            unit_of_measure: 'kg',
           }),
         }),
       );
@@ -186,11 +198,16 @@ describe('InventoryWorkspacePage — Create Product & Variant', () => {
     });
   });
 
-  it('shows readable labels and blocks saving when Selling Price exceeds MRP', () => {
+  it('shows readable labels, explicit units (g, kg, ml, L), and blocks Selling Price > MRP', () => {
     renderInventoryPage();
     fireEvent.click(screen.getByRole('button', { name: /Add Product/i }));
 
     expect(screen.getByLabelText(/Variant Label/i)).toBeInTheDocument();
+    const unitSelect = screen.getByLabelText(/Pack Unit/i);
+    expect(within(unitSelect).getByRole('option', { name: /g \(Grams\)/i })).toBeInTheDocument();
+    expect(within(unitSelect).getByRole('option', { name: /kg \(Kilograms\)/i })).toBeInTheDocument();
+    expect(within(unitSelect).getByRole('option', { name: /ml \(Milliliters\)/i })).toBeInTheDocument();
+    expect(within(unitSelect).getByRole('option', { name: /L \(Liters\)/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/MRP \(₹\)/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Selling Price \(₹\)/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Opening Stock Qty/i)).toBeInTheDocument();
