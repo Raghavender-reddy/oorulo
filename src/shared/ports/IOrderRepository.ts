@@ -48,4 +48,10 @@ export interface IOrderRepository {
     input: CreateBuyerAddressInput,
   ): Promise<Result<BuyerAddress, DomainError>>;
   deleteAddress(addressId: string): Promise<Result<void, DomainError>>;
+  /** Give an older address (saved without a pin) its map point. */
+  updateAddressLocation(
+    addressId: string,
+    lat: number,
+    lng: number,
+  ): Promise<Result<void, DomainError>>;
 }

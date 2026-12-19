@@ -168,6 +168,7 @@ export const CreateOrderV3InputSchema = z.object({
   serviceSlot: z.string().trim().max(120).optional(),
   notes: z.string().trim().max(400).optional(),
   couponCode: z.string().trim().max(40).optional(),
+  houseNo: z.string().trim().max(60).optional(),
   receiverName: z.string().trim().max(80).optional(),
   receiverPhone: z.string().trim().max(16).optional(),
 });
@@ -200,6 +201,7 @@ export const BuyerAddressSchema = z.object({
   is_deliverable: z.boolean().optional(),
   receiver_name: z.string().nullable().optional(),
   receiver_phone: z.string().nullable().optional(),
+  house_no: z.string().nullable().optional(),
   created_at: z.string().optional(),
   updated_at: z.string().optional(),
 });

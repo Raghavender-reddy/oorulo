@@ -53,6 +53,7 @@ import {
 import { isSupabaseConfigured } from '@/shared/lib/supabase';
 import {
   CheckoutAddressSection,
+  type AddressFieldErrors,
   type AddressFormValues,
   type AddressMode,
   type PinStatus,
@@ -109,6 +110,7 @@ export function CheckoutModal({
   // pinned on the map, so the customer's own GPS is not used.
   const [forSomeoneElse, setForSomeoneElse] = useState(deliveryPin !== null);
   const [form, setForm] = useState<AddressFormValues>({
+    label: 'Home',
     house: '',
     street: '',
     landmark: '',
@@ -119,6 +121,9 @@ export function CheckoutModal({
     deliveryPin ? { lat: deliveryPin.lat, lng: deliveryPin.lng } : null,
   );
   const [pinStatus, setPinStatus] = useState<PinStatus>('idle');
+  const [fieldErrors, setFieldErrors] = useState<AddressFieldErrors>({});
+  // An older saved address (no map point yet) gets its pin here before the order.
+  const [upgradePin, setUpgradePin] = useState<{ lat: number; lng: number } | null>(null);
   const [serviceSlot, setServiceSlot] = useState(SERVICE_SLOTS[0] ?? 'Today, 9:00 AM – 12:00 PM');
   const [isSubmitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -200,7 +205,7 @@ export function CheckoutModal({
   // Check a pinned place for someone else against the delivery area (UX only; the server
   // repeats this check when the order is placed).
   useEffect(() => {
-    if (!isOpen || addressMode !== 'form' || !forSomeoneElse || !formPin || !isSupabaseConfigured()) {
+    if (!isOpen || addressMode !== 'form' || !formPin || !isSupabaseConfigured()) {
       setPinStatus('idle');
       return;
     }
@@ -221,12 +226,32 @@ export function CheckoutModal({
     return () => {
       active = false;
     };
+  }, [isOpen, addressMode, formPin]);
+
+  // For your own address the pin starts at your GPS point (when GPS is available).
+  useEffect(() => {
+    if (!isOpen || addressMode !== 'form' || forSomeoneElse || formPin) {
+      return;
+    }
+    let active = true;
+    void getFreshDeviceFix().then((fix) => {
+      if (active && fix.ok) {
+        setFormPin({ lat: fix.value.lat, lng: fix.value.lng });
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [isOpen, addressMode, forSomeoneElse, formPin]);
 
   const selectedAddress = useMemo(
     () => savedAddresses.find((addr) => addr.id === selectedAddressId) ?? null,
     [savedAddresses, selectedAddressId],
   );
+  const needsPin =
+    addressMode !== 'form' &&
+    selectedAddress !== null &&
+    !isValidDropPoint(selectedAddress.lat, selectedAddress.lng);
 
   if (!isOpen) {
     return null;
@@ -336,11 +361,30 @@ export function CheckoutModal({
       landmark = form.landmark.trim();
       contactName = form.name.trim();
       contactPhone = normalizePhone(form.phone);
-      if (form.house.trim().length === 0 || form.street.trim().length === 0) {
-        setErrorMsg('Enter the house / flat number and street.');
+
+      const errors: AddressFieldErrors = {};
+      if (form.house.trim().length === 0) errors.house = 'Enter the house or flat number.';
+      if (form.street.trim().length === 0) errors.street = 'Enter the street or colony.';
+      if (contactName.length < 2) {
+        errors.name = forOther ? 'Enter the receiver’s name.' : 'Enter your name.';
+      }
+      if (!isValidPhone(contactPhone)) {
+        errors.phone = forOther
+          ? 'Enter the receiver’s 10-digit number.'
+          : 'Enter a valid 10-digit number.';
+      }
+      if (forOther && !formPin) errors.pin = 'Pin the receiver’s house on the map.';
+      if (pinStatus === 'far') errors.pin = 'This place is outside our delivery area.';
+      setFieldErrors(errors);
+      if (Object.keys(errors).length > 0) {
         return;
       }
     }
+    if (usingSaved && selectedAddress && needsPin && !upgradePin) {
+      setFieldErrors({ pin: 'Place the pin on this address first.' });
+      return;
+    }
+    setFieldErrors({});
     if (!isValidAddress(addressLine)) {
       setErrorMsg('Enter your full delivery address.');
       return;
@@ -388,7 +432,9 @@ export function CheckoutModal({
         usingSaved && selectedAddress && isValidDropPoint(selectedAddress.lat, selectedAddress.lng)
           ? { lat: selectedAddress.lat as number, lng: selectedAddress.lng as number }
           : null;
-      const fallbackDrop = forOther ? formPin : fix ? { lat: fix.lat, lng: fix.lng } : null;
+      const fallbackDrop = usingSaved
+        ? (upgradePin ?? (fix ? { lat: fix.lat, lng: fix.lng } : null))
+        : (formPin ?? (fix ? { lat: fix.lat, lng: fix.lng } : null));
       const drop = savedDrop ?? fallbackDrop;
       if (!drop) {
         setErrorMsg(
@@ -396,7 +442,7 @@ export function CheckoutModal({
         );
         return;
       }
-      if (forOther && !usingSaved && pinStatus === 'far') {
+      if (!usingSaved && pinStatus === 'far') {
         setErrorMsg('That place is outside our delivery area. Move the pin closer to the town.');
         return;
       }
@@ -433,6 +479,9 @@ export function CheckoutModal({
 
       // A new address typed at checkout is saved once (no duplicates). The customer's own
       // address becomes the default; a receiver's address never does.
+      if (usingSaved && selectedAddress && needsPin && upgradePin) {
+        void orderRepository.updateAddressLocation(selectedAddress.id, upgradePin.lat, upgradePin.lng);
+      }
       if (!usingSaved && user?.id) {
         const key = (v: string) => v.trim().toLowerCase().replace(/\s+/g, ' ');
         const duplicate = savedAddresses.some(
@@ -443,7 +492,8 @@ export function CheckoutModal({
         );
         if (!duplicate) {
           void orderRepository.saveAddress(user.id, {
-            label: forOther ? `For ${contactName}`.slice(0, 40) : 'Home',
+            label: forOther ? `For ${contactName}`.slice(0, 40) : form.label,
+            houseNo: form.house.trim(),
             addressLine,
             landmark: landmark || undefined,
             phone: contactPhone,
@@ -747,7 +797,16 @@ export function CheckoutModal({
             form={form}
             onFormChange={setForm}
             forSomeoneElse={forSomeoneElse}
-            onForSomeoneElseChange={setForSomeoneElse}
+            onForSomeoneElseChange={(value) => {
+              setForSomeoneElse(value);
+              // A pin from the customer's own GPS must never become someone else's address.
+              setFormPin(value && deliveryPin ? { lat: deliveryPin.lat, lng: deliveryPin.lng } : null);
+              setFieldErrors({});
+            }}
+            errors={fieldErrors}
+            needsPin={needsPin}
+            upgradePin={upgradePin}
+            onUpgradePinChange={setUpgradePin}
             pin={formPin}
             pinCenter={
               formPin ?? (activeTown ? { lat: activeTown.lat, lng: activeTown.lng } : { lat: 16.5, lng: 77.5 })
@@ -1004,7 +1063,7 @@ export function CheckoutModal({
           <button
             type="submit"
             form="mana-oori-checkout-form"
-            disabled={isSubmitting || !totals.minOrderMet}
+            disabled={isSubmitting || !totals.minOrderMet || (addressMode === 'form' && pinStatus === 'far')}
             className="flex flex-col items-center justify-center rounded-2xl bg-[var(--color-brand)] px-5 py-2.5 text-white shadow-md transition hover:bg-[var(--color-cta)] disabled:opacity-50"
           >
             <span className="inline-flex items-center gap-1.5 text-sm font-extrabold">

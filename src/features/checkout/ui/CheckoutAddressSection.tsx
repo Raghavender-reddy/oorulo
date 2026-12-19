@@ -4,7 +4,14 @@ import { LocationPickerMap } from '@/features/geo-map/ui/LocationPickerMap';
 
 export type AddressMode = 'summary' | 'list' | 'form';
 
+export type AddressLabel = 'Home' | 'Work' | 'Other';
+
+export type AddressFieldErrors = Partial<
+  Record<'house' | 'street' | 'name' | 'phone' | 'pin', string>
+>;
+
 export interface AddressFormValues {
+  readonly label: AddressLabel;
   readonly house: string;
   readonly street: string;
   readonly landmark: string;
@@ -25,15 +32,30 @@ export interface CheckoutAddressSectionProps {
   readonly onFormChange: (next: AddressFormValues) => void;
   readonly forSomeoneElse: boolean;
   readonly onForSomeoneElseChange: (value: boolean) => void;
+  readonly errors: AddressFieldErrors;
   readonly pin: { readonly lat: number; readonly lng: number } | null;
   readonly pinCenter: { readonly lat: number; readonly lng: number };
   readonly pinStatus: PinStatus;
   readonly onPinChange: (pin: { lat: number; lng: number }) => void;
   readonly hubName?: string | null;
+  /** An older saved address has no map point yet: ask for it before the order. */
+  readonly needsPin: boolean;
+  readonly upgradePin: { readonly lat: number; readonly lng: number } | null;
+  readonly onUpgradePinChange: (pin: { lat: number; lng: number }) => void;
 }
 
 const inputClass =
   'w-full rounded-xl border border-line px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none';
+const errorInputClass =
+  'w-full rounded-xl border border-error px-3 py-2 text-xs font-medium focus:border-error focus:outline-none';
+
+function FieldError({ message }: { readonly message?: string }) {
+  return message ? (
+    <p role="alert" className="m-0 mt-1 text-[11px] font-bold text-error">
+      {message}
+    </p>
+  ) : null;
+}
 
 function describe(address: BuyerAddress): string {
   return [address.address_line, address.landmark].filter(Boolean).join(', ');
@@ -56,11 +78,15 @@ export function CheckoutAddressSection(props: CheckoutAddressSectionProps) {
     onFormChange,
     forSomeoneElse,
     onForSomeoneElseChange,
+    errors,
     pin,
     pinCenter,
     pinStatus,
     onPinChange,
     hubName,
+    needsPin,
+    upgradePin,
+    onUpgradePinChange,
   } = props;
 
   const patch = (partial: Partial<AddressFormValues>) => onFormChange({ ...form, ...partial });
@@ -100,6 +126,19 @@ export function CheckoutAddressSection(props: CheckoutAddressSectionProps) {
           >
             Ordering for someone else? Add their address
           </button>
+          {needsPin ? (
+            <div className="mt-2.5 space-y-2 border-t border-line pt-2">
+              <p className="m-0 text-[11px] font-bold text-ink">
+                Place the pin on this address once, so the rider finds the door
+              </p>
+              <LocationPickerMap
+                lat={upgradePin?.lat ?? pinCenter.lat}
+                lng={upgradePin?.lng ?? pinCenter.lng}
+                onChange={(next) => onUpgradePinChange({ lat: next.lat, lng: next.lng })}
+              />
+              <FieldError message={errors.pin} />
+            </div>
+          ) : null}
         </>
       ) : null}
 
@@ -171,24 +210,30 @@ export function CheckoutAddressSection(props: CheckoutAddressSectionProps) {
           </label>
 
           <div className="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              required
-              value={form.house}
-              onChange={(e) => patch({ house: e.target.value })}
-              placeholder="House / flat no"
-              aria-label="House or flat number"
-              className={inputClass}
-            />
-            <input
-              type="text"
-              required
-              value={form.street}
-              onChange={(e) => patch({ street: e.target.value })}
-              placeholder="Street / colony"
-              aria-label="Street or colony"
-              className={inputClass}
-            />
+            <div>
+              <input
+                type="text"
+                value={form.house}
+                onChange={(e) => patch({ house: e.target.value })}
+                placeholder="House / flat no"
+                aria-label="House or flat number"
+                aria-invalid={Boolean(errors.house)}
+                className={errors.house ? errorInputClass : inputClass}
+              />
+              <FieldError message={errors.house} />
+            </div>
+            <div>
+              <input
+                type="text"
+                value={form.street}
+                onChange={(e) => patch({ street: e.target.value })}
+                placeholder="Street / colony"
+                aria-label="Street or colony"
+                aria-invalid={Boolean(errors.street)}
+                className={errors.street ? errorInputClass : inputClass}
+              />
+              <FieldError message={errors.street} />
+            </div>
           </div>
           <input
             type="text"
@@ -199,64 +244,89 @@ export function CheckoutAddressSection(props: CheckoutAddressSectionProps) {
             className={inputClass}
           />
           <div className="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              required
-              value={form.name}
-              onChange={(e) => patch({ name: e.target.value })}
-              placeholder={forSomeoneElse ? 'Receiver name' : 'Your name'}
-              aria-label={forSomeoneElse ? 'Receiver name' : 'Your name'}
-              className={inputClass}
-            />
-            <input
-              type="tel"
-              inputMode="numeric"
-              required
-              value={form.phone}
-              onChange={(e) => patch({ phone: e.target.value.replace(/\D/g, '') })}
-              placeholder={forSomeoneElse ? 'Receiver mobile' : 'Mobile number'}
-              aria-label={forSomeoneElse ? 'Receiver mobile number' : 'Mobile number'}
-              className={inputClass}
-            />
+            <div>
+              <input
+                type="text"
+                value={form.name}
+                onChange={(e) => patch({ name: e.target.value })}
+                placeholder={forSomeoneElse ? 'Receiver name' : 'Your name'}
+                aria-label={forSomeoneElse ? 'Receiver name' : 'Your name'}
+                aria-invalid={Boolean(errors.name)}
+                className={errors.name ? errorInputClass : inputClass}
+              />
+              <FieldError message={errors.name} />
+            </div>
+            <div>
+              <input
+                type="tel"
+                inputMode="numeric"
+                value={form.phone}
+                onChange={(e) => patch({ phone: e.target.value.replace(/\D/g, '') })}
+                placeholder={forSomeoneElse ? 'Receiver mobile' : 'Mobile number'}
+                aria-label={forSomeoneElse ? 'Receiver mobile number' : 'Mobile number'}
+                aria-invalid={Boolean(errors.phone)}
+                className={errors.phone ? errorInputClass : inputClass}
+              />
+              <FieldError message={errors.phone} />
+            </div>
           </div>
 
-          {forSomeoneElse ? (
-            <div className="space-y-2">
-              <p className="m-0 text-[11px] font-bold text-ink">
-                Pin the house on the map ({place})
+          {!forSomeoneElse ? (
+            <div className="flex items-center gap-2" role="group" aria-label="Save address as">
+              <span className="text-[11px] font-bold text-muted">Save as</span>
+              {(['Home', 'Work', 'Other'] as const).map((label) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => patch({ label })}
+                  className={`rounded-full border px-3 py-1 text-[11px] font-extrabold ${
+                    form.label === label
+                      ? 'border-[var(--color-cta)] bg-tint text-[var(--color-brand)]'
+                      : 'border-line bg-white text-ink'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="space-y-2">
+            <p className="m-0 text-[11px] font-bold text-ink">
+              {forSomeoneElse
+                ? `Pin the house on the map (${place})`
+                : 'Move the pin to your door'}
+            </p>
+            <LocationPickerMap
+              lat={pin?.lat ?? pinCenter.lat}
+              lng={pin?.lng ?? pinCenter.lng}
+              onChange={(next) => onPinChange({ lat: next.lat, lng: next.lng })}
+            />
+            <FieldError message={errors.pin} />
+            {pinStatus === 'checking' ? (
+              <p className="m-0 text-[11px] font-bold text-muted">Checking this place…</p>
+            ) : null}
+            {pinStatus === 'ok' ? (
+              <p className="m-0 text-[11px] font-bold text-[var(--color-brand)]">We deliver here.</p>
+            ) : null}
+            {pinStatus === 'far' ? (
+              <p role="alert" className="m-0 text-[11px] font-bold text-error">
+                This place is outside our delivery area. Move the pin closer to {place}.
               </p>
-              <LocationPickerMap
-                lat={pin?.lat ?? pinCenter.lat}
-                lng={pin?.lng ?? pinCenter.lng}
-                onChange={(next) => onPinChange({ lat: next.lat, lng: next.lng })}
-              />
-              {pinStatus === 'checking' ? (
-                <p className="m-0 text-[11px] font-bold text-muted">Checking this place…</p>
-              ) : null}
-              {pinStatus === 'ok' ? (
-                <p className="m-0 text-[11px] font-bold text-[var(--color-brand)]">
-                  We deliver here.
-                </p>
-              ) : null}
-              {pinStatus === 'far' ? (
-                <p role="alert" className="m-0 text-[11px] font-bold text-error">
-                  This place is outside our delivery area. Move the pin closer to {place}.
-                </p>
-              ) : null}
-              {pinStatus === 'error' ? (
-                <p role="alert" className="m-0 text-[11px] font-bold text-error">
-                  Could not check this place. Try again.
-                </p>
-              ) : null}
+            ) : null}
+            {pinStatus === 'error' ? (
+              <p role="alert" className="m-0 text-[11px] font-bold text-error">
+                Could not check this place. Try again.
+              </p>
+            ) : null}
+            {forSomeoneElse ? (
               <p className="m-0 text-[11px] text-muted">
                 The rider will call the receiver. The receiver pays cash or UPI at the door.
               </p>
-            </div>
-          ) : (
-            <p className="m-0 text-[11px] text-muted">
-              We save this address and use it next time.
-            </p>
-          )}
+            ) : (
+              <p className="m-0 text-[11px] text-muted">We save this address and use it next time.</p>
+            )}
+          </div>
         </div>
       ) : null}
 

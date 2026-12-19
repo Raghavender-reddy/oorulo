@@ -434,6 +434,7 @@ export class SupabaseOrderRepository implements IOrderRepository {
           lat: v.lat ?? null,
           lng: v.lng ?? null,
           town_id: v.townId ?? null,
+          house_no: v.houseNo || null,
           receiver_name: v.receiverName || null,
           receiver_phone: v.receiverPhone || null,
         })
@@ -452,6 +453,25 @@ export class SupabaseOrderRepository implements IOrderRepository {
       return ok(parsed.data);
     } catch (caught) {
       return err(new NetworkError('Failed to save address', caught));
+    }
+  }
+
+  public async updateAddressLocation(
+    addressId: string,
+    lat: number,
+    lng: number,
+  ): Promise<Result<void, DomainError>> {
+    try {
+      const { error } = await this.client
+        .from('buyer_addresses')
+        .update({ lat, lng })
+        .eq('id', addressId);
+      if (error) {
+        return err(mapPostgrestError(error, 'updateAddressLocation'));
+      }
+      return ok(undefined);
+    } catch (caught) {
+      return err(new NetworkError('Failed to update address location', caught));
     }
   }
 
