@@ -436,4 +436,85 @@ describe('goLiveCatalogProduct & full edit UI', () => {
     expect(screen.getByText(/Edit Storefront Item/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Available on Storefront/i)).toBeInTheDocument();
   });
+
+  it('flags active products missing from the operating hub and syncs them when Sync to Storefront is clicked', async () => {
+    mockTables.shops = [
+      {
+        id: 'hub-makthal-1',
+        town_id: 'town-makthal',
+        name: 'OoruLo Makthal',
+        is_open: true,
+        is_hub: true,
+        deleted_at: null,
+      },
+    ];
+    mockTables.products = [
+      {
+        id: 'prod-parle',
+        name: 'Parle - G',
+        slug: 'parle-g',
+        description: 'Original glucose biscuits',
+        category_id: 'cat-rice',
+        brand_id: null,
+        is_active: true,
+        legacy_listing_id: 'list-parle',
+        category: { id: 'cat-rice', name: 'Rice & Dal' },
+        brand: null,
+        images: [],
+        variants: [
+          {
+            id: 'var-parle',
+            sku: 'PARLE-G-100G',
+            variant_name: 'Standard',
+            package_size: '100 g',
+            unit_of_measure: 'g',
+            mrp_paise: 1000,
+            selling_price_paise: 1000,
+            tax_bps: 500,
+            is_active: true,
+            barcodes: [],
+            inventory: [{ id: 'inv-parle', available_qty: 20 }],
+          },
+        ],
+      },
+    ];
+    mockTables.listings = [
+      {
+        id: 'list-parle',
+        shop_id: 'shop-retail-other',
+        town_id: 'town-makthal',
+        listing_type: 'PRODUCT',
+        title: 'Parle - G',
+        description: 'Original glucose biscuits',
+        category: 'Rice & Dal',
+        price_paise: 1000,
+        mrp_paise: 1000,
+        unit_label: '100 g',
+        stock_qty: 20,
+        image_url: null,
+        is_available: true,
+        shop: { id: 'shop-retail-other', name: 'Partner Kirana', is_hub: false },
+      },
+    ];
+
+    renderWrapped(<AdminWorkspacePage />);
+    fireEvent.click(screen.getByRole('button', { name: /^Catalog$/i }));
+
+    const wrongShopBadges = await screen.findAllByText(/Wrong shop \(Partner Kirana\)/i);
+    expect(wrongShopBadges.length).toBeGreaterThanOrEqual(1);
+    const syncBtn = screen.getByRole('button', { name: /Sync to Storefront/i });
+    fireEvent.click(syncBtn);
+
+    await waitFor(() => {
+      expect(rpcCalls).toContainEqual(
+        expect.objectContaining({
+          fn: 'sync_variant_to_storefront_listing',
+          args: expect.objectContaining({
+            p_product_id: 'prod-parle',
+            p_variant_id: 'var-parle',
+          }),
+        }),
+      );
+    });
+  });
 });

@@ -170,6 +170,57 @@ interface AdminProductRow {
   }>;
 }
 
+interface AdminListingRow {
+  readonly id: string;
+  readonly shop_id?: string | null;
+  readonly town_id?: string | null;
+  readonly listing_type?: string | null;
+  readonly title: string;
+  readonly description?: string | null;
+  readonly category: string;
+  readonly price_paise: number;
+  readonly mrp_paise?: number | null;
+  readonly unit_label: string;
+  readonly stock_qty: number;
+  readonly image_url?: string | null;
+  readonly is_available: boolean;
+  readonly shop?:
+    | { readonly id?: string; readonly name?: string; readonly is_hub?: boolean }
+    | ReadonlyArray<{ readonly id?: string; readonly name?: string; readonly is_hub?: boolean }>
+    | null;
+}
+
+function getListingShopMeta(listing: AdminListingRow) {
+  return Array.isArray(listing.shop) ? listing.shop[0] : listing.shop;
+}
+
+function isListingOffHub(listing: AdminListingRow, currentHubId?: string | null): boolean {
+  const shopObj = getListingShopMeta(listing);
+  if (shopObj?.is_hub === false) return true;
+  return Boolean(currentHubId && listing.shop_id && listing.shop_id !== currentHubId);
+}
+
+/**
+ * Surfaces why an active catalog product is invisible to customers (missing listing,
+ * assigned to a non-hub shop, or paused/zero-stock) instead of only showing "Live".
+ */
+function getProductStorefrontIssue(params: {
+  readonly product: AdminProductRow;
+  readonly linkedListing: AdminListingRow | null;
+  readonly listingsLoading: boolean;
+  readonly currentHubId?: string | null;
+}): string | null {
+  const { product, linkedListing, listingsLoading, currentHubId } = params;
+  if (!product.is_active || listingsLoading) return null;
+  if (!linkedListing) return 'Not on storefront';
+  if (isListingOffHub(linkedListing, currentHubId)) {
+    const shopObj = getListingShopMeta(linkedListing);
+    return `Wrong shop (${shopObj?.name ?? 'Non-hub'})`;
+  }
+  if (!linkedListing.is_available) return `Hidden (Stock: ${linkedListing.stock_qty})`;
+  return null;
+}
+
 export function AdminWorkspacePage() {
   const { user, capabilities } = useAuth();
   const { activeTown } = useTownContext();
@@ -279,7 +330,7 @@ export function AdminWorkspacePage() {
           'id, name, slug, description, category_id, brand_id, is_active, legacy_listing_id, category:categories(id, name), brand:brands(id, name), images:product_images(id, public_url, is_primary), variants:product_variants(id, sku, variant_name, package_size, unit_of_measure, mrp_paise, selling_price_paise, tax_bps, is_active, barcodes:product_barcodes(id, barcode, barcode_format), inventory(id, available_qty))',
         )
         .order('created_at', { ascending: false })
-        .limit(80);
+        .limit(200);
       if (error) throw error;
       return (data ?? []) as AdminProductRow[];
     },
@@ -296,27 +347,9 @@ export function AdminWorkspacePage() {
         )
         .is('deleted_at', null)
         .order('created_at', { ascending: false })
-        .limit(120);
+        .limit(250);
       if (error) throw error;
-      return (data ?? []) as Array<{
-        id: string;
-        shop_id?: string | null;
-        town_id?: string | null;
-        listing_type?: string | null;
-        title: string;
-        description?: string | null;
-        category: string;
-        price_paise: number;
-        mrp_paise?: number | null;
-        unit_label: string;
-        stock_qty: number;
-        image_url?: string | null;
-        is_available: boolean;
-        shop?:
-          | { id?: string; name?: string; is_hub?: boolean }
-          | Array<{ id?: string; name?: string; is_hub?: boolean }>
-          | null;
-      }>;
+      return (data ?? []) as AdminListingRow[];
     },
   });
 
@@ -768,43 +801,47 @@ export function AdminWorkspacePage() {
     );
   };
 
-  const toggleProductActive = async (p: AdminProductRow) => {
-    const next = !p.is_active;
+  const publishProductRowToStorefront = async (p: AdminProductRow) => {
     const firstVar = p.variants?.[0];
     const catObj = Array.isArray(p.category) ? p.category[0] : p.category;
     const resolvedCategoryId = resolveProductCategoryId(p);
+    const primaryImage =
+      p.images?.find((img) => img.is_primary)?.public_url ??
+      p.images?.[0]?.public_url ??
+      null;
+    const availableQty = firstVar?.inventory?.[0]?.available_qty ?? null;
+    const res = await goLiveCatalogProduct({
+      client,
+      productId: p.id,
+      variantId: firstVar?.id,
+      name: p.name,
+      description: p.description,
+      categoryId: resolvedCategoryId || null,
+      categoryName: catObj?.name ?? null,
+      sellingPricePaise: firstVar?.selling_price_paise ?? 0,
+      mrpPaise: firstVar?.mrp_paise ?? firstVar?.selling_price_paise ?? 0,
+      packageSize: firstVar?.package_size,
+      unitOfMeasure: firstVar?.unit_of_measure,
+      legacyListingId: p.legacy_listing_id,
+      imageUrl: primaryImage,
+      townId: currentStorefront?.id ?? activeTown?.id ?? null,
+      hubId: currentStorefront?.hubId ?? null,
+      availableQty,
+    });
+    if (!res.ok) {
+      startEditingProduct(p);
+      setFeedback(res.error);
+      return;
+    }
+    setFeedback(res.message);
+    invalidateAdminCatalog();
+  };
+
+  const toggleProductActive = async (p: AdminProductRow) => {
+    const next = !p.is_active;
 
     if (next) {
-      const primaryImage =
-        p.images?.find((img) => img.is_primary)?.public_url ??
-        p.images?.[0]?.public_url ??
-        null;
-      const availableQty = firstVar?.inventory?.[0]?.available_qty ?? null;
-      const res = await goLiveCatalogProduct({
-        client,
-        productId: p.id,
-        variantId: firstVar?.id,
-        name: p.name,
-        description: p.description,
-        categoryId: resolvedCategoryId || null,
-        categoryName: catObj?.name ?? null,
-        sellingPricePaise: firstVar?.selling_price_paise ?? 0,
-        mrpPaise: firstVar?.mrp_paise ?? firstVar?.selling_price_paise ?? 0,
-        packageSize: firstVar?.package_size,
-        unitOfMeasure: firstVar?.unit_of_measure,
-        legacyListingId: p.legacy_listing_id,
-        imageUrl: primaryImage,
-        townId: currentStorefront?.id ?? activeTown?.id ?? null,
-        hubId: currentStorefront?.hubId ?? null,
-        availableQty,
-      });
-      if (!res.ok) {
-        startEditingProduct(p);
-        setFeedback(res.error);
-        return;
-      }
-      setFeedback(res.message);
-      invalidateAdminCatalog();
+      await publishProductRowToStorefront(p);
       return;
     }
 
@@ -867,10 +904,13 @@ export function AdminWorkspacePage() {
         is_available: stockQty > 0,
       })
       .eq('id', listingId);
+    const hubName = currentStorefront.hubName ?? currentStorefront.name;
     setFeedback(
       error
         ? error.message
-        : `Moved listing to ${currentStorefront.hubName ?? currentStorefront.name}.`,
+        : stockQty > 0
+          ? `Moved listing to ${hubName}.`
+          : `Moved listing to ${hubName}, but Stock is 0 — add stock in Inventory so customers can see it.`,
     );
     invalidateAdminCatalog();
   };
@@ -1592,119 +1632,145 @@ export function AdminWorkspacePage() {
             </div>
 
             <div className="space-y-2">
-              {(productsQuery.data ?? [])
-                .filter((p) => {
-                  const q = catalogSearch.trim().toLowerCase();
-                  if (!q) return true;
-                  return (
-                    p.name.toLowerCase().includes(q) ||
-                    (p.variants ?? []).some((v) => v.sku.toLowerCase().includes(q))
-                  );
-                })
-                .map((p) => {
-                  const firstVar = p.variants?.[0];
-                  const catObj = Array.isArray(p.category) ? p.category[0] : p.category;
-                  const brandObj = Array.isArray(p.brand) ? p.brand[0] : p.brand;
-                  const primaryImg =
-                    p.images?.find((img) => img.is_primary)?.public_url ??
-                    p.images?.[0]?.public_url ??
-                    null;
-                  const previewUrl = resolveProductImageUrl(
-                    p.name,
-                    catObj?.name ?? 'General',
-                    primaryImg,
-                  );
-                  const isEditing = editingProdId === p.id && editProdDraft !== null;
-                  return (
-                    <div
-                      key={p.id}
-                      className="space-y-2.5 rounded-xl border border-line bg-tint p-3 text-xs"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                          <img
-                            src={previewUrl}
-                            alt={p.name}
-                            className="h-10 w-10 shrink-0 rounded-lg border border-line bg-white object-cover"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <p className="font-extrabold text-ink">
-                                {p.name}{' '}
-                                {firstVar ? (
-                                  <span className="font-normal text-muted">
-                                    ({firstVar.package_size} • {firstVar.sku})
+              {(() => {
+                const listingsById = new Map((listingsQuery.data ?? []).map((l) => [l.id, l]));
+                return (productsQuery.data ?? [])
+                  .filter((p) => {
+                    const q = catalogSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      p.name.toLowerCase().includes(q) ||
+                      (p.variants ?? []).some((v) => v.sku.toLowerCase().includes(q))
+                    );
+                  })
+                  .map((p) => {
+                    const firstVar = p.variants?.[0];
+                    const catObj = Array.isArray(p.category) ? p.category[0] : p.category;
+                    const brandObj = Array.isArray(p.brand) ? p.brand[0] : p.brand;
+                    const primaryImg =
+                      p.images?.find((img) => img.is_primary)?.public_url ??
+                      p.images?.[0]?.public_url ??
+                      null;
+                    const previewUrl = resolveProductImageUrl(
+                      p.name,
+                      catObj?.name ?? 'General',
+                      primaryImg,
+                    );
+                    const isEditing = editingProdId === p.id && editProdDraft !== null;
+                    const linkedListing = p.legacy_listing_id
+                      ? (listingsById.get(p.legacy_listing_id) ?? null)
+                      : null;
+                    const storefrontIssue = getProductStorefrontIssue({
+                      product: p,
+                      linkedListing,
+                      listingsLoading: listingsQuery.isLoading,
+                      currentHubId: currentStorefront?.hubId,
+                    });
+                    return (
+                      <div
+                        key={p.id}
+                        className="space-y-2.5 rounded-xl border border-line bg-tint p-3 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                            <img
+                              src={previewUrl}
+                              alt={p.name}
+                              className="h-10 w-10 shrink-0 rounded-lg border border-line bg-white object-cover"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="font-extrabold text-ink">
+                                  {p.name}{' '}
+                                  {firstVar ? (
+                                    <span className="font-normal text-muted">
+                                      ({firstVar.package_size} • {firstVar.sku})
+                                    </span>
+                                  ) : null}
+                                </p>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                    p.is_active ? 'bg-white text-brand' : 'bg-disabled text-muted'
+                                  }`}
+                                >
+                                  {p.is_active ? 'Live' : 'Draft / Disabled'}
+                                </span>
+                                {storefrontIssue ? (
+                                  <span className="rounded-full bg-warn-bg px-2 py-0.5 text-[10px] font-bold text-warn-ink">
+                                    {storefrontIssue}
                                   </span>
                                 ) : null}
+                              </div>
+                              <p className="text-[11px] text-muted">
+                                {catObj?.name ?? 'Uncategorised'}
+                                {brandObj?.name ? ` • ${brandObj.name}` : ''} •{' '}
+                                {firstVar ? formatPaiseToInr(firstVar.selling_price_paise) : '—'}
+                                {(firstVar?.mrp_paise ?? 0) > (firstVar?.selling_price_paise ?? 0)
+                                  ? ` (MRP ${formatPaiseToInr(firstVar?.mrp_paise ?? 0)})`
+                                  : ''}
                               </p>
-                              <span
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                  p.is_active ? 'bg-white text-brand' : 'bg-disabled text-muted'
-                                }`}
-                              >
-                                {p.is_active ? 'Live' : 'Draft / Disabled'}
-                              </span>
                             </div>
-                            <p className="text-[11px] text-muted">
-                              {catObj?.name ?? 'Uncategorised'}
-                              {brandObj?.name ? ` • ${brandObj.name}` : ''} •{' '}
-                              {firstVar ? formatPaiseToInr(firstVar.selling_price_paise) : '—'}
-                              {(firstVar?.mrp_paise ?? 0) > (firstVar?.selling_price_paise ?? 0)
-                                ? ` (MRP ${formatPaiseToInr(firstVar?.mrp_paise ?? 0)})`
-                                : ''}
-                            </p>
+                          </div>
+                          <div className="flex shrink-0 gap-1.5">
+                            {storefrontIssue ? (
+                              <button
+                                type="button"
+                                onClick={() => void publishProductRowToStorefront(p)}
+                                className="rounded-lg bg-cta px-2.5 py-1 text-[10px] font-bold text-white"
+                              >
+                                Sync to Storefront
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isEditing) {
+                                  setEditingProdId(null);
+                                  setEditProdDraft(null);
+                                } else {
+                                  startEditingProduct(p);
+                                }
+                              }}
+                              className="rounded-lg border border-line bg-white px-2.5 py-1 text-[10px] font-bold text-ink"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void toggleProductActive(p)}
+                              className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
+                                p.is_active ? 'bg-white text-brand' : 'bg-cta text-white'
+                              }`}
+                            >
+                              {p.is_active ? 'Enabled' : 'Disabled'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void deleteProduct(p.id, p.legacy_listing_id)}
+                              className="rounded-lg bg-error-bg px-2.5 py-1 text-[10px] font-bold text-error"
+                            >
+                              Delete
+                            </button>
                           </div>
                         </div>
-                        <div className="flex shrink-0 gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (isEditing) {
-                                setEditingProdId(null);
-                                setEditProdDraft(null);
-                              } else {
-                                startEditingProduct(p);
-                              }
+                        {isEditing && editProdDraft ? (
+                          <CatalogProductEditor
+                            draft={editProdDraft}
+                            onChange={setEditProdDraft}
+                            categories={categoriesQuery.data ?? []}
+                            brands={brandsQuery.data ?? []}
+                            saving={savingProdEdit}
+                            onSave={() => void saveProductEdit(p)}
+                            onCancel={() => {
+                              setEditingProdId(null);
+                              setEditProdDraft(null);
                             }}
-                            className="rounded-lg border border-line bg-white px-2.5 py-1 text-[10px] font-bold text-ink"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void toggleProductActive(p)}
-                            className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
-                              p.is_active ? 'bg-white text-brand' : 'bg-cta text-white'
-                            }`}
-                          >
-                            {p.is_active ? 'Enabled' : 'Disabled'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void deleteProduct(p.id, p.legacy_listing_id)}
-                            className="rounded-lg bg-error-bg px-2.5 py-1 text-[10px] font-bold text-error"
-                          >
-                            Delete
-                          </button>
-                        </div>
+                          />
+                        ) : null}
                       </div>
-                      {isEditing && editProdDraft ? (
-                        <CatalogProductEditor
-                          draft={editProdDraft}
-                          onChange={setEditProdDraft}
-                          categories={categoriesQuery.data ?? []}
-                          brands={brandsQuery.data ?? []}
-                          saving={savingProdEdit}
-                          onSave={() => void saveProductEdit(p)}
-                          onCancel={() => {
-                            setEditingProdId(null);
-                            setEditProdDraft(null);
-                          }}
-                        />
-                      ) : null}
-                    </div>
-                  );
-                })}
+                    );
+                  });
+              })()}
             </div>
           </div>
 
@@ -1728,7 +1794,11 @@ export function AdminWorkspacePage() {
                   );
                 })
                 .map((l) => {
-                  const shopObj = Array.isArray(l.shop) ? l.shop[0] : l.shop;
+                  const shopObj = getListingShopMeta(l);
+                  const wrongShop =
+                    l.listing_type === 'PRODUCT' &&
+                    Boolean(currentStorefront?.hubId) &&
+                    isListingOffHub(l, currentStorefront?.hubId);
                   const isEditing = editingListingId === l.id;
                   const listingImgPreview = resolveProductImageUrl(
                     l.title,
@@ -1766,11 +1836,9 @@ export function AdminWorkspacePage() {
                               >
                                 {l.is_available ? 'Live' : 'Disabled'}
                               </span>
-                              {l.listing_type === 'PRODUCT' &&
-                              shopObj?.is_hub === false &&
-                              currentStorefront?.hubId ? (
+                              {wrongShop ? (
                                 <span className="rounded-full bg-warn-bg px-2 py-0.5 text-[10px] font-bold text-warn-ink">
-                                  Wrong shop ({shopObj.name ?? 'Non-hub'})
+                                  Wrong shop ({shopObj?.name ?? 'Non-hub'})
                                 </span>
                               ) : null}
                             </div>
@@ -1785,9 +1853,7 @@ export function AdminWorkspacePage() {
                           </div>
                         </div>
                         <div className="flex shrink-0 gap-1.5">
-                          {l.listing_type === 'PRODUCT' &&
-                          shopObj?.is_hub === false &&
-                          currentStorefront?.hubId ? (
+                          {wrongShop ? (
                             <button
                               type="button"
                               onClick={() => void moveListingToHub(l.id, l.stock_qty)}

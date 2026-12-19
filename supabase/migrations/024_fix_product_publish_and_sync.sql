@@ -109,6 +109,143 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.product_publish_issues(UUID) TO authenticated;
 
+-- 2b. Ensure hub-aware storefront listing sync exists even if 021 was not run separately
+CREATE OR REPLACE FUNCTION public.sync_variant_to_storefront_listing(
+  p_product_id UUID,
+  p_variant_id UUID,
+  p_town_id UUID DEFAULT NULL,
+  p_category TEXT DEFAULT 'General',
+  p_price_paise BIGINT DEFAULT NULL,
+  p_mrp_paise BIGINT DEFAULT NULL,
+  p_image_url TEXT DEFAULT NULL
+)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_prod public.products%ROWTYPE;
+  v_var public.product_variants%ROWTYPE;
+  v_shop_id UUID;
+  v_town_id UUID;
+  v_listing_id UUID;
+  v_avail INT := 0;
+  v_has_inv BOOLEAN := false;
+  v_eff_price BIGINT;
+  v_eff_mrp BIGINT;
+BEGIN
+  IF NOT (
+    public.can_manage_catalog()
+    OR public.has_exact_role(ARRAY['SUPER_ADMIN', 'ADMIN', 'CATALOG_MANAGER', 'INVENTORY_MANAGER', 'OPERATIONS_MANAGER'])
+  ) THEN
+    RAISE EXCEPTION 'Unauthorized storefront catalog sync' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT * INTO v_prod FROM public.products WHERE id = p_product_id;
+  SELECT * INTO v_var FROM public.product_variants WHERE id = p_variant_id;
+  IF v_prod.id IS NULL OR v_var.id IS NULL THEN
+    RAISE EXCEPTION 'Product or variant not found';
+  END IF;
+
+  SELECT available_qty INTO v_avail
+  FROM public.inventory
+  WHERE variant_id = p_variant_id
+  ORDER BY updated_at DESC
+  LIMIT 1;
+  v_has_inv := FOUND;
+  v_avail := COALESCE(v_avail, 0);
+
+  -- Prefer the town's operating hub storefront (is_hub = true) over third-party shops.
+  SELECT s.id, s.town_id INTO v_shop_id, v_town_id
+  FROM public.shops s
+  WHERE s.deleted_at IS NULL
+    AND (p_town_id IS NULL OR s.town_id = p_town_id)
+  ORDER BY (s.is_hub = true) DESC, (s.shop_kind = 'RETAIL') DESC, s.is_open DESC, s.created_at ASC
+  LIMIT 1;
+
+  IF v_shop_id IS NULL THEN
+    SELECT s.id, s.town_id INTO v_shop_id, v_town_id
+    FROM public.shops s
+    WHERE s.deleted_at IS NULL
+    ORDER BY (s.is_hub = true) DESC, (s.shop_kind = 'RETAIL') DESC, s.is_open DESC, s.created_at ASC
+    LIMIT 1;
+  END IF;
+
+  v_eff_price := GREATEST(0, COALESCE(p_price_paise, v_var.selling_price_paise, 1000));
+  v_eff_mrp := GREATEST(
+    COALESCE(NULLIF(p_mrp_paise, 0), NULLIF(v_var.mrp_paise, 0), v_eff_price),
+    v_eff_price
+  );
+
+  IF v_prod.legacy_listing_id IS NOT NULL THEN
+    UPDATE public.listings
+    SET
+      shop_id = COALESCE(v_shop_id, shop_id),
+      town_id = COALESCE(v_town_id, town_id),
+      title = v_prod.name,
+      category = COALESCE(NULLIF(trim(p_category), ''), category),
+      price_paise = v_eff_price,
+      mrp_paise = GREATEST(v_eff_mrp, v_eff_price),
+      unit_label = COALESCE(NULLIF(v_var.package_size, ''), unit_label),
+      stock_qty = CASE WHEN v_has_inv THEN v_avail ELSE stock_qty END,
+      image_url = COALESCE(p_image_url, image_url),
+      deleted_at = NULL,
+      is_available = (
+        (CASE WHEN v_has_inv THEN v_avail > 0 ELSE (stock_qty > 0 OR NOT v_has_inv) END)
+        AND v_prod.is_active
+        AND v_var.is_active
+      ),
+      updated_at = now()
+    WHERE id = v_prod.legacy_listing_id;
+
+    RETURN v_prod.legacy_listing_id;
+  END IF;
+
+  IF v_shop_id IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  INSERT INTO public.listings (
+    shop_id,
+    town_id,
+    listing_type,
+    title,
+    description,
+    category,
+    price_paise,
+    mrp_paise,
+    unit_label,
+    stock_qty,
+    image_url,
+    is_available
+  )
+  VALUES (
+    v_shop_id,
+    v_town_id,
+    'PRODUCT',
+    v_prod.name,
+    v_prod.description,
+    COALESCE(NULLIF(trim(p_category), ''), 'General'),
+    v_eff_price,
+    v_eff_mrp,
+    COALESCE(NULLIF(v_var.package_size, ''), '1 unit'),
+    v_avail,
+    p_image_url,
+    ((CASE WHEN v_has_inv THEN v_avail > 0 ELSE true END) AND v_prod.is_active AND v_var.is_active)
+  )
+  RETURNING id INTO v_listing_id;
+
+  UPDATE public.products
+  SET legacy_listing_id = v_listing_id
+  WHERE id = p_product_id;
+
+  RETURN v_listing_id;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.sync_variant_to_storefront_listing(UUID, UUID, UUID, TEXT, BIGINT, BIGINT, TEXT) TO authenticated;
+
 -- 3. Publish product (reactivates variants, clears archive state, syncs storefront listing)
 CREATE OR REPLACE FUNCTION public.publish_product(p_product_id UUID)
 RETURNS public.products
@@ -322,18 +459,142 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.delete_product_safe(UUID, TEXT) TO authenticated;
 
--- 5. Route storefront listing writes to catalog managers and move stranded hub products
+-- 5. Route storefront listing writes to catalog managers, move stranded hub products,
+--    and backfill storefront listings for any already-published products.
 DROP POLICY IF EXISTS "Catalog RBAC manage listings" ON public.listings;
 CREATE POLICY "Catalog RBAC manage listings" ON public.listings
   FOR ALL TO authenticated
   USING (public.can_manage_catalog())
   WITH CHECK (public.can_manage_catalog());
 
-UPDATE public.listings l
-SET shop_id = hub.id,
-    updated_at = now()
-FROM public.products p
-JOIN public.shops hub ON hub.is_hub = true AND hub.deleted_at IS NULL
-WHERE p.legacy_listing_id = l.id
-  AND l.town_id = hub.town_id
-  AND l.shop_id <> hub.id;
+DO $$
+DECLARE
+  v_fallback_hub_id UUID;
+  v_fallback_town_id UUID;
+  v_prod RECORD;
+  v_var public.product_variants%ROWTYPE;
+  v_cat_name TEXT;
+  v_img_url TEXT;
+  v_avail INT := 0;
+  v_has_inv BOOLEAN := false;
+  v_eff_price BIGINT;
+  v_eff_mrp BIGINT;
+  v_listing_id UUID;
+BEGIN
+  SELECT s.id, s.town_id
+  INTO v_fallback_hub_id, v_fallback_town_id
+  FROM public.shops s
+  JOIN public.towns t ON t.id = s.town_id
+  WHERE s.is_hub = true
+    AND s.deleted_at IS NULL
+  ORDER BY (t.slug = 'makthal') DESC, t.is_launched DESC, s.is_open DESC, s.created_at ASC
+  LIMIT 1;
+
+  IF v_fallback_hub_id IS NOT NULL THEN
+    UPDATE public.listings l
+    SET
+      shop_id = COALESCE(
+        (SELECT h.id FROM public.shops h
+         WHERE h.is_hub = true AND h.deleted_at IS NULL AND h.town_id = l.town_id
+         ORDER BY h.created_at ASC LIMIT 1),
+        v_fallback_hub_id
+      ),
+      town_id = COALESCE(
+        (SELECT h.town_id FROM public.shops h
+         WHERE h.is_hub = true AND h.deleted_at IS NULL AND h.town_id = l.town_id
+         ORDER BY h.created_at ASC LIMIT 1),
+        v_fallback_town_id
+      ),
+      deleted_at = NULL,
+      is_available = (
+        p.is_active
+        AND COALESCE(pv.is_active, true)
+        AND (l.stock_qty > 0 OR pv.id IS NULL OR NOT EXISTS (SELECT 1 FROM public.inventory inv WHERE inv.variant_id = pv.id))
+      ),
+      updated_at = now()
+    FROM public.products p
+    LEFT JOIN LATERAL (
+      SELECT id, is_active
+      FROM public.product_variants v
+      WHERE v.product_id = p.id
+      ORDER BY v.is_active DESC, v.created_at ASC
+      LIMIT 1
+    ) pv ON true,
+    public.shops cur_shop
+    WHERE p.legacy_listing_id = l.id
+      AND cur_shop.id = l.shop_id
+      AND (
+        cur_shop.is_hub = false
+        OR l.deleted_at IS NOT NULL
+        OR (
+          p.is_active
+          AND l.is_available = false
+          AND (l.stock_qty > 0 OR pv.id IS NULL OR NOT EXISTS (SELECT 1 FROM public.inventory inv WHERE inv.variant_id = pv.id))
+        )
+      );
+
+    FOR v_prod IN
+      SELECT *
+      FROM public.products
+      WHERE is_active = true
+        AND legacy_listing_id IS NULL
+    LOOP
+      SELECT * INTO v_var
+      FROM public.product_variants
+      WHERE product_id = v_prod.id
+      ORDER BY is_active DESC, created_at ASC
+      LIMIT 1;
+
+      IF v_var.id IS NULL THEN
+        CONTINUE;
+      END IF;
+
+      SELECT available_qty INTO v_avail
+      FROM public.inventory
+      WHERE variant_id = v_var.id
+      ORDER BY updated_at DESC
+      LIMIT 1;
+      v_has_inv := FOUND;
+      v_avail := COALESCE(v_avail, 0);
+
+      SELECT name INTO v_cat_name
+      FROM public.categories
+      WHERE id = v_prod.category_id;
+
+      SELECT public_url INTO v_img_url
+      FROM public.product_images
+      WHERE product_id = v_prod.id
+      ORDER BY is_primary DESC, sort_order ASC, created_at ASC
+      LIMIT 1;
+
+      v_eff_price := GREATEST(0, COALESCE(v_var.selling_price_paise, 1000));
+      v_eff_mrp := GREATEST(COALESCE(NULLIF(v_var.mrp_paise, 0), v_eff_price), v_eff_price);
+
+      INSERT INTO public.listings (
+        shop_id, town_id, listing_type, title, description, category,
+        price_paise, mrp_paise, unit_label, stock_qty, image_url, is_available
+      )
+      VALUES (
+        v_fallback_hub_id,
+        v_fallback_town_id,
+        'PRODUCT',
+        v_prod.name,
+        v_prod.description,
+        COALESCE(NULLIF(trim(v_cat_name), ''), 'General'),
+        v_eff_price,
+        v_eff_mrp,
+        COALESCE(NULLIF(trim(v_var.package_size), ''), '1 unit'),
+        v_avail,
+        v_img_url,
+        (v_var.is_active AND (v_avail > 0 OR NOT v_has_inv))
+      )
+      RETURNING id INTO v_listing_id;
+
+      UPDATE public.products
+      SET legacy_listing_id = v_listing_id
+      WHERE id = v_prod.id;
+    END LOOP;
+  END IF;
+END $$;
+
+NOTIFY pgrst, 'reload schema';
