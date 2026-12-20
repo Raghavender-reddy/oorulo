@@ -27,8 +27,8 @@ function toLabel(hm: string): string {
 export function useServiceHours(): ServiceHours {
   const query = useQuery({
     queryKey: ['platform-config'],
-    staleTime: 1000 * 60,
-    refetchInterval: 1000 * 60,
+    staleTime: 1000 * 20,
+    refetchInterval: 1000 * 30,
     enabled: isSupabaseConfigured(),
     queryFn: fetchPlatformConfig,
   });

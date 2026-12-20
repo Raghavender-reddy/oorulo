@@ -49,6 +49,7 @@ import {
 } from '@/shared/ui/Skeleton';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 import { AdminOffersPanel } from '@/features/offers/AdminOffersPanel';
+import { RulesPanel } from './admin-rules/RulesPanel';
 import { AdminOrderDesk } from './admin-orders/AdminOrderDesk';
 
 type AdminTab =
@@ -60,6 +61,7 @@ type AdminTab =
   | 'roles'
   | 'coupons'
   | 'offers'
+  | 'rules'
   | 'platform'
   | 'reports'
   | 'audit';
@@ -1180,6 +1182,7 @@ export function AdminWorkspacePage() {
     { id: 'catalog', label: 'Catalog', icon: FolderTree },
     { id: 'orders', label: 'Orders', icon: Package },
     { id: 'roles', label: 'Users & Roles', icon: Users },
+    { id: 'rules', label: 'Rules & Store', icon: Sliders },
     { id: 'offers', label: 'Offers', icon: Tag },
     { id: 'coupons', label: 'Coupons', icon: Tag },
     { id: 'platform', label: 'Platform Config', icon: Sliders },
@@ -2310,6 +2313,8 @@ export function AdminWorkspacePage() {
           </div>
         </div>
       ) : null}
+
+      {tab === 'rules' ? <RulesPanel townId={activeTown?.id ?? null} /> : null}
 
       {tab === 'offers' ? <AdminOffersPanel townId={activeTown?.id ?? null} /> : null}
 

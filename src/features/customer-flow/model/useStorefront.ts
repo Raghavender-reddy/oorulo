@@ -69,7 +69,8 @@ export function useStorefront(town: Town): StorefrontData {
 
   const hubQuery = useQuery({
     queryKey: ['hub-shop', town.id],
-    staleTime: 1000 * 60,
+    staleTime: 1000 * 20,
+    refetchInterval: 1000 * 30,
     enabled: configured,
     queryFn: async () => {
       const client = getSupabaseClient();
