@@ -198,7 +198,7 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
     setForOther(Boolean(a.receiver_name));
     setName(a.receiver_name ?? profile?.full_name ?? '');
     setPhone(a.receiver_phone ?? a.phone);
-    if (a.lat !== null && a.lng !== null) setPin({ lat: a.lat, lng: a.lng });
+    if (typeof a.lat === 'number' && typeof a.lng === 'number') setPin({ lat: a.lat, lng: a.lng });
     setLabel(a.label === 'Work' || a.label === 'Other' ? a.label : 'Home');
     setError(null);
     setAdding(true);
