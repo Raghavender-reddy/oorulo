@@ -52,7 +52,7 @@ export function RidersPanel({ townId }: { readonly townId: string | null }) {
       setError('Enter a valid email or a 10 digit phone number.');
       return;
     }
-    const { error: err } = await client.rpc('admin_add_rider', {
+    const { data: riderId, error: err } = await client.rpc('admin_add_rider', {
       p_contact: contact.trim(),
       p_vehicle_type: vehicle,
       p_vehicle_number: plate.trim() || null,
@@ -63,10 +63,15 @@ export function RidersPanel({ townId }: { readonly townId: string | null }) {
       return;
     }
     setError(null);
-    setMessage('Rider added.');
+    setMessage(
+      riderId
+        ? 'Rider added.'
+        : 'Invite saved. This person becomes a rider as soon as they sign in to the app with this email or phone.',
+    );
     setContact('');
     setPlate('');
     refresh();
+    void queryClient.invalidateQueries({ queryKey: ['admin-rider-invites'] });
   };
 
   const setBlocked = async (r: RiderRow, blocked: boolean) => {
@@ -74,7 +79,7 @@ export function RidersPanel({ townId }: { readonly townId: string | null }) {
       setError('Give a reason for blocking.');
       return;
     }
-    const { error: err } = await client.rpc('admin_set_rider_blocked', {
+    const { data: released, error: err } = await client.rpc('admin_set_rider_blocked', {
       p_partner_id: r.id,
       p_blocked: blocked,
       p_reason: blocked ? reason.trim() : null,
@@ -86,17 +91,31 @@ export function RidersPanel({ townId }: { readonly townId: string | null }) {
     setError(null);
     setBlocking(null);
     setReason('');
-    setMessage(blocked ? `${r.name} is blocked. Past deliveries stay.` : `${r.name} can get deliveries again.`);
+    const n = typeof released === 'number' ? released : 0;
+    setMessage(
+      blocked
+        ? `${r.name} is blocked. ${n > 0 ? `${n} run(s) not yet started were taken back, so give those orders to another rider (see Problems/alerts). ` : ''}Past deliveries stay.`
+        : `${r.name} can get deliveries again.`,
+    );
     refresh();
   };
 
+  const invitesQuery = useQuery({
+    queryKey: ['admin-rider-invites'],
+    queryFn: async () => {
+      const { data, error: err } = await client.rpc('admin_rider_invites');
+      if (err) throw err;
+      return (data ?? []) as { id: string; contact: string; vehicle_type: string }[];
+    },
+  });
+  const invites = invitesQuery.data ?? [];
   const riders = ridersQuery.data ?? [];
   return (
     <section aria-label="Riders" className="space-y-3 text-xs">
       <Notice message={message} error={error ?? (ridersQuery.error ? 'Could not load riders.' : null)} />
       <form onSubmit={(e) => void add(e)} className="space-y-2 rounded-2xl border border-line bg-white p-4">
         <h2 className="m-0 text-sm font-extrabold text-ink">Add a rider</h2>
-        <p className="m-0 text-muted">They must have signed in to the app once.</p>
+        <p className="m-0 text-muted">If they have not signed in yet, an invite is saved and they become a rider on first sign in.</p>
         <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Email or phone number" aria-label="Rider email or phone" className="w-full rounded-xl border border-line px-3 py-2" />
         <div className="grid grid-cols-2 gap-2">
           <select value={vehicle} onChange={(e) => setVehicle(e.target.value)} aria-label="Vehicle" className="rounded-xl border border-line px-3 py-2">
@@ -107,6 +126,14 @@ export function RidersPanel({ townId }: { readonly townId: string | null }) {
         <button type="submit" className="rounded-xl bg-cta px-4 py-2 font-bold text-white">Add rider</button>
       </form>
 
+      {invites.length > 0 ? (
+        <div className="rounded-xl border border-dashed border-line bg-white p-3">
+          <p className="m-0 font-extrabold text-ink">Waiting to sign in</p>
+          {invites.map((i) => (
+            <p key={i.id} className="m-0 mt-1 text-muted">{i.contact} · {i.vehicle_type.replace('_', ' ')}</p>
+          ))}
+        </div>
+      ) : null}
       {riders.length === 0 && !ridersQuery.isLoading ? <p className="m-0 font-bold text-muted">No riders yet.</p> : null}
       {riders.map((r) => (
         <div key={r.id} className="space-y-2 rounded-xl border border-line bg-white p-3">

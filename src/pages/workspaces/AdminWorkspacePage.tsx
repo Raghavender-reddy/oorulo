@@ -17,6 +17,7 @@ import {
   Trash2,
   Truck,
   Users,
+  Store,
   Wallet,
 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
@@ -53,6 +54,7 @@ import {
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 import { AdminOffersPanel } from '@/features/offers/AdminOffersPanel';
 import { IssuesPanel, MoneyPanel, RidersPanel } from './admin-rules/OpsPanels';
+import { RestaurantsPanel } from './admin-rules/RestaurantPanels';
 import { todayIst } from './admin-rules/ops';
 import { RulesPanel } from './admin-rules/RulesPanel';
 import { AdminOrderDesk } from './admin-orders/AdminOrderDesk';
@@ -68,6 +70,7 @@ type AdminTab =
   | 'offers'
   | 'rules'
   | 'riders'
+  | 'restaurants'
   | 'money'
   | 'issues'
   | 'platform'
@@ -500,6 +503,26 @@ export function AdminWorkspacePage() {
       });
       if (error) throw error;
       return (data ?? {}) as ReportSummary;
+    },
+  });
+
+  const dailyQuery = useQuery({
+    queryKey: ['admin-ws', 'daily', reportFrom, reportTo, activeTown?.id],
+    enabled: Boolean(user && capabilities.isAdmin && tab === 'reports'),
+    queryFn: async () => {
+      const { data, error } = await client.rpc('admin_daily_totals', {
+        p_from: reportFrom,
+        p_to: reportTo,
+        p_town_id: activeTown?.id ?? null,
+      });
+      if (error) throw error;
+      return (data ?? []) as {
+        day: string;
+        orders_count: number;
+        delivered_count: number;
+        cancelled_count: number;
+        sales_paise: number;
+      }[];
     },
   });
 
@@ -1191,6 +1214,7 @@ export function AdminWorkspacePage() {
     { id: 'orders', label: 'Orders', icon: Package },
     { id: 'roles', label: 'Users & Roles', icon: Users },
     { id: 'rules', label: 'Rules & Store', icon: Sliders },
+    { id: 'restaurants', label: 'Restaurants', icon: Store },
     { id: 'riders', label: 'Riders', icon: Truck },
     { id: 'money', label: 'Money', icon: Wallet },
     { id: 'issues', label: 'Problems', icon: LifeBuoy },
@@ -1235,6 +1259,13 @@ export function AdminWorkspacePage() {
               </button>
             );
           })}
+          <Link
+            to={`/t/${activeTown?.slug ?? 'makthal'}`}
+            className="flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-center text-[10px] leading-tight font-bold text-brand transition hover:bg-tint md:flex-row md:gap-2.5 md:px-3 md:text-left md:text-xs"
+          >
+            <Store className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 break-words">View as a customer</span>
+          </Link>
         </div>
 
         <div className="min-w-0 space-y-4">
@@ -2325,6 +2356,7 @@ export function AdminWorkspacePage() {
         </div>
       ) : null}
 
+      {tab === 'restaurants' ? <RestaurantsPanel townId={activeTown?.id ?? null} /> : null}
       {tab === 'riders' ? <RidersPanel townId={activeTown?.id ?? null} /> : null}
       {tab === 'money' ? <MoneyPanel /> : null}
       {tab === 'issues' ? <IssuesPanel /> : null}
@@ -2411,7 +2443,7 @@ export function AdminWorkspacePage() {
           <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
             <h2 className="text-sm font-extrabold text-ink">Business Report</h2>
             <div className="flex gap-2">
-              {([['Today', 0], ['Last 7 days', 6]] as const).map(([label, back]) => (
+              {([['Today', 0], ['Last 7 days', 6], ['Last 30 days', 29]] as const).map(([label, back]) => (
                 <button
                   key={label}
                   type="button"
@@ -2478,6 +2510,33 @@ export function AdminWorkspacePage() {
                 <p className="mt-1 text-sm font-extrabold text-ink">{value}</p>
               </div>
             ))}
+          </div>
+
+          <div className="rounded-2xl border border-line bg-white p-3.5">
+            <h3 className="text-xs font-extrabold text-ink">Day by day</h3>
+            <table className="mt-2 w-full text-left text-[11px] text-ink">
+              <thead>
+                <tr className="text-muted">
+                  <th className="py-1">Date</th>
+                  <th>Orders</th>
+                  <th>Delivered</th>
+                  <th>Cancelled</th>
+                  <th className="text-right">Sales</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(dailyQuery.data ?? []).map((d) => (
+                  <tr key={d.day} className="border-t border-line">
+                    <td className="py-1">{d.day}</td>
+                    <td>{d.orders_count}</td>
+                    <td>{d.delivered_count}</td>
+                    <td>{d.cancelled_count}</td>
+                    <td className="text-right font-bold">{formatPaiseToInr(d.sales_paise)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {dailyQuery.error ? <p className="m-0 mt-2 text-[11px] font-bold text-error">Could not load day by day totals. Pick at most 92 days.</p> : null}
           </div>
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
