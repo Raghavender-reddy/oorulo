@@ -257,7 +257,7 @@ export const useCartStore = create<CartStoreState>()(
         const keep = get().items.filter((row) => cartKindOf(row) !== kind);
         const incomingService = item.serviceSlug ?? (item.listingType === 'SERVICE' ? 'home_services' : 'grocery');
         set({
-          shop: get().shop ?? shop,
+          shop: keep.length === 0 ? shop : (get().shop ?? shop),
           items: [
             ...keep,
             { ...item, serviceSlug: incomingService, shopId: item.shopId ?? shop.id, shopName: item.shopName ?? shop.name, qty: cappedQty },
