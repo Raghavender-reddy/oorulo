@@ -98,7 +98,7 @@ export function RestaurantOwnerPage() {
           <div className="min-w-0">
             <h1 className="m-0 truncate text-lg font-extrabold text-ink">{shop.name}</h1>
             <p className="m-0 text-xs text-muted">
-              {shop.is_verified ? 'Verified restaurant' : 'Waiting for Oorulo to verify'} · {shop.is_open ? 'Open for orders' : 'Closed'}
+              {shop.is_verified ? 'Verified restaurant' : 'Waiting for Mana Oori to verify'} · {shop.is_open ? 'Open for orders' : 'Closed'}
             </p>
           </div>
           {shops.length > 1 ? (
@@ -174,7 +174,7 @@ function Register({
   return (
     <form onSubmit={(e) => void submit(e)} className="mx-auto max-w-md space-y-3 p-4">
       <h1 className="m-0 text-lg font-extrabold text-ink">Register your restaurant</h1>
-      <p className="m-0 text-xs text-muted">Oorulo verifies it before customers can order. After that you manage your own menu and orders here.</p>
+      <p className="m-0 text-xs text-muted">Mana Oori verifies it before customers can order. After that you manage your own menu and orders here.</p>
       {error ? <p role="alert" className="m-0 rounded-xl bg-error-bg px-3 py-2 text-xs font-bold text-error">{error}</p> : null}
       <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Restaurant name" aria-label="Restaurant name" className="w-full rounded-xl border border-line px-3 py-2 text-sm" />
       <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="WhatsApp number" aria-label="WhatsApp number" className="w-full rounded-xl border border-line px-3 py-2 text-sm" />
