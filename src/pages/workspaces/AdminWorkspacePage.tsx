@@ -6,6 +6,7 @@ import {
   BellRing,
   CheckCircle2,
   Cog,
+  LifeBuoy,
   FolderTree,
   ImagePlus,
   Package,
@@ -14,7 +15,9 @@ import {
   Sliders,
   Tag,
   Trash2,
+  Truck,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -49,6 +52,7 @@ import {
 } from '@/shared/ui/Skeleton';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 import { AdminOffersPanel } from '@/features/offers/AdminOffersPanel';
+import { IssuesPanel, MoneyPanel, RidersPanel } from './admin-rules/OpsPanels';
 import { RulesPanel } from './admin-rules/RulesPanel';
 import { AdminOrderDesk } from './admin-orders/AdminOrderDesk';
 
@@ -62,6 +66,9 @@ type AdminTab =
   | 'coupons'
   | 'offers'
   | 'rules'
+  | 'riders'
+  | 'money'
+  | 'issues'
   | 'platform'
   | 'reports'
   | 'audit';
@@ -1183,6 +1190,9 @@ export function AdminWorkspacePage() {
     { id: 'orders', label: 'Orders', icon: Package },
     { id: 'roles', label: 'Users & Roles', icon: Users },
     { id: 'rules', label: 'Rules & Store', icon: Sliders },
+    { id: 'riders', label: 'Riders', icon: Truck },
+    { id: 'money', label: 'Money', icon: Wallet },
+    { id: 'issues', label: 'Problems', icon: LifeBuoy },
     { id: 'offers', label: 'Offers', icon: Tag },
     { id: 'coupons', label: 'Coupons', icon: Tag },
     { id: 'platform', label: 'Platform Config', icon: Sliders },
@@ -2313,6 +2323,10 @@ export function AdminWorkspacePage() {
           </div>
         </div>
       ) : null}
+
+      {tab === 'riders' ? <RidersPanel townId={activeTown?.id ?? null} /> : null}
+      {tab === 'money' ? <MoneyPanel /> : null}
+      {tab === 'issues' ? <IssuesPanel /> : null}
 
       {tab === 'rules' ? <RulesPanel townId={activeTown?.id ?? null} /> : null}
 
