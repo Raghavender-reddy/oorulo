@@ -31,6 +31,7 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
   const [addresses, setAddresses] = useState<BuyerAddress[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const [label, setLabel] = useState<(typeof LABELS)[number]>('Home');
@@ -59,7 +60,7 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
 
   // The pin starts at the phone's location when it is shared; it never blocks anything.
   useEffect(() => {
-    if (!adding) return;
+    if (!adding || editingId) return;
     let active = true;
     void getFreshDeviceFix().then((fix) => {
       if (active && fix.ok) setPin({ lat: fix.value.lat, lng: fix.value.lng });
@@ -67,7 +68,7 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
     return () => {
       active = false;
     };
-  }, [adding]);
+  }, [adding, editingId]);
 
   useEffect(() => {
     if (!adding) return;
@@ -132,6 +133,33 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
       return;
     }
     setBusy(true);
+    if (editingId) {
+      const addressLine = [house.trim(), street.trim()].join(', ');
+      const { error: updateError } = await getSupabaseClient()
+        .from('buyer_addresses')
+        .update({
+          label: forOther ? `For ${contactName}`.slice(0, 40) : label,
+          address_line: addressLine,
+          landmark: landmark.trim() || null,
+          phone: contactPhone,
+          lat: pin.lat,
+          lng: pin.lng,
+          receiver_name: forOther ? contactName : null,
+          receiver_phone: forOther ? contactPhone : null,
+        })
+        .eq('id', editingId);
+      setBusy(false);
+      if (updateError) {
+        setError('Could not save the changes. Try again.');
+        return;
+      }
+      setAdding(false);
+      setEditingId(null);
+      resetForm();
+      setMessage('Address updated.');
+      await load();
+      return;
+    }
     const res = await orderRepository.saveAddress(user.id, {
       label: forOther ? `For ${contactName}`.slice(0, 40) : label,
       houseNo: house.trim(),
@@ -159,6 +187,21 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
       return;
     }
     await load();
+  };
+
+  const startEdit = (a: BuyerAddress) => {
+    const parts = a.address_line.split(', ');
+    setEditingId(a.id);
+    setHouse(parts[0] ?? '');
+    setStreet(parts.slice(1).join(', '));
+    setLandmark(a.landmark ?? '');
+    setForOther(Boolean(a.receiver_name));
+    setName(a.receiver_name ?? profile?.full_name ?? '');
+    setPhone(a.receiver_phone ?? a.phone);
+    if (a.lat !== null && a.lng !== null) setPin({ lat: a.lat, lng: a.lng });
+    setLabel(a.label === 'Work' || a.label === 'Other' ? a.label : 'Home');
+    setError(null);
+    setAdding(true);
   };
 
   const makeDefault = async (a: BuyerAddress) => {
@@ -203,6 +246,7 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
               {!a.is_default ? (
                 <button type="button" onClick={() => void makeDefault(a)} className="rounded-lg bg-tint px-3 py-1.5 text-brand">Make default</button>
               ) : null}
+              <button type="button" onClick={() => startEdit(a)} className="rounded-lg bg-tint px-3 py-1.5 text-brand">Edit</button>
               <button type="button" onClick={() => void remove(a)} aria-label={`Delete ${a.label}`} className="inline-flex items-center gap-1 rounded-lg bg-error-bg px-3 py-1.5 text-error">
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />Delete
               </button>
@@ -216,7 +260,7 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
           </button>
         ) : (
           <form onSubmit={(e) => void save(e)} className="space-y-2.5 rounded-2xl border border-line bg-white p-3.5">
-            <h2 className="m-0 text-[14px] font-extrabold text-ink">New address</h2>
+            <h2 className="m-0 text-[14px] font-extrabold text-ink">{editingId ? 'Edit address' : 'New address'}</h2>
             {error ? <p role="alert" className="m-0 rounded-xl bg-error-bg px-3 py-2 text-[12px] font-bold text-error">{error}</p> : null}
             <div className="space-y-1">
               <p className="m-0 text-[12px] font-bold text-muted">Pin the delivery place</p>
@@ -241,9 +285,9 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
             <input value={landmark} onChange={(e) => setLandmark(e.target.value)} placeholder="Landmark (optional)" aria-label="Landmark" className={inputClass} />
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder={forOther ? 'Receiver name' : 'Your name'} aria-label={forOther ? 'Receiver name' : 'Your name'} className={inputClass} />
             <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder={forOther ? 'Receiver phone' : 'Your phone'} aria-label={forOther ? 'Receiver phone' : 'Your phone'} className={inputClass} />
-            <PrimaryButton type="submit" disabled={busy || pinStatus === 'far'}>{busy ? 'Saving…' : 'Save address'}</PrimaryButton>
+            <PrimaryButton type="submit" disabled={busy || pinStatus === 'far'}>{busy ? 'Saving…' : editingId ? 'Save changes' : 'Save address'}</PrimaryButton>
             {addresses.length > 0 ? (
-              <button type="button" onClick={() => { setAdding(false); resetForm(); }} className="w-full py-2 text-[12px] font-bold text-muted">Cancel</button>
+              <button type="button" onClick={() => { setAdding(false); setEditingId(null); resetForm(); }} className="w-full py-2 text-[12px] font-bold text-muted">Cancel</button>
             ) : null}
           </form>
         )}
