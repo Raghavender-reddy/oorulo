@@ -10,6 +10,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import { AuthModal, WorkspaceSwitcherModal, useAuth } from '@/features/auth';
 import { computeCartTotals, useCartStore } from '@/features/cart';
 import { CartPage } from '@/features/customer-flow/ui/CartPage';
+import { AddressBookPage } from '@/features/customer-flow/ui/AddressBookPage';
 import { AddressPage } from '@/features/customer-flow/ui/AddressPage';
 import { LocationCheckPage } from '@/features/customer-flow/ui/LocationCheckPage';
 import { PwaInstallBanner } from '@/features/pwa-install';
@@ -183,6 +184,7 @@ export function AppRouter() {
             <Route path="/t/:townSlug/shop/:shopSlug" element={<ShopDetailPage />} />
             <Route path="/cart" element={<CartPage />} />
             <Route path="/t/:townSlug/address" element={<AddressPage />} />
+            <Route path="/t/:townSlug/addresses" element={<AddressBookPage />} />
             <Route path="/restaurant/:restaurantSlug" element={<RestaurantMenuPage />} />
             <Route path="/saved" element={<SavedPage />} />
             <Route path="/orders" element={<OrdersPage />} />
