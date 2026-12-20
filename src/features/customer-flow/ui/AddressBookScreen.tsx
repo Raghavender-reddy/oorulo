@@ -213,6 +213,7 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
   };
 
   const remove = async (a: BuyerAddress) => {
+    if (!window.confirm(`Remove the ${a.label} address?`)) return;
     const res = await orderRepository.deleteAddress(a.id);
     setMessage(res.ok ? 'Address removed.' : 'Could not remove this address.');
     await load();

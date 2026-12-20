@@ -69,7 +69,7 @@ export function RestaurantOwnerPage() {
       <div className="mx-auto max-w-md space-y-3 p-6 text-center">
         <h1 className="m-0 text-lg font-extrabold text-ink">My restaurant</h1>
         <p className="m-0 text-sm text-muted">Sign in to manage your restaurant.</p>
-        <button type="button" onClick={() => openAuthModal()} className="rounded-xl bg-cta px-4 py-2 font-bold text-white">
+        <button type="button" onClick={() => openAuthModal()} className="rounded-xl bg-brand px-4 py-2 font-bold text-white">
           Sign in
         </button>
       </div>
@@ -120,7 +120,7 @@ export function RestaurantOwnerPage() {
               type="button"
               onClick={() => setTab(id)}
               aria-current={tab === id ? 'page' : undefined}
-              className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold ${tab === id ? 'bg-cta text-white' : 'bg-tint text-brand'}`}
+              className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold ${tab === id ? 'bg-brand text-white' : 'bg-tint text-brand'}`}
             >
               {label}
             </button>
@@ -185,7 +185,7 @@ function Register({
       <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Restaurant name" aria-label="Restaurant name" className="w-full rounded-xl border border-line px-3 py-2 text-sm" />
       <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="WhatsApp number" aria-label="WhatsApp number" className="w-full rounded-xl border border-line px-3 py-2 text-sm" />
       <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Address" aria-label="Address" className="w-full rounded-xl border border-line px-3 py-2 text-sm" />
-      <button type="submit" disabled={busy} className="w-full rounded-xl bg-cta px-4 py-2.5 font-bold text-white disabled:opacity-50">
+      <button type="submit" disabled={busy} className="w-full rounded-xl bg-brand px-4 py-2.5 font-bold text-white disabled:opacity-50">
         {busy ? 'Registering…' : 'Register restaurant'}
       </button>
     </form>
@@ -249,7 +249,7 @@ function ProfileTab({ shop, onSaved }: { readonly shop: ShopRow; readonly onSave
           <label className="text-xs font-bold text-muted">Opens<input type="time" value={opens} onChange={(e) => setOpens(e.target.value)} className="mt-1 block w-full rounded-xl border border-line px-3 py-2" /></label>
           <label className="text-xs font-bold text-muted">Closes<input type="time" value={closes} onChange={(e) => setCloses(e.target.value)} className="mt-1 block w-full rounded-xl border border-line px-3 py-2" /></label>
         </div>
-        <button type="submit" className="w-full rounded-xl bg-cta px-4 py-2.5 font-bold text-white">Save profile</button>
+        <button type="submit" className="w-full rounded-xl bg-brand px-4 py-2.5 font-bold text-white">Save profile</button>
       </form>
     </section>
   );
@@ -328,6 +328,7 @@ function MenuTab({ shopId, townId }: { readonly shopId: string; readonly townId:
   };
 
   const remove = async (d: DishRow) => {
+    if (!window.confirm(`Delete "${d.title}" from the menu?`)) return;
     const { error: err } = await client
       .from('listings')
       .update({ deleted_at: new Date().toISOString(), is_available: false })
@@ -350,7 +351,7 @@ function MenuTab({ shopId, townId }: { readonly shopId: string; readonly townId:
           <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="Price in rupees" aria-label="Dish price" className="rounded-xl border border-line px-3 py-2" />
         </div>
         <div className="flex gap-2">
-          <button type="submit" className="flex-1 rounded-xl bg-cta px-4 py-2.5 font-bold text-white">{editing ? 'Save dish' : 'Add dish'}</button>
+          <button type="submit" className="flex-1 rounded-xl bg-brand px-4 py-2.5 font-bold text-white">{editing ? 'Save dish' : 'Add dish'}</button>
           {editing ? <button type="button" onClick={reset} className="rounded-xl bg-tint px-4 py-2.5 font-bold text-brand">Cancel</button> : null}
         </div>
       </form>

@@ -63,7 +63,7 @@ export function RestaurantsPanel({ townId }: { readonly townId: string | null })
             </button>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link to={`/restaurant?shop=${r.id}`} className="rounded-lg bg-cta px-2.5 py-1 font-bold text-white">Manage as restaurant</Link>
+            <Link to={`/restaurant?shop=${r.id}`} className="rounded-lg bg-brand px-2.5 py-1 font-bold text-white">Manage as restaurant</Link>
             <button type="button" onClick={() => void setFlags(r, !r.is_open, r.is_verified)} className={`rounded-lg px-2.5 py-1 font-bold ${r.is_open ? 'bg-tint text-brand' : 'bg-error-bg text-error'}`}>
               {r.is_open ? 'Open' : 'Closed'}
             </button>
@@ -152,7 +152,7 @@ function MenuEditor({ shopId }: { readonly shopId: string }) {
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Dish name" aria-label="Dish name" className="col-span-2 rounded-lg border border-line bg-white px-3 py-2" />
         <input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Category" aria-label="Dish category" className="rounded-lg border border-line bg-white px-3 py-2" />
         <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="Price in rupees" aria-label="Dish price" className="rounded-lg border border-line bg-white px-3 py-2" />
-        <button type="submit" className="col-span-2 rounded-lg bg-cta px-3 py-2 font-bold text-white">{editing ? 'Save dish' : 'Add dish'}</button>
+        <button type="submit" className="col-span-2 rounded-lg bg-brand px-3 py-2 font-bold text-white">{editing ? 'Save dish' : 'Add dish'}</button>
       </form>
       {(menuQuery.data ?? []).map((d) => (
         <div key={d.id} className="flex items-center justify-between gap-2 rounded-lg bg-white p-2">
