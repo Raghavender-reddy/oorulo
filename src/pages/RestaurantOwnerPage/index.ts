@@ -1,0 +1,1 @@
+export { RestaurantOwnerPage } from './RestaurantOwnerPage';

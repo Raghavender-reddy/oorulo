@@ -29,6 +29,7 @@ import { TownAdminPage } from '@/pages/TownAdminPage';
 import { TownHomePage } from '@/pages/TownHomePage';
 import { UiKitPage } from '@/pages/UiKitPage';
 import { WelcomePage } from '@/pages/WelcomePage';
+import { RestaurantOwnerPage } from '@/pages/RestaurantOwnerPage';
 import { AdminWorkspacePage } from '@/pages/workspaces/AdminWorkspacePage';
 import { DeliveryWorkspacePage } from '@/pages/workspaces/DeliveryWorkspacePage';
 import { FinanceWorkspacePage } from '@/pages/workspaces/FinanceWorkspacePage';
@@ -67,7 +68,7 @@ function BottomNavBar() {
   const isOrders = location.pathname.startsWith('/orders');
   const isCart = location.pathname === '/cart';
   const isHome = onTownRoute && !isFood;
-  const isSeller = location.pathname.startsWith('/seller');
+  const isSeller = location.pathname.startsWith('/seller') || location.pathname.startsWith('/restaurant');
   const isAdmin = location.pathname.startsWith('/town-admin');
 
   const tabs: BottomNavItem[] = [
@@ -113,10 +114,10 @@ function BottomNavBar() {
   if (showSellerTab) {
     tabs.push({
       key: 'seller',
-      label: 'Seller',
+      label: 'Restaurant',
       icon: <Store className="h-5 w-5" aria-hidden="true" />,
       active: isSeller,
-      onClick: () => navigate('/seller'),
+      onClick: () => navigate('/restaurant'),
     });
   }
 
@@ -186,6 +187,7 @@ export function AppRouter() {
             <Route path="/saved" element={<SavedPage />} />
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/seller" element={<SellerDashboardPage />} />
+            <Route path="/restaurant" element={<RestaurantOwnerPage />} />
             <Route path="/town-admin" element={<TownAdminPage />} />
             <Route path="/admin" element={<AdminWorkspacePage />} />
             <Route
