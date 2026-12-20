@@ -22,7 +22,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { BuyerAddress, Order, PaymentMethod } from '@/entities/order';
 import { useAuth } from '@/features/auth';
-import { computeCartTotals, useCartStore } from '@/features/cart';
+import { computeCartTotals, itemsOfKind, useCartStore } from '@/features/cart';
 import { cartDiscountPaise, useLiveOffers } from '@/features/offers';
 import {
   isAcceptableAccuracy,
@@ -85,7 +85,22 @@ export function CheckoutModal({
   const navigate = useNavigate();
   const { user, profile, capabilities, openAuthModal } = useAuth();
   const { activeTown, deliveryPin } = useTownContext();
-  const { shop, items, couponDiscountPaise: storeCouponDiscountPaise, clearCart, setDrawerOpen } = useCartStore();
+  const {
+    shop: storeShop,
+    items: allItems,
+    checkoutKind,
+    couponDiscountPaise: storeCouponDiscountPaise,
+    clearKind,
+    setDrawerOpen,
+  } = useCartStore();
+  // One order at a time: only the cart being checked out (grocery, or one restaurant's food).
+  const items = itemsOfKind(allItems, checkoutKind);
+  const shop = storeShop
+    ? checkoutKind === 'food' && items[0]
+      ? { ...storeShop, id: items[0].shopId ?? storeShop.id, name: items[0].shopName ?? storeShop.name }
+      : storeShop
+    : null;
+  const clearCart = () => clearKind(checkoutKind);
   const [platformConfig, setPlatformConfig] = useState<PlatformConfig>(DEFAULT_PLATFORM_CONFIG);
   const totals = computeCartTotals(items, shop, platformConfig);
   const liveOffers = useLiveOffers();

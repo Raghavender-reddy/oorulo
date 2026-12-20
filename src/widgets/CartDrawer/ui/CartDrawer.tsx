@@ -424,7 +424,11 @@ export function CartDrawer() {
                 <button
                   type="button"
                   disabled={!totals.minOrderMet || hasUnavailableItem}
-                  onClick={() => setCheckoutOpen(true)}
+                  onClick={() => {
+                    const rows = useCartStore.getState().items;
+                    useCartStore.getState().setCheckoutKind(rows.length > 0 && rows.every((r) => r.serviceSlug === 'food') ? 'food' : 'grocery');
+                    setCheckoutOpen(true);
+                  }}
                   className="flex w-full items-center justify-between rounded-2xl bg-[var(--color-brand)] px-4 py-3 text-left text-white shadow-md transition hover:bg-[var(--color-cta)] disabled:opacity-50"
                 >
                   <div>

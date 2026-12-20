@@ -1,11 +1,14 @@
 export {
   computeCartTotals,
   computeMultiCategoryCartSummary,
+  cartKindOf,
+  itemsOfKind,
   useCartStore,
 } from './model/cartStore';
 export type {
   AddToCartOutcome,
   CartItem,
+  CartKind,
   CartShopMeta,
   FulfillmentGroupSummary,
 } from './model/cartStore';

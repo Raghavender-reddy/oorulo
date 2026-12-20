@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeCartTotals, useCartStore, type CartShopMeta } from '@/features/cart/model/cartStore';
+import { computeCartTotals, itemsOfKind, useCartStore, type CartShopMeta } from '@/features/cart/model/cartStore';
 import { DEFAULT_PLATFORM_CONFIG, isWithinServiceHoursIst } from '@/shared/lib/platformConfig';
 
 const GROCERY_SHOP: CartShopMeta = {
@@ -91,6 +91,35 @@ describe('Phase 1 PRD Rules: 2-Leg Mixed Cart & Platform Config', () => {
     expect(totals.deliveryFeePaise).toBe(2000);
     expect(totals.totalPaise).toBe(35000);
     expect(totals.minOrderMet).toBe(true);
+  });
+
+  it('keeps grocery and restaurant carts independent and checks out one kind at a time', () => {
+    const store = useCartStore.getState();
+    store.clearCart();
+    const grocery = {
+      listingId: 'g-1', serviceSlug: 'grocery', title: 'Rice', listingType: 'PRODUCT' as const,
+      pricePaise: 15000, unitLabel: '5 kg', stockQty: 10, imageUrl: null,
+    };
+    const dish = (id: string, shop: CartShopMeta) => ({
+      listingId: id, serviceSlug: 'food', shopId: shop.id, shopName: shop.name, title: id,
+      listingType: 'PRODUCT' as const, pricePaise: 18000, unitLabel: '1 plate', stockQty: 9, imageUrl: null,
+    });
+    store.addItem(GROCERY_SHOP, grocery);
+    store.addItem(RESTAURANT_A, dish('f-1', RESTAURANT_A));
+
+    // Switching restaurant replaces only the restaurant cart.
+    useCartStore.getState().replaceCartWithItem(RESTAURANT_B, dish('f-2', RESTAURANT_B));
+    let rows = useCartStore.getState().items;
+    expect(itemsOfKind(rows, 'grocery').map((i) => i.listingId)).toEqual(['g-1']);
+    expect(itemsOfKind(rows, 'food').map((i) => i.listingId)).toEqual(['f-2']);
+
+    // Placing the restaurant order leaves groceries in the cart.
+    useCartStore.getState().clearKind('food');
+    rows = useCartStore.getState().items;
+    expect(rows.map((i) => i.listingId)).toEqual(['g-1']);
+    expect(useCartStore.getState().shop).not.toBeNull();
+    useCartStore.getState().clearKind('grocery');
+    expect(useCartStore.getState().shop).toBeNull();
   });
 
   it('enforces 7:00 AM to 7:00 PM IST operating hours', () => {
