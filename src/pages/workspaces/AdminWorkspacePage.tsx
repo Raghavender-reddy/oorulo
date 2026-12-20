@@ -53,6 +53,7 @@ import {
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 import { AdminOffersPanel } from '@/features/offers/AdminOffersPanel';
 import { IssuesPanel, MoneyPanel, RidersPanel } from './admin-rules/OpsPanels';
+import { todayIst } from './admin-rules/ops';
 import { RulesPanel } from './admin-rules/RulesPanel';
 import { AdminOrderDesk } from './admin-orders/AdminOrderDesk';
 
@@ -2409,6 +2410,22 @@ export function AdminWorkspacePage() {
           ) : null}
           <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
             <h2 className="text-sm font-extrabold text-ink">Business Report</h2>
+            <div className="flex gap-2">
+              {([['Today', 0], ['Last 7 days', 6]] as const).map(([label, back]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    const to = todayIst();
+                    setReportTo(to);
+                    setReportFrom(new Date(new Date(`${to}T00:00:00Z`).getTime() - back * 86400000).toISOString().slice(0, 10));
+                  }}
+                  className="rounded-lg bg-tint px-3 py-1.5 text-[11px] font-bold text-brand"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <div className="flex flex-wrap items-end gap-2">
               <label className="text-[11px] font-bold text-muted">
                 From
