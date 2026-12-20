@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { rpcProblem, rupeesToPaise } from './ops';
@@ -61,7 +62,8 @@ export function RestaurantsPanel({ townId }: { readonly townId: string | null })
               {selected === r.id ? 'Close menu' : 'Menu'}
             </button>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Link to={`/restaurant?shop=${r.id}`} className="rounded-lg bg-cta px-2.5 py-1 font-bold text-white">Manage as restaurant</Link>
             <button type="button" onClick={() => void setFlags(r, !r.is_open, r.is_verified)} className={`rounded-lg px-2.5 py-1 font-bold ${r.is_open ? 'bg-tint text-brand' : 'bg-error-bg text-error'}`}>
               {r.is_open ? 'Open' : 'Closed'}
             </button>

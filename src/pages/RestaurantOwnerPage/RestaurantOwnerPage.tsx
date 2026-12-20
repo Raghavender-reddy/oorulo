@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
 import { RestaurantKitchenDesk } from '@/features/restaurant-desk/RestaurantKitchenDesk';
 import { useTownContext } from '@/features/town-discovery';
@@ -36,21 +37,25 @@ function describe(e: unknown): string {
 
 /** The restaurant owner's own screen: kitchen orders, menu and restaurant profile. */
 export function RestaurantOwnerPage() {
-  const { user, openAuthModal } = useAuth();
+  const { user, openAuthModal, capabilities } = useAuth();
+  const [params] = useSearchParams();
+  const isAdmin = capabilities.isAdmin;
   const { activeTown, launchedTowns } = useTownContext();
   const client = getSupabaseClient();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>('orders');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(params.get('shop'));
 
   const shopsQuery = useQuery({
-    queryKey: ['restaurant-owner', 'shops', user?.id],
+    queryKey: ['restaurant-owner', 'shops', user?.id, isAdmin],
     enabled: user !== null,
     queryFn: async () => {
-      const { data, error } = await client
+      // Admin can act as any restaurant; an owner sees only their own.
+      let q = client
         .from('shops')
-        .select('id, name, phone_whatsapp, address_line, is_open, is_verified, opens_at, closes_at, is_hub')
-        .eq('owner_id', user?.id ?? '')
+        .select('id, name, phone_whatsapp, address_line, is_open, is_verified, opens_at, closes_at, is_hub');
+      if (!isAdmin) q = q.eq('owner_id', user?.id ?? '');
+      const { data, error } = await q
         .eq('is_hub', false)
         .is('deleted_at', null)
         .order('created_at');
@@ -94,6 +99,7 @@ export function RestaurantOwnerPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-3 p-3 pb-24">
       <header className="space-y-1 rounded-2xl border border-line bg-white p-4">
+        {isAdmin ? <p className="m-0 rounded-lg bg-gold px-2.5 py-1 text-[11px] font-bold text-ink">Admin mode: you are managing this restaurant for the owner.</p> : null}
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h1 className="m-0 truncate text-lg font-extrabold text-ink">{shop.name}</h1>
