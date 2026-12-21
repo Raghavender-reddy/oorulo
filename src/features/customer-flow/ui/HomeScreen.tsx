@@ -42,6 +42,8 @@ import {
   CustomerScreen,
   EmptyState,
   InfoStrip,
+  ProductRow,
+  SectionTitle,
   StoreHeader,
 } from './kit';
 
