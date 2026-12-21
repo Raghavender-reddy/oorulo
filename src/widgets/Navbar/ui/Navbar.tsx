@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
 import { computeCartTotals, useCartStore } from '@/features/cart';
 import { NotificationBell } from '@/features/notifications';
-import { TownSwitcher } from '@/features/town-discovery';
 import { ManaOoriLogo } from '@/shared/ui/ManaOoriBrand';
 
 export function Navbar() {
@@ -17,8 +16,6 @@ export function Navbar() {
         <Link to="/" className="transition hover:opacity-85">
           <ManaOoriLogo compact showTagline={false} />
         </Link>
-
-        <TownSwitcher />
       </div>
 
       <div className="flex items-center gap-1.5">

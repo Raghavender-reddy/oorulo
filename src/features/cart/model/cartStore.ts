@@ -33,6 +33,17 @@ export interface CartItem {
   readonly unavailable?: boolean;
 }
 
+/** Two independent carts live in one store: groceries from the hub, and one restaurant's food. */
+export type CartKind = 'grocery' | 'food';
+
+export function cartKindOf(item: Pick<CartItem, 'serviceSlug'>): CartKind {
+  return item.serviceSlug === 'food' ? 'food' : 'grocery';
+}
+
+export function itemsOfKind(items: readonly CartItem[], kind: CartKind): CartItem[] {
+  return items.filter((item) => cartKindOf(item) === kind);
+}
+
 export type AddToCartOutcome =
   | { readonly status: 'added' }
   | { readonly status: 'shop_conflict'; readonly existingShopName: string }
@@ -44,6 +55,11 @@ interface CartStoreState {
   readonly couponCode: string | null;
   readonly couponDiscountPaise: number;
   readonly isDrawerOpen: boolean;
+  /** Which of the two carts the checkout is placing now. Not persisted. */
+  readonly checkoutKind: CartKind;
+  setCheckoutKind: (kind: CartKind) => void;
+  /** Empty one cart and leave the other alone (after its order is placed). */
+  clearKind: (kind: CartKind) => void;
   setDrawerOpen: (open: boolean) => void;
   applyCoupon: (code: string, discountPaise: number) => void;
   clearCoupon: () => void;
@@ -52,6 +68,8 @@ interface CartStoreState {
   updateQty: (listingId: string, qty: number) => void;
   removeItem: (listingId: string) => void;
   reconcileWithListings: (listings: readonly Listing[]) => string[];
+  /** Take the current price and stock of one line (after the customer accepts a change). */
+  syncLine: (listingId: string, patch: { pricePaise?: number; stockQty?: number }) => void;
   clearCart: () => void;
 }
 
@@ -163,6 +181,12 @@ export const useCartStore = create<CartStoreState>()(
       couponCode: null,
       couponDiscountPaise: 0,
       isDrawerOpen: false,
+      checkoutKind: 'grocery',
+      setCheckoutKind: (kind) => set({ checkoutKind: kind }),
+      clearKind: (kind) => {
+        const left = get().items.filter((item) => cartKindOf(item) !== kind);
+        set({ items: left, shop: left.length === 0 ? null : get().shop });
+      },
       setDrawerOpen: (open) => set({ isDrawerOpen: open }),
       applyCoupon: (code, discountPaise) =>
         set({ couponCode: code.trim().toUpperCase(), couponDiscountPaise: Math.max(0, discountPaise) }),
@@ -228,9 +252,16 @@ export const useCartStore = create<CartStoreState>()(
       replaceCartWithItem: (shop, item, qty = 1) => {
         const cappedQty =
           item.listingType === 'PRODUCT' ? Math.min(qty, Math.max(1, item.stockQty)) : qty;
+        // Switching restaurant replaces only the restaurant cart; groceries stay.
+        const kind = cartKindOf(item);
+        const keep = get().items.filter((row) => cartKindOf(row) !== kind);
+        const incomingService = item.serviceSlug ?? (item.listingType === 'SERVICE' ? 'home_services' : 'grocery');
         set({
-          shop,
-          items: [{ ...item, qty: cappedQty }],
+          shop: keep.length === 0 ? shop : (get().shop ?? shop),
+          items: [
+            ...keep,
+            { ...item, serviceSlug: incomingService, shopId: item.shopId ?? shop.id, shopName: item.shopName ?? shop.name, qty: cappedQty },
+          ],
         });
       },
       updateQty: (listingId, qty) => {
@@ -252,6 +283,19 @@ export const useCartStore = create<CartStoreState>()(
           return { ...i, qty: capped };
         });
         set({ items: nextItems });
+      },
+      syncLine: (listingId, patch) => {
+        const state = get();
+        set({
+          items: state.items.map((i) => {
+            if (i.listingId !== listingId) {
+              return i;
+            }
+            const stockQty = patch.stockQty ?? i.stockQty;
+            const qty = i.listingType === 'PRODUCT' ? Math.min(i.qty, Math.max(1, stockQty)) : i.qty;
+            return { ...i, pricePaise: patch.pricePaise ?? i.pricePaise, stockQty, qty };
+          }),
+        });
       },
       removeItem: (listingId) => {
         const state = get();

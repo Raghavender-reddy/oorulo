@@ -1,5 +1,7 @@
 export interface LocOkScreenProps {
   readonly townName?: string | null;
+  /** Delivery radius reported by the server; defaults to the 5 km pilot value. */
+  readonly radiusKm?: number | null;
   readonly onStartShopping: () => void;
 }
 
@@ -7,7 +9,8 @@ export interface LocOkScreenProps {
  * R_LocOk — Mana Oori inside-delivery-area screen.
  * Shows the illustrative hub map with the GPS-verified delivery-area confirmation.
  */
-export function LocOkScreen({ townName, onStartShopping }: LocOkScreenProps) {
+export function LocOkScreen({ townName, radiusKm, onStartShopping }: LocOkScreenProps) {
+  const radiusLabel = `${Number.isInteger(radiusKm ?? 5) ? (radiusKm ?? 5) : (radiusKm ?? 5).toFixed(1)} km`;
   const mapLabel = `Illustrative map of ${townName?.trim() || 'your town'}`;
 
   return (
@@ -77,7 +80,7 @@ export function LocOkScreen({ townName, onStartShopping }: LocOkScreenProps) {
           You are in our delivery area
         </h1>
         <div className="text-[13px] leading-[normal] text-muted">
-          Checked with GPS. We deliver within 5 km of our hub.
+          Checked with GPS. We deliver within {radiusLabel} of our hub.
         </div>
         <button
           type="button"

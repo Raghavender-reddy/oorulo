@@ -8,7 +8,10 @@ import { useCartStore, type ShopConflictPrompt } from '@/features/cart';
 import { useTownContext } from '@/features/town-discovery';
 import { orderRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
-import { STOREFRONT_CATEGORIES } from '../model/storefrontCategories';
+import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
+import { bannerOffers, useLiveOffers } from '@/features/offers';
+import { useStorefrontCategories } from '../model/useStorefrontCategories';
+import { useServiceHours } from '../model/useServiceHours';
 import { useStorefront } from '../model/useStorefront';
 import {
   BestOfferArt,
@@ -76,8 +79,9 @@ function resolveSavingsVisual(item: NearbyListing): TileVisual {
 }
 
 export function HomeScreen({ town }: { readonly town: Town }) {
+  const categories = useStorefrontCategories();
   const navigate = useNavigate();
-  const { setSwitcherOpen } = useTownContext();
+  const { deliveryPin, areaChecked } = useTownContext();
   const { user } = useAuth();
   const store = useStorefront(town);
   const [conflict, setConflict] = useState<ShopConflictPrompt | null>(null);
@@ -89,7 +93,19 @@ export function HomeScreen({ town }: { readonly town: Town }) {
   }, [store.savings, store.listings]);
 
   const riceOffer = store.listings.find((item) => /rice/i.test(item.title)) ?? store.listings[0] ?? null;
-  const closed = store.hub ? !store.hub.is_open : false;
+
+  const newest = useMemo(() => {
+    const savingsIds = new Set(savings.map((item) => item.id));
+    return [...store.grocery]
+      .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
+      .filter((item) => !savingsIds.has(item.id))
+      .slice(0, 6);
+  }, [store.grocery, savings]);
+
+  const banners = bannerOffers(useLiveOffers(town.id));
+
+  const hours = useServiceHours();
+  const closed = (store.hub ? !store.hub.is_open : false) || !hours.open;
 
   if (store.isLoading) {
     return <HomeLoadScreen />;
@@ -100,7 +116,14 @@ export function HomeScreen({ town }: { readonly town: Town }) {
       <StoreHeader
         town={town}
         hoursLabel={closed ? 'Closed' : store.hoursLabel}
-        onLocationClick={() => setSwitcherOpen(true)}
+        placeLabel={
+          deliveryPin
+            ? (deliveryPin.label ?? `a place in ${town.name}`)
+            : areaChecked === false
+              ? 'Tap to check delivery'
+              : null
+        }
+        onLocationClick={() => navigate('/location')}
         onSearch={() => navigate(`${base}?view=search`)}
       />
 
@@ -111,8 +134,8 @@ export function HomeScreen({ town }: { readonly town: Town }) {
         </InfoStrip>
 
         {closed ? (
-          <div className="rounded-[14px] bg-warn-bg px-3 py-3 text-center text-[13px] font-extrabold text-warn-ink">
-            The store is closed for today. Orders open again at {store.opensAtLabel}.
+          <div className="rounded-[14px] border border-warn-bg bg-warn-bg px-3 py-2.5 text-center text-[12px] font-extrabold text-warn-ink">
+            The store is closed now. You can browse, and ordering opens at {store.opensAtLabel}.
           </div>
         ) : null}
 
@@ -145,68 +168,88 @@ export function HomeScreen({ town }: { readonly town: Town }) {
           </button>
         </div>
 
-        <div className="no-scrollbar flex gap-3 overflow-x-auto">
-          {riceOffer ? (
+        {banners.length > 0 ? (
+          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1" aria-label="Offers">
+            {banners.map((banner) => (
+              <button
+                key={banner.id}
+                type="button"
+                onClick={() => {
+                  if (banner.link_url?.startsWith('/')) navigate(banner.link_url);
+                  else if (banner.link_url) window.open(banner.link_url, '_blank', 'noopener');
+                }}
+                className="relative h-[134px] w-[310px] shrink-0 overflow-hidden rounded-[24px] bg-gold text-left"
+              >
+                <img src={banner.image_url ?? ''} alt={banner.title} className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="no-scrollbar flex gap-3 overflow-x-auto">
+            {riceOffer ? (
+              <button
+                type="button"
+                onClick={() => navigate(`${base}?view=product&id=${riceOffer.id}`)}
+                className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-gold p-4 text-left text-ink"
+              >
+                <span>
+                  <span className="block text-[11px] font-extrabold">BEST OFFER</span>
+                  <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
+                    <span className="line-clamp-1">{riceOffer.title}</span>
+                    {formatPaiseToInr(riceOffer.price_paise)}
+                  </span>
+                </span>
+                <BestOfferArt />
+              </button>
+            ) : null}
+
             <button
               type="button"
-              onClick={() => navigate(`${base}?view=product&id=${riceOffer.id}`)}
-              className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-gold p-4 text-left text-ink"
+              onClick={() => navigate(`${base}?view=category&cat=veg-fruits`)}
+              className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-[#00595B] p-4 text-left text-white"
             >
               <span>
-                <span className="block text-[11px] font-extrabold">BEST OFFER</span>
+                <span className="block text-[11px] font-extrabold">FRESH TODAY</span>
                 <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
-                  <span className="line-clamp-1">{riceOffer.title}</span>
-                  {formatPaiseToInr(riceOffer.price_paise)}
+                  Veggies
+                  <br />
+                  20% off
                 </span>
               </span>
-              <BestOfferArt />
+              <FreshOfferArt />
             </button>
-          ) : null}
 
-          <button
-            type="button"
-            onClick={() => navigate(`${base}?view=category&cat=veg-fruits`)}
-            className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-[#00595B] p-4 text-left text-white"
-          >
-            <span>
-              <span className="block text-[11px] font-extrabold">FRESH TODAY</span>
-              <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
-                Veggies
-                <br />
-                20% off
+            <button
+              type="button"
+              onClick={() => navigate(`${base}?view=menu`)}
+              className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-food p-4 text-left text-white"
+            >
+              <span>
+                <span className="block text-[11px] font-extrabold">LOCAL FOOD</span>
+                <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
+                  Hot
+                  <br />
+                  biryani
+                </span>
               </span>
-            </span>
-            <FreshOfferArt />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigate(`${base}?view=menu`)}
-            className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-food p-4 text-left text-white"
-          >
-            <span>
-              <span className="block text-[11px] font-extrabold">LOCAL FOOD</span>
-              <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
-                Hot
-                <br />
-                biryani
-              </span>
-            </span>
-            <BiryaniOfferArt />
-          </button>
-        </div>
+              <BiryaniOfferArt />
+            </button>
+          </div>
+        )}
 
         {user ? <RepeatLastOrderCard town={town} userId={user.id} /> : null}
 
-        <h2 className="mb-[-4px] text-[17px] font-extrabold text-ink">Categories</h2>
-        <div className="grid grid-cols-4 gap-2">
-          {STOREFRONT_CATEGORIES.map((cat) => {
-            const visual = CATEGORY_VISUALS[cat.id] ?? {
-              bg: 'bg-[#DDF3E2]',
-              Art: GenericProductArt,
-            };
-            const Art = visual.Art;
-            return (
+        {categories.length > 0 ? (
+        <section className="space-y-3">
+          <SectionTitle>Categories</SectionTitle>
+          <div className="grid grid-cols-4 gap-2">
+            {categories.map((cat) => {
+              const visual = CATEGORY_VISUALS[cat.id] ?? {
+                bg: 'bg-[#DDF3E2]',
+                Art: GenericProductArt,
+              };
+              const Art = visual.Art;
+              return (
               <button
                 key={cat.id}
                 type="button"
@@ -222,28 +265,75 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                   {cat.label}
                 </span>
               </button>
-            );
-          })}
-        </div>
-
-        <h2 className="mb-[-4px] text-[17px] font-extrabold text-ink">Today’s savings</h2>
-        {savings.length > 0 ? (
-          <div className="grid grid-cols-2 gap-2.5">
-            {savings.map((item) => (
-              <SavingsCard
-                key={item.id}
-                item={item}
-                onOpen={() => navigate(`${base}?view=product&id=${item.id}`)}
-                onConflict={(name) => setConflict(buildConflictPrompt(item, name))}
-              />
-            ))}
+              );
+            })}
           </div>
-        ) : (
-          <EmptyState
-            title="The shelves are being stocked"
-            body="Fresh grocery and food items will appear here as soon as the store adds them."
-          />
-        )}
+        </section>
+        ) : null}
+
+        <section className="space-y-2">
+          <SectionTitle
+            action={
+              <button
+                type="button"
+                onClick={() => navigate(`${base}?view=category&cat=all`)}
+                className="text-[12px] font-extrabold text-brand"
+              >
+                See all
+              </button>
+            }
+          >
+            Today’s savings
+          </SectionTitle>
+
+          {store.isLoading ? (
+            <ProductRowSkeleton label="Loading today’s savings…" />
+          ) : savings.length > 0 ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              {savings.map((item) => (
+                <SavingsCard
+                  key={item.id}
+                  item={item}
+                  onOpen={() => navigate(`${base}?view=product&id=${item.id}`)}
+                  onConflict={(name) => setConflict(buildConflictPrompt(item, name))}
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              title="The shelves are being stocked"
+              body="Fresh grocery and food items will appear here as soon as the store adds them."
+            />
+          )}
+        </section>
+
+        {newest.length > 0 ? (
+          <section className="space-y-2">
+            <SectionTitle
+              action={
+                <button
+                  type="button"
+                  onClick={() => navigate(`${base}?view=category&cat=all`)}
+                  className="text-[12px] font-extrabold text-brand"
+                >
+                  See all
+                </button>
+              }
+            >
+              New in store
+            </SectionTitle>
+            <div className="rounded-2xl border border-line bg-white px-3">
+              {newest.map((item) => (
+                <ProductRow
+                  key={item.id}
+                  item={item}
+                  onOpen={() => navigate(`${base}?view=product&id=${item.id}`)}
+                  onConflict={(name) => setConflict(buildConflictPrompt(item, name))}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
 
       <CartSummaryBar />

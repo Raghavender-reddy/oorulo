@@ -80,8 +80,9 @@ export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps
       }
 
       const map = L.map(mapElRef.current).setView([lat, lng], 14);
+      map.attributionControl?.setPrefix(false);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
+        attribution: '&copy; OSM',
         maxZoom: 19,
       }).addTo(map);
 

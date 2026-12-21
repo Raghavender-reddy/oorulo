@@ -7,31 +7,18 @@ import {
   LogOut,
   MapPin,
   Package,
-  Plus,
   ShieldCheck,
   Store,
-  Trash2,
   User,
 } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth, WORKSPACE_ROUTES, type WorkspaceMode } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { getSupabaseClient } from '@/shared/lib/supabase';
-import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
+import { BTN_ACTION_GOLD, BTN_SUBMIT } from '@/shared/ui/buttonStyles';
 import { KitListRow, KitPrimaryButton, KitSecondaryButton } from '@/shared/ui/uiKit';
-
-interface SavedAddress {
-  readonly id: string;
-  readonly label: string;
-  readonly address_line: string;
-  readonly landmark: string | null;
-  readonly phone: string;
-  readonly lat: number | null;
-  readonly lng: number | null;
-  readonly is_default: boolean;
-  readonly is_deliverable?: boolean;
-}
 
 export function ProfilePage() {
   const navigate = useNavigate();
@@ -53,15 +40,6 @@ export function ProfilePage() {
   const [editPhone, setEditPhone] = useState(profile?.phone ?? '');
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
 
-  const [addresses, setAddresses] = useState<SavedAddress[]>([]);
-  const [addressesLoading, setAddressesLoading] = useState(false);
-  const [addressMsg, setAddressMsg] = useState<string | null>(null);
-  const [showAddressForm, setShowAddressForm] = useState(false);
-  const [addrLabel, setAddrLabel] = useState('Home');
-  const [addrLine, setAddrLine] = useState('');
-  const [addrLandmark, setAddrLandmark] = useState('');
-  const [addrPhone, setAddrPhone] = useState('');
-  const [addrDefault, setAddrDefault] = useState(false);
   const [loyaltyPoints, setLoyaltyPoints] = useState<number | null>(null);
 
   useEffect(() => {
@@ -84,71 +62,6 @@ export function ProfilePage() {
       active = false;
     };
   }, [user]);
-
-  const loadAddresses = useCallback(async () => {
-    if (!user) {
-      setAddresses([]);
-      setAddressesLoading(false);
-      return;
-    }
-    setAddressesLoading(true);
-    const { data, error } = await getSupabaseClient()
-      .from('buyer_addresses')
-      .select('id, label, address_line, landmark, phone, lat, lng, is_default, is_deliverable')
-      .eq('user_id', user.id)
-      .order('is_default', { ascending: false })
-      .order('created_at', { ascending: false });
-    setAddressesLoading(false);
-    if (error) {
-      setAddressMsg(error.message);
-      return;
-    }
-    setAddresses((data ?? []) as SavedAddress[]);
-  }, [user]);
-
-  useEffect(() => {
-    void loadAddresses();
-  }, [loadAddresses]);
-
-  const handleSaveAddress = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!user || addrLine.trim().length < 8 || addrPhone.trim().length < 8) {
-      setAddressMsg('Enter a full address and a 10-digit phone number.');
-      return;
-    }
-    const { error } = await getSupabaseClient().rpc('save_buyer_address', {
-      p_id: null,
-      p_label: addrLabel.trim() || 'Home',
-      p_address_line: addrLine.trim(),
-      p_landmark: addrLandmark.trim() || null,
-      p_phone: addrPhone.trim(),
-      p_lat: null,
-      p_lng: null,
-      p_is_default: addrDefault,
-      p_town_id: activeTown?.id ?? null,
-    });
-    if (error) {
-      setAddressMsg(error.message);
-      return;
-    }
-    setAddrLine('');
-    setAddrLandmark('');
-    setAddrDefault(false);
-    setShowAddressForm(false);
-    setAddressMsg('Address saved.');
-    void loadAddresses();
-  };
-
-  const handleDeleteAddress = async (id: string) => {
-    const { error } = await getSupabaseClient().rpc('delete_buyer_address', { p_id: id });
-    if (error) {
-      setAddressMsg(error.message);
-      return;
-    }
-    setAddressMsg('Address removed.');
-    void loadAddresses();
-  };
-
 
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
@@ -238,11 +151,7 @@ export function ProfilePage() {
               </button>
             </div>
 
-            {profileMsg ? (
-              <p className="rounded-xl bg-tint px-3 py-1.5 text-xs font-semibold text-brand">
-                {profileMsg}
-              </p>
-            ) : null}
+            <FeedbackBanner message={profileMsg} onDismiss={() => setProfileMsg(null)} />
 
             {editingProfile ? (
               <form onSubmit={(e) => void handleSaveProfile(e)} className="grid grid-cols-1 gap-2 border-t border-line pt-3 sm:grid-cols-3">
@@ -263,7 +172,7 @@ export function ProfilePage() {
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white hover:bg-brand"
+                  className={`rounded-xl px-4 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}
                 >
                   Save Profile
                 </button>
@@ -443,138 +352,18 @@ export function ProfilePage() {
             </p>
           </section>
 
-          <section className="rounded-3xl border border-line bg-white p-4 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-extrabold text-ink">Saved Address Book</h2>
-                <p className="text-[11px] text-muted">
-                  Keep up to 5 addresses for faster checkout.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAddressForm((v) => !v)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-cta px-3 py-1.5 text-xs font-bold text-white hover:bg-brand"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Add
-              </button>
+          <section className="flex items-center justify-between gap-2 rounded-3xl border border-line bg-white p-4 shadow-2xs">
+            <div>
+              <h2 className="text-sm font-extrabold text-ink">My addresses</h2>
+              <p className="text-[11px] text-muted">Add, change default or remove delivery addresses.</p>
             </div>
-
-            {addressMsg ? (
-              <p className="rounded-xl bg-tint px-3 py-1.5 text-[11px] font-semibold text-ink">
-                {addressMsg}
-              </p>
-            ) : null}
-
-            {showAddressForm ? (
-              <form onSubmit={(e) => void handleSaveAddress(e)} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <input
-                  value={addrLabel}
-                  onChange={(e) => setAddrLabel(e.target.value)}
-                  placeholder="Label (Home / Shop)"
-                  className="rounded-xl border border-line px-3 py-2 text-xs"
-                />
-                <input
-                  type="tel"
-                  value={addrPhone}
-                  onChange={(e) => setAddrPhone(e.target.value)}
-                  placeholder="Phone number"
-                  className="rounded-xl border border-line px-3 py-2 text-xs"
-                />
-                <input
-                  value={addrLine}
-                  onChange={(e) => setAddrLine(e.target.value)}
-                  placeholder="House / street / area (min 8 chars)"
-                  className="rounded-xl border border-line px-3 py-2 text-xs sm:col-span-2"
-                />
-                <input
-                  value={addrLandmark}
-                  onChange={(e) => setAddrLandmark(e.target.value)}
-                  placeholder="Landmark (optional)"
-                  className="rounded-xl border border-line px-3 py-2 text-xs sm:col-span-2"
-                />
-                <label className="flex items-center gap-2 text-[11px] font-semibold text-ink">
-                  <input
-                    type="checkbox"
-                    checked={addrDefault}
-                    onChange={(e) => setAddrDefault(e.target.checked)}
-                  />
-                  Make this my default address
-                </label>
-                <button
-                  type="submit"
-                  className="rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white hover:bg-brand"
-                >
-                  Save Address
-                </button>
-              </form>
-            ) : null}
-
-            <div className="space-y-2">
-              {addressesLoading ? (
-                <LoadingRegion label="Loading saved addresses…" className="space-y-2">
-                  {Array.from({ length: 2 }, (_, index) => (
-                    <div
-                      key={index}
-                      className="rounded-2xl border border-line bg-tint p-3"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1 space-y-2">
-                          <Skeleton className="h-3 w-1/3 rounded-full" />
-                          <Skeleton className="h-2.5 w-4/5 rounded-full" />
-                          <Skeleton className="h-2.5 w-1/2 rounded-full" />
-                        </div>
-                        <Skeleton className="h-7 w-16 shrink-0 rounded-lg" />
-                      </div>
-                    </div>
-                  ))}
-                </LoadingRegion>
-              ) : addresses.length === 0 ? (
-                <p className="rounded-xl bg-tint px-3 py-2 text-[11px] text-muted">
-                  No saved addresses yet. Add one to check out in a single tap.
-                </p>
-              ) : (
-                addresses.map((addr) => (
-                  <div
-                    key={addr.id}
-                    className="flex items-start justify-between gap-2 rounded-2xl border border-line bg-tint p-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="flex items-center gap-1.5 text-xs font-extrabold text-ink">
-                        {addr.label}
-                        {addr.is_default ? (
-                          <span className="rounded-full bg-cta/15 px-1.5 py-0.5 text-[9px] font-bold text-brand">
-                            DEFAULT
-                          </span>
-                        ) : null}
-                        {addr.lat !== null && addr.lng !== null ? (
-                          <span className="text-[9px] font-semibold text-muted">Pinned</span>
-                        ) : null}
-                        {addr.is_deliverable === false ? (
-                          <span className="rounded-full bg-warn-bg px-1.5 py-0.5 text-[9px] font-bold text-warn-ink">
-                            OUT OF AREA
-                          </span>
-                        ) : null}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-muted">
-                        {addr.address_line}
-                        {addr.landmark ? `, ${addr.landmark}` : ''}
-                      </p>
-                      <p className="text-[10px] text-muted">{addr.phone}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteAddress(addr.id)}
-                      aria-label={`Delete ${addr.label} address`}
-                      className="shrink-0 rounded-lg border border-error/30 bg-error-bg p-1.5 text-error"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => navigate(`/t/${activeTown?.slug ?? 'makthal'}/addresses`)}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition ${BTN_ACTION_GOLD}`}
+            >
+              Manage
+            </button>
           </section>
         </>
       )}
@@ -599,9 +388,9 @@ export function ProfilePage() {
         />
         <KitListRow
           icon={<Store className="h-5 w-5" aria-hidden="true" />}
-          label="Seller Studio"
-          subtitle={capabilities.isSeller ? 'Orders, prices & settings' : 'Register your store'}
-          onClick={() => navigate('/seller')}
+          label="My restaurant"
+          subtitle={capabilities.isSeller ? 'Orders, menu & settings' : 'Register your restaurant'}
+          onClick={() => navigate('/restaurant')}
         />
         {capabilities.isAdmin ? (
           <KitListRow
@@ -629,6 +418,7 @@ export function ProfilePage() {
           subtitle="Favourites & instant basket"
           onClick={() => navigate('/saved')}
         />
+        {import.meta.env.DEV ? (
         <KitListRow
           icon={<LayoutGrid className="h-5 w-5 text-cta" aria-hidden="true" />}
           label="UI Kit Gallery"
@@ -640,6 +430,7 @@ export function ProfilePage() {
           }
           onClick={() => navigate('/ui-kit')}
         />
+        ) : null}
         <KitListRow
           icon={<HelpCircle className="h-5 w-5" aria-hidden="true" />}
           label="Terms & Privacy"

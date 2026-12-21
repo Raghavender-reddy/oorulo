@@ -6,6 +6,7 @@ import {
   TownSchema,
   TownWaitlistEntrySchema,
   type CreateTownWaitlistInput,
+  type EligibilityResult,
   type FeatureFlag,
   type ResolveNearestTownResult,
   type Town,
@@ -181,6 +182,43 @@ export class SupabaseTownRepository implements ITownRepository {
       return ok(parsed.data);
     } catch (caught) {
       return err(new NetworkError('Failed to resolve nearest town', caught));
+    }
+  }
+
+  public async checkEligibility(
+    lat: number,
+    lng: number,
+    accuracyM: number | null,
+  ): Promise<Result<EligibilityResult, DomainError>> {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return err(new ValidationError('Invalid GPS coordinates provided'));
+    }
+
+    try {
+      const { data, error } = await this.client.rpc('check_eligibility', {
+        p_lat: lat,
+        p_lng: lng,
+        p_accuracy_m: accuracyM,
+        p_town_id: null,
+      });
+
+      if (error) {
+        return err(mapPostgrestError(error, 'check_eligibility'));
+      }
+
+      const raw = (data ?? null) as Record<string, unknown> | null;
+      if (raw === null || typeof raw !== 'object' || typeof raw.eligible !== 'boolean') {
+        return err(new ValidationError('Malformed response from eligibility service'));
+      }
+
+      return ok({
+        eligible: raw.eligible,
+        reason: typeof raw.reason === 'string' ? raw.reason : null,
+        distance_m: typeof raw.distance_m === 'number' ? raw.distance_m : null,
+        radius_m: typeof raw.radius_m === 'number' ? raw.radius_m : null,
+      });
+    } catch (caught) {
+      return err(new NetworkError('Failed to check delivery area', caught));
     }
   }
 

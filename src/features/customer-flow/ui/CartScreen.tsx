@@ -1,11 +1,13 @@
 import { Minus, Plus, Trash2 } from 'lucide-react';
-import { type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Town } from '@/entities/town';
-import { computeCartTotals, useCartStore, type CartItem } from '@/features/cart';
+import { cartDiscountPaise, useLiveOffers } from '@/features/offers';
+import { computeCartTotals, useCartStore, type CartItem, type CartKind } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
+import { isFoodLine, useCartCheck, type LineCheck } from '../model/useCartCheck';
+import { useServiceHours } from '../model/useServiceHours';
 import { useStorefront } from '../model/useStorefront';
 import {
   CustomerScreen,
@@ -18,15 +20,37 @@ import {
 export function CartScreen({ town }: { readonly town: Town }) {
   const navigate = useNavigate();
   const store = useStorefront(town);
-  const { shop, items, updateQty, removeItem } = useCartStore();
+  const { shop, items, updateQty, removeItem, syncLine, setCheckoutKind } = useCartStore();
+  const hours = useServiceHours();
+  const { checks } = useCartCheck(items);
 
-  const totals = computeCartTotals(items, shop);
-  const grocery = items.filter((item) => item.listingType !== 'SERVICE');
-  const food = items.filter((item) => item.listingType === 'SERVICE');
-  const closed = store.hub ? !store.hub.is_open : false;
-  const minOrderPaise = store.minOrderPaise;
-  const shortfallPaise = Math.max(0, minOrderPaise - totals.subtotalPaise);
-  const canCheckout = totals.itemCount > 0 && shortfallPaise === 0 && !closed;
+  // Two separate carts: each one is its own order with its own fee, minimum and offer.
+  const grocery = items.filter((item) => !isFoodLine(item));
+  const food = items.filter(isFoodLine);
+  const totals = computeCartTotals(items, shop, hours.config);
+  const liveOffers = useLiveOffers(town.id);
+  const minOrderPaise = hours.config.minOrderPaise;
+  const hubClosed = store.hub ? !store.hub.is_open : false;
+
+  const summarise = (rows: CartItem[], kind: CartKind) => {
+    const t = computeCartTotals(rows, shop, hours.config);
+    const offerPaise = cartDiscountPaise(t.subtotalPaise, liveOffers);
+    const closed = !hours.open || (kind === 'grocery' && hubClosed);
+    const shortfallPaise = Math.max(0, minOrderPaise - t.subtotalPaise);
+    const blocked = rows.some((item) => {
+      const status = checks.get(item.listingId)?.status;
+      return status === 'unavailable' || status === 'restaurant_closed' || status === 'stock_changed';
+    });
+    return { t, offerPaise, closed, shortfallPaise, blocked, canCheckout: rows.length > 0 && shortfallPaise === 0 && !closed && !blocked };
+  };
+  const groceryInfo = summarise(grocery, 'grocery');
+  const foodInfo = summarise(food, 'food');
+  const closed = !hours.open || hubClosed;
+
+  const checkout = (kind: CartKind) => {
+    setCheckoutKind(kind);
+    navigate(`/t/${town.slug}/address`);
+  };
 
   const suggestions = store.listings
     .filter((item) => !items.some((row) => row.listingId === item.id))
@@ -83,68 +107,45 @@ export function CartScreen({ town }: { readonly town: Town }) {
       <div className="space-y-4 px-4 py-4">
         {closed ? (
           <div className="rounded-[14px] bg-warn-bg px-3 py-2.5 text-[12px] font-bold text-warn-ink">
-            The store stopped taking orders. Your cart is saved — please try again during
-            opening hours.
+            The store is closed now. Your cart is saved. Orders open at {hours.opensAtLabel}.
           </div>
         ) : null}
 
         {grocery.length > 0 ? (
-          <DeliveryGroup title="DELIVERY 1 · GROCERY">
-            {grocery.map((item) => (
-              <CartLine
-                key={item.listingId}
-                item={item}
-                onQty={updateQty}
-                onRemove={removeItem}
-              />
-            ))}
-          </DeliveryGroup>
+          <OrderCart
+            title="GROCERY ORDER"
+            rows={grocery}
+            kind="grocery"
+            info={groceryInfo}
+            minOrderPaise={minOrderPaise}
+            checks={checks}
+            onQty={updateQty}
+            onRemove={removeItem}
+            onSync={syncLine}
+            onCheckout={checkout}
+            hoursLabel={hours.opensAtLabel}
+          />
         ) : null}
 
         {food.length > 0 ? (
-          <DeliveryGroup title="DELIVERY 2 · FOOD">
-            {food.map((item) => (
-              <CartLine
-                key={item.listingId}
-                item={item}
-                onQty={updateQty}
-                onRemove={removeItem}
-              />
-            ))}
-          </DeliveryGroup>
+          <OrderCart
+            title={`RESTAURANT ORDER${food[0]?.shopName ? ` · ${food[0].shopName.toUpperCase()}` : ''}`}
+            rows={food}
+            kind="food"
+            info={foodInfo}
+            minOrderPaise={minOrderPaise}
+            checks={checks}
+            onQty={updateQty}
+            onRemove={removeItem}
+            onSync={syncLine}
+            onCheckout={checkout}
+            hoursLabel={hours.opensAtLabel}
+          />
         ) : null}
 
-        {shortfallPaise > 0 ? (
-          <div className="rounded-[14px] bg-gold px-3 py-2.5 text-[12px] font-bold text-ink">
-            Add {formatPaiseToInr(shortfallPaise)} more. Minimum order is{' '}
-            {formatPaiseToInr(minOrderPaise)}.
-          </div>
-        ) : null}
-
-        <section className="rounded-2xl border border-line bg-white px-3">
-          <div className="flex items-center justify-between py-3 text-sm">
-            <span className="text-muted">Items</span>
-            <span className="font-extrabold text-ink">
-              {formatPaiseToInr(totals.subtotalPaise)}
-            </span>
-          </div>
-          <div className="flex items-center justify-between border-t border-line py-3 text-sm">
-            <span className="text-muted">Delivery (one fee)</span>
-            <span className="font-extrabold text-ink">
-              {formatPaiseToInr(totals.deliveryFeePaise)}
-            </span>
-          </div>
-          <div className="flex items-center justify-between border-t border-line py-3 text-base">
-            <span className="font-extrabold text-ink">To pay</span>
-            <span className="font-extrabold text-ink">
-              {formatPaiseToInr(totals.totalPaise)}
-            </span>
-          </div>
-        </section>
-
-        {shortfallPaise === 0 ? (
-          <p className="flex items-center gap-1.5 text-[12px] font-bold text-cta">
-            Above {formatPaiseToInr(minOrderPaise)} minimum
+        {grocery.length > 0 && food.length > 0 ? (
+          <p className="m-0 rounded-[14px] bg-tint px-3 py-2 text-[12px] font-extrabold text-brand">
+            Groceries and restaurant food are separate orders. Each has its own delivery, tracking, cancel and refund.
           </p>
         ) : null}
 
@@ -181,54 +182,124 @@ export function CartScreen({ town }: { readonly town: Town }) {
       </div>
 
       <div className="sticky bottom-2 z-30 space-y-2 px-4 pb-2">
-        <PrimaryButton
-          disabled={!canCheckout}
-          onClick={() => {
-            if (canCheckout) {
-              navigate(`/t/${town.slug}/address`);
-            }
-          }}
-        >
-          {closed
-            ? 'Store closed'
-            : shortfallPaise > 0
-              ? `Add ${formatPaiseToInr(shortfallPaise)} more to continue`
-              : 'Choose address →'}
-        </PrimaryButton>
         <SecondaryButton onClick={goShopping}>Keep shopping</SecondaryButton>
       </div>
     </CustomerScreen>
   );
 }
 
-function DeliveryGroup({
+interface OrderInfo {
+  readonly t: ReturnType<typeof computeCartTotals>;
+  readonly offerPaise: number;
+  readonly closed: boolean;
+  readonly shortfallPaise: number;
+  readonly blocked: boolean;
+  readonly canCheckout: boolean;
+}
+
+function OrderCart({
   title,
-  children,
+  rows,
+  kind,
+  info,
+  minOrderPaise,
+  checks,
+  onQty,
+  onRemove,
+  onSync,
+  onCheckout,
+  hoursLabel,
 }: {
   readonly title: string;
-  readonly children: ReactNode;
+  readonly rows: readonly CartItem[];
+  readonly kind: CartKind;
+  readonly info: OrderInfo;
+  readonly minOrderPaise: number;
+  readonly checks: Map<string, LineCheck>;
+  readonly onQty: (listingId: string, qty: number) => void;
+  readonly onRemove: (listingId: string) => void;
+  readonly onSync: (listingId: string, patch: { pricePaise?: number; stockQty?: number }) => void;
+  readonly onCheckout: (kind: CartKind) => void;
+  readonly hoursLabel: string;
 }) {
+  const { t, offerPaise, closed, shortfallPaise, blocked, canCheckout } = info;
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-white">
-      <p className="border-b border-line bg-tint px-3 py-2 text-[10px] font-extrabold tracking-wide text-brand">
-        {title}
-      </p>
-      <div className="divide-y divide-line px-3">{children}</div>
+    <section aria-label={title} className="space-y-3">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white">
+        <p className="border-b border-line bg-tint px-3 py-2 text-[10px] font-extrabold tracking-wide text-brand">
+          {title}
+        </p>
+        <div className="divide-y divide-line px-3">
+          {rows.map((item) => (
+            <CartLine
+              key={item.listingId}
+              item={item}
+              check={checks.get(item.listingId)}
+              onQty={onQty}
+              onRemove={onRemove}
+              onSync={onSync}
+            />
+          ))}
+        </div>
+        <div className="border-t border-line px-3">
+          <div className="flex items-center justify-between py-2.5 text-sm">
+            <span className="text-muted">Items</span>
+            <span className="font-extrabold text-ink">{formatPaiseToInr(t.subtotalPaise)}</span>
+          </div>
+          <div className="flex items-center justify-between border-t border-line py-2.5 text-sm">
+            <span className="text-muted">Delivery</span>
+            <span className="font-extrabold text-ink">{formatPaiseToInr(t.deliveryFeePaise)}</span>
+          </div>
+          {offerPaise > 0 ? (
+            <div className="flex items-center justify-between border-t border-line py-2.5 text-sm">
+              <span className="text-muted">Offer</span>
+              <span className="font-extrabold text-brand">-{formatPaiseToInr(offerPaise)}</span>
+            </div>
+          ) : null}
+          <div className="flex items-center justify-between border-t border-line py-2.5 text-base">
+            <span className="font-extrabold text-ink">To pay</span>
+            <span className="font-extrabold text-ink">{formatPaiseToInr(t.totalPaise - offerPaise)}</span>
+          </div>
+        </div>
+      </div>
+      {shortfallPaise > 0 ? (
+        <div className="rounded-[14px] bg-gold px-3 py-2.5 text-[12px] font-bold text-ink">
+          Add {formatPaiseToInr(shortfallPaise)} more. Minimum order is {formatPaiseToInr(minOrderPaise)}.
+        </div>
+      ) : null}
+      <PrimaryButton disabled={!canCheckout} onClick={() => onCheckout(kind)}>
+        {closed
+          ? `Closed now. Opens at ${hoursLabel}`
+          : blocked
+            ? 'Fix the items marked above'
+            : shortfallPaise > 0
+              ? `Add ${formatPaiseToInr(shortfallPaise)} more to continue`
+              : kind === 'food'
+                ? 'Checkout restaurant order →'
+                : 'Checkout grocery order →'}
+      </PrimaryButton>
     </section>
   );
 }
 
 function CartLine({
   item,
+  check,
   onQty,
   onRemove,
+  onSync,
 }: {
   readonly item: CartItem;
+  readonly check?: LineCheck;
   readonly onQty: (listingId: string, qty: number) => void;
   readonly onRemove: (listingId: string) => void;
+  readonly onSync: (listingId: string, patch: { pricePaise?: number; stockQty?: number }) => void;
 }) {
+  const status = check?.status ?? 'ok';
+  const flagged = status === 'unavailable' || status === 'restaurant_closed';
   return (
-    <div className="flex items-center gap-3 py-3">
+    <div className="py-3">
+    <div className={`flex items-center gap-3 ${flagged ? 'opacity-60' : ''}`}>
       <img
         src={item.imageUrl ?? '/images/grocery/welcome-basket.webp'}
         alt=""
@@ -273,6 +344,51 @@ function CartLine({
           <Trash2 className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
+    </div>
+    {status !== 'ok' && check ? (
+      <div
+        role="status"
+        className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warn-bg px-3 py-2 text-[11px] font-bold text-warn-ink"
+      >
+        <span>
+          {status === 'price_changed' && check.newPricePaise !== undefined
+            ? `Price changed: ${formatPaiseToInr(item.pricePaise)} → ${formatPaiseToInr(check.newPricePaise)}`
+            : check.note}
+        </span>
+        {status === 'price_changed' && check.newPricePaise !== undefined ? (
+          <button
+            type="button"
+            onClick={() => onSync(item.listingId, { pricePaise: check.newPricePaise })}
+            className="font-extrabold text-brand underline"
+          >
+            Update price
+          </button>
+        ) : null}
+        {status === 'stock_changed' && check.availableQty !== undefined ? (
+          <button
+            type="button"
+            onClick={() =>
+              onSync(item.listingId, {
+                stockQty: check.availableQty,
+                pricePaise: check.newPricePaise,
+              })
+            }
+            className="font-extrabold text-brand underline"
+          >
+            Set to {check.availableQty}
+          </button>
+        ) : null}
+        {status === 'unavailable' || status === 'restaurant_closed' ? (
+          <button
+            type="button"
+            onClick={() => onRemove(item.listingId)}
+            className="font-extrabold text-error underline"
+          >
+            Remove
+          </button>
+        ) : null}
+      </div>
+    ) : null}
     </div>
   );
 }

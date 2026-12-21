@@ -1,6 +1,8 @@
 export interface LocDeniedScreenProps {
   readonly onOpenSettings: () => void;
   readonly onTryAgain: () => void;
+  readonly onPickPlace?: () => void;
+  readonly onBrowse?: () => void;
 }
 
 /**
@@ -10,6 +12,8 @@ export interface LocDeniedScreenProps {
 export function LocDeniedScreen({
   onOpenSettings,
   onTryAgain,
+  onPickPlace,
+  onBrowse,
 }: LocDeniedScreenProps) {
   return (
     <div className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink">
@@ -44,6 +48,24 @@ export function LocDeniedScreen({
         >
           Try again
         </button>
+        {onPickPlace ? (
+          <button
+            type="button"
+            onClick={onPickPlace}
+            className="flex h-10 w-full items-center justify-center text-[13px] font-extrabold text-brand"
+          >
+            Pick a place on the map
+          </button>
+        ) : null}
+        {onBrowse ? (
+          <button
+            type="button"
+            onClick={onBrowse}
+            className="flex h-10 w-full items-center justify-center text-[13px] font-extrabold text-brand"
+          >
+            Just browse the store
+          </button>
+        ) : null}
       </div>
     </div>
   );

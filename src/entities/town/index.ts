@@ -8,6 +8,7 @@ export {
 } from './model/schemas';
 export type {
   CreateTownWaitlistInput,
+  EligibilityResult,
   FeatureFlag,
   ResolveNearestTownResult,
   Town,

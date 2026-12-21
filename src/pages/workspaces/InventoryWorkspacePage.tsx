@@ -25,30 +25,40 @@ import {
   searchWebProducts,
   type ExternalProductDraft,
 } from '@/shared/lib/barcodeLookup';
+import {
+  PACK_UNITS,
+  buildDraftFromProduct,
+  buildSuggestedSku,
+  formatPackageSize,
+  goLiveCatalogProduct,
+  parsePackageSize,
+  saveCatalogProductEdit,
+  syncStorefrontListingRecord,
+  type CatalogProductDraft,
+} from '@/shared/lib/catalogForm';
 import { formatPaiseToInr } from '@/shared/lib/format';
-import { parseBulkProductCsv } from '@/shared/lib/inventory';
+import { AddStockPanel } from './AddStockPanel';
+import { stockDelta, type ExistingVariant, type ImportRow, type PlannedRow } from './importPlan';
+import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import { useOperatingStorefronts } from '@/shared/lib/storefronts';
+import { getSupabaseClient } from '@/shared/lib/supabase';
+import { CatalogProductEditor } from '@/shared/ui/CatalogProductEditor';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
+import {
+  BTN_ACTION_GOLD,
+  BTN_DANGER,
+  BTN_SECONDARY,
+  BTN_SUBMIT,
+  BTN_WARN,
+  toggleStatusButtonClass,
+} from '@/shared/ui/buttonStyles';
 import { CardListSkeleton, LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { Spinner } from '@/shared/ui/Spinner';
-import { MART_CATEGORIES } from '@/shared/lib/martCategories';
-import { getSupabaseClient } from '@/shared/lib/supabase';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
 type InventoryTab = 'stock' | 'add' | 'movements' | 'counts' | 'bulk';
 
 const CENTRAL_WAREHOUSE_ID = 'e1000000-0000-4000-8000-000000000001';
-
-function suggestSkuFromName(name: string, code?: string): string {
-  const words = name
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9\s]+/g, ' ')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2);
-  const prefix = words.length > 0 ? words.join('-') : 'ITEM';
-  const suffix = code ? code.slice(-4) : String(Date.now()).slice(-4);
-  return `${prefix}-${suffix}`;
-}
 
 interface InventoryRow {
   readonly id: string;
@@ -70,12 +80,24 @@ interface InventoryRow {
     readonly selling_price_paise: number;
     readonly tax_bps?: number;
     readonly is_active?: boolean;
+    readonly barcodes?: ReadonlyArray<{
+      readonly id?: string;
+      readonly barcode?: string | null;
+      readonly barcode_format?: string | null;
+    }> | null;
     readonly product: {
       readonly id?: string;
       readonly name: string;
+      readonly description?: string | null;
       readonly category_id?: string | null;
+      readonly brand_id?: string | null;
       readonly is_active?: boolean;
       readonly legacy_listing_id?: string | null;
+      readonly images?: ReadonlyArray<{
+        readonly id?: string;
+        readonly public_url?: string | null;
+        readonly is_primary?: boolean | null;
+      }> | null;
     } | null;
   } | null;
 }
@@ -114,7 +136,8 @@ interface StockCountItemRow {
 
 export function InventoryWorkspacePage() {
   const { user, capabilities } = useAuth();
-  const { activeTown, launchedTowns } = useTownContext();
+  const { activeTown } = useTownContext();
+  const { storefronts, currentStorefront } = useOperatingStorefronts();
   const client = getSupabaseClient();
   const queryClient = useQueryClient();
 
@@ -133,19 +156,16 @@ export function InventoryWorkspacePage() {
   const [barcode, setBarcode] = useState('');
   const [barcodeFormat, setBarcodeFormat] = useState<BarcodeScanResult['format']>('EAN_13');
   const [productName, setProductName] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('Grocery Essentials');
+  const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [targetTownId, setTargetTownId] = useState('');
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
-  const [editItemName, setEditItemName] = useState('');
-  const [editItemPriceInr, setEditItemPriceInr] = useState('');
-  const [editItemMrpInr, setEditItemMrpInr] = useState('');
-  const [editItemCategoryId, setEditItemCategoryId] = useState('');
-  const [editItemPackageSize, setEditItemPackageSize] = useState('');
-  const [editItemUnit, setEditItemUnit] = useState('unit');
-  const [editItemTaxBps, setEditItemTaxBps] = useState('0');
+  const [editDraft, setEditDraft] = useState<CatalogProductDraft | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
   const [sku, setSku] = useState('');
+  const [skuEditedManually, setSkuEditedManually] = useState(false);
   const [variantName, setVariantName] = useState('Standard');
-  const [packageSize, setPackageSize] = useState('500 g');
+  const [packQty, setPackQty] = useState('500');
+  const [packUnit, setPackUnit] = useState('g');
   const [mrpInr, setMrpInr] = useState('100');
   const [priceInr, setPriceInr] = useState('90');
   const [initialQty, setInitialQty] = useState('20');
@@ -157,20 +177,32 @@ export function InventoryWorkspacePage() {
   const [webSearching, setWebSearching] = useState(false);
   const [webResults, setWebResults] = useState<ExternalProductDraft[]>([]);
   const [webSearchError, setWebSearchError] = useState<string | null>(null);
-  const [csvText, setCsvText] = useState(
-    'name,sku,variant_name,package_size,mrp_inr,selling_inr,barcode,initial_stock\nSona Masoori Rice,RICE-5KG,5 kg Bag,5 kg,320,289,8901234567890,25',
-  );
 
   const categoriesQuery = useQuery({
     queryKey: ['inventory-ws', 'categories'],
     enabled: Boolean(user && capabilities.canAccessInventory),
     queryFn: async () => {
-      const { data } = await client
+      const { data, error } = await client
         .from('categories')
         .select('id, name, slug, is_active')
         .eq('is_active', true)
         .order('sort_order');
-      return (data ?? []) as Array<{ id: string; name: string; slug: string; is_active: boolean }>;
+      if (error) throw error;
+      return (Array.isArray(data) ? data : []) as Array<{ id: string; name: string; slug: string; is_active: boolean }>;
+    },
+  });
+
+  const brandsQuery = useQuery({
+    queryKey: ['inventory-ws', 'brands'],
+    enabled: Boolean(user && capabilities.canAccessInventory),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('brands')
+        .select('id, name, is_active')
+        .eq('is_active', true)
+        .order('name');
+      if (error) throw error;
+      return (Array.isArray(data) ? data : []) as Array<{ id: string; name: string; is_active: boolean }>;
     },
   });
 
@@ -181,7 +213,7 @@ export function InventoryWorkspacePage() {
       const { data, error } = await client
         .from('inventory')
         .select(
-          'id, variant_id, physical_qty, reserved_qty, damaged_qty, expired_qty, available_qty, min_stock_threshold, target_stock_level, variant:product_variants(id, sku, variant_name, package_size, unit_of_measure, mrp_paise, selling_price_paise, tax_bps, is_active, product:products(id, name, category_id, is_active, legacy_listing_id))',
+          'id, variant_id, physical_qty, reserved_qty, damaged_qty, expired_qty, available_qty, min_stock_threshold, target_stock_level, variant:product_variants(id, sku, variant_name, package_size, unit_of_measure, mrp_paise, selling_price_paise, tax_bps, is_active, barcodes:product_barcodes(id, barcode, barcode_format), product:products(id, name, description, category_id, brand_id, is_active, legacy_listing_id, images:product_images(id, public_url, is_primary)))',
         )
         .order('updated_at', { ascending: false })
         .limit(500);
@@ -204,7 +236,7 @@ export function InventoryWorkspacePage() {
         .lte('expiry_date', inSevenDays.toISOString().slice(0, 10))
         .limit(500);
       if (error) throw error;
-      return (data ?? []) as Array<{
+      return (Array.isArray(data) ? data : []) as Array<{
         variant_id: string;
         batch_number: string;
         expiry_date: string;
@@ -221,7 +253,7 @@ export function InventoryWorkspacePage() {
         p_town_id: activeTown?.id ?? null,
       });
       if (error) throw error;
-      return (data ?? []) as Array<{
+      return (Array.isArray(data) ? data : []) as Array<{
         variant_id: string;
         title: string;
         sku: string;
@@ -280,15 +312,48 @@ export function InventoryWorkspacePage() {
     return <WorkspaceUnauthorized workspaceName="Mana Oori Inventory Workspace" />;
   }
 
+  const existingSkus = new Set(
+    (inventoryQuery.data ?? [])
+      .map((r) => r.variant?.sku?.trim().toUpperCase())
+      .filter((code): code is string => Boolean(code)),
+  );
+
+  const syncAutoSku = (overrides?: {
+    name?: string;
+    qty?: string;
+    unit?: string;
+    variant?: string;
+    code?: string;
+  }) => {
+    const nextPack = formatPackageSize(overrides?.qty ?? packQty, overrides?.unit ?? packUnit);
+    setSku(
+      buildSuggestedSku({
+        name: overrides?.name ?? productName,
+        packSize: nextPack,
+        variant: overrides?.variant ?? variantName,
+        barcode: overrides?.code ?? barcode,
+        existingSkus,
+      }),
+    );
+  };
+
   const applyExternalDraft = (draft: ExternalProductDraft, fallbackBarcode?: string) => {
     const resolvedBarcode = (draft.barcode ?? fallbackBarcode ?? '').trim();
+    const parsedPack = parsePackageSize(draft.packageSize || '1 unit', 'pc');
     setProductName(draft.name);
-    setPackageSize(draft.packageSize || '1 unit');
+    setPackQty(parsedPack.qty);
+    setPackUnit(parsedPack.unit);
     if (resolvedBarcode) {
       setBarcode(resolvedBarcode);
     }
     setImageUrl(draft.imageUrl);
-    setSku(suggestSkuFromName(draft.name, resolvedBarcode));
+    setSkuEditedManually(false);
+    syncAutoSku({
+      name: draft.name,
+      qty: parsedPack.qty,
+      unit: parsedPack.unit,
+      code: resolvedBarcode,
+    });
     const sourceLabel = draft.source.replace(/_/g, ' ');
     setFeedback(
       `Loaded "${draft.name}" from ${sourceLabel}. Review SKU, MRP, Selling Price, and Stock before saving.`,
@@ -329,10 +394,13 @@ export function InventoryWorkspacePage() {
 
     if (outcome.found && outcome.source === 'MANA_OORI_INTERNAL' && outcome.internalVariant) {
       const v = outcome.internalVariant;
+      const parsedPack = parsePackageSize(v.package_size ?? '', 'pc');
       setProductName(v.product?.name ?? '');
       setSku(v.sku ?? '');
+      setSkuEditedManually(Boolean(v.sku));
       setVariantName(v.variant_name ?? 'Standard');
-      setPackageSize(v.package_size ?? '');
+      setPackQty(parsedPack.qty);
+      setPackUnit(parsedPack.unit);
       setMrpInr(String((v.mrp_paise ?? 0) / 100));
       setPriceInr(String((v.selling_price_paise ?? 0) / 100));
       setFeedback(`Loaded existing Mana Oori variant (${v.sku}). You can replenish stock below or in Stock & Levels.`);
@@ -340,6 +408,9 @@ export function InventoryWorkspacePage() {
       applyExternalDraft(outcome.draft, scan.code);
     } else {
       setWebSearchQuery(scan.code);
+      if (!skuEditedManually) {
+        syncAutoSku({ code: scan.code });
+      }
       setFeedback(
         `Barcode ${scan.code} not found in Mana Oori or Open Food/Beauty Facts. Use "Search Web & Load" by product name below or enter manually.`,
       );
@@ -360,6 +431,53 @@ export function InventoryWorkspacePage() {
     setFeedback('Compressed WebP image uploaded.');
   };
 
+  const activeCategories = categoriesQuery.data ?? [];
+  const resolvedCategory =
+    activeCategories.find((c) => c.id === selectedCategoryId) ?? activeCategories[0] ?? null;
+  const resolvedTownId = targetTownId || currentStorefront?.id || activeTown?.id || null;
+  const targetStorefront =
+    storefronts.find((sf) => sf.id === resolvedTownId) ?? currentStorefront;
+  const resolvedHubId = targetStorefront?.hubId ?? currentStorefront?.hubId ?? null;
+
+  const invalidateCatalogCaches = () => {
+    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
+    void queryClient.invalidateQueries({ queryKey: ['storefront-listings'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
+  };
+
+  const syncVariantStockToStorefront = async (variantId: string, nextStockQty: number) => {
+    const row = (inventoryQuery.data ?? []).find((r) => r.variant_id === variantId);
+    const product = row?.variant?.product;
+    const variant = row?.variant;
+    if (!row || !product?.id || !variant) return;
+    const catName =
+      activeCategories.find((c) => c.id === product.category_id)?.name ?? 'General';
+    const primaryImg =
+      product.images?.find((img) => img.is_primary)?.public_url ??
+      product.images?.[0]?.public_url ??
+      null;
+    const isProductLive = (product.is_active ?? true) && (variant.is_active ?? true);
+    await syncStorefrontListingRecord({
+      client,
+      productId: product.id,
+      variantId: row.variant_id,
+      title: product.name,
+      description: product.description,
+      categoryLabel: catName,
+      pricePaise: variant.selling_price_paise,
+      mrpPaise: variant.mrp_paise ?? variant.selling_price_paise,
+      unitLabel: variant.package_size,
+      imageUrl: primaryImg,
+      isAvailable: isProductLive && nextStockQty > 0,
+      stockQty: nextStockQty,
+      legacyListingId: product.legacy_listing_id,
+      townId: resolvedTownId,
+      hubId: resolvedHubId,
+    });
+  };
+
   const handleAdjust = async (
     variantId: string,
     movementType: 'INWARD' | 'REDUCTION' | 'DAMAGED' | 'EXPIRED',
@@ -378,8 +496,48 @@ export function InventoryWorkspacePage() {
       setFeedback(error.message);
       return;
     }
+    const currentRow = (inventoryQuery.data ?? []).find((r) => r.variant_id === variantId);
+    if (currentRow) {
+      const availChange =
+        movementType === 'INWARD'
+          ? Math.abs(delta)
+          : -Math.abs(delta);
+      const nextAvail = Math.max(0, currentRow.available_qty + availChange);
+      await syncVariantStockToStorefront(variantId, nextAvail);
+    }
     setFeedback(`Stock updated (${movementType}: ${delta}).`);
-    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+    invalidateCatalogCaches();
+  };
+
+  const mrpNum = Number(mrpInr);
+  const sellingNum = Number(priceInr);
+  const hasInvalidPrice =
+    Number.isFinite(mrpNum) && Number.isFinite(sellingNum) && mrpNum > 0 && sellingNum > mrpNum;
+  const discountPct =
+    Number.isFinite(mrpNum) &&
+    Number.isFinite(sellingNum) &&
+    mrpNum > 0 &&
+    sellingNum >= 0 &&
+    sellingNum <= mrpNum
+      ? Math.round(((mrpNum - sellingNum) / mrpNum) * 100)
+      : null;
+
+  const formattedPackSize = formatPackageSize(packQty, packUnit);
+
+  const handlePackQtyChange = (next: string) => {
+    const parsed = parsePackageSize(next, '');
+    if (parsed.unit) {
+      setPackQty(parsed.qty);
+      setPackUnit(parsed.unit);
+      if (!skuEditedManually) {
+        syncAutoSku({ qty: parsed.qty, unit: parsed.unit });
+      }
+      return;
+    }
+    setPackQty(next);
+    if (!skuEditedManually) {
+      syncAutoSku({ qty: next });
+    }
   };
 
   const handleCreateProduct = async (e: FormEvent) => {
@@ -387,9 +545,12 @@ export function InventoryWorkspacePage() {
     if (!productName.trim() || !sku.trim()) return;
     setFeedback(null);
 
-    const matchedDbCategory = (categoriesQuery.data ?? []).find(
-      (c) => c.name.toLowerCase() === selectedCategory.trim().toLowerCase(),
-    );
+    const mrpPaise = Math.max(0, Math.round(Number(mrpInr) * 100));
+    const sellingPaise = Math.max(0, Math.round(Number(priceInr) * 100));
+    if (mrpPaise > 0 && sellingPaise > mrpPaise) {
+      setFeedback('Selling Price cannot be higher than MRP.');
+      return;
+    }
 
     const slug = `${productName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
     const { data: prod, error: prodErr } = await client
@@ -397,7 +558,7 @@ export function InventoryWorkspacePage() {
       .insert({
         name: productName.trim(),
         slug,
-        category_id: matchedDbCategory?.id ?? null,
+        category_id: resolvedCategory?.id ?? null,
         created_by: user.id,
         is_active: true,
       })
@@ -415,9 +576,10 @@ export function InventoryWorkspacePage() {
         product_id: prod.id,
         sku: sku.trim().toUpperCase(),
         variant_name: variantName.trim() || 'Standard',
-        package_size: packageSize.trim() || '1 unit',
-        mrp_paise: Math.max(0, Math.round(Number(mrpInr) * 100)),
-        selling_price_paise: Math.max(0, Math.round(Number(priceInr) * 100)),
+        package_size: formattedPackSize,
+        unit_of_measure: packUnit,
+        mrp_paise: mrpPaise,
+        selling_price_paise: sellingPaise,
       })
       .select('id')
       .single();
@@ -445,8 +607,9 @@ export function InventoryWorkspacePage() {
     }
 
     const qty = Number.parseInt(initialQty, 10) || 0;
+    let stockErrMsg: string | null = null;
     if (qty > 0) {
-      await client.rpc('adjust_stock_atomic', {
+      const { error: stockErr } = await client.rpc('adjust_stock_atomic', {
         p_warehouse_id: CENTRAL_WAREHOUSE_ID,
         p_variant_id: variant.id,
         p_movement_type: 'INWARD',
@@ -455,175 +618,302 @@ export function InventoryWorkspacePage() {
         p_batch_number: batchNumber.trim() || null,
         p_expiry_date: expiryDate || null,
       });
+      if (stockErr) {
+        stockErrMsg = stockErr.message;
+      }
     }
 
-    // Sync catalog product directly into the active/selected town storefront listings so customers see it right away
-    const resolvedTownId = targetTownId || activeTown?.id || launchedTowns[0]?.id || null;
-    const { error: syncErr } = await client.rpc('sync_variant_to_storefront_listing', {
-      p_product_id: prod.id,
-      p_variant_id: variant.id,
-      p_town_id: resolvedTownId,
-      p_category: selectedCategory,
-      p_price_paise: Math.max(0, Math.round(Number(priceInr) * 100)),
-      p_mrp_paise: Math.max(0, Math.round(Number(mrpInr) * 100)),
-      p_image_url: imageUrl,
+    // Sync catalog product directly into the operating storefront hub so customers see it right away
+    const categoryLabel = resolvedCategory?.name ?? 'General';
+    const syncRes = await syncStorefrontListingRecord({
+      client,
+      productId: prod.id,
+      variantId: variant.id,
+      title: productName.trim(),
+      categoryLabel,
+      pricePaise: sellingPaise,
+      mrpPaise,
+      unitLabel: formattedPackSize,
+      imageUrl,
+      isAvailable: qty > 0,
+      stockQty: qty,
+      townId: resolvedTownId,
+      hubId: resolvedHubId,
     });
+    const finalSyncError = syncRes.error ?? stockErrMsg;
 
     setProductName('');
     setSku('');
+    setSkuEditedManually(false);
+    setVariantName('Standard');
+    setPackQty('500');
+    setPackUnit('g');
     setBarcode('');
+    setExpiryDate('');
     setImageUrl(null);
     setWebResults([]);
     setWebSearchQuery('');
     setFeedback(
-      syncErr
-        ? `Saved in inventory, but storefront sync failed: ${syncErr.message}`
-        : 'Product, variant, barcode, initial stock & customer storefront listing saved.',
+      finalSyncError
+        ? `Saved in inventory, but storefront sync failed: ${finalSyncError}`
+        : qty <= 0
+          ? 'Product saved in inventory. Add stock (> 0) so customers can see it on the storefront.'
+          : 'Product, variant, barcode, initial stock & customer storefront listing saved.',
     );
     setTab('stock');
-    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
-    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'products'] });
-    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
+    invalidateCatalogCaches();
   };
 
-  const handleBulkCsv = async (e: FormEvent) => {
-    e.preventDefault();
-    const rows = parseBulkProductCsv(csvText);
-    if (rows.length === 0) {
-      setFeedback('No valid CSV rows found.');
+  const startEditingRow = (row: InventoryRow) => {
+    setEditingRowId(row.id);
+    setEditDraft(
+      buildDraftFromProduct({
+        product: row.variant?.product,
+        variant: row.variant,
+        minStockThreshold: row.min_stock_threshold,
+        targetStockLevel: row.target_stock_level,
+      }),
+    );
+  };
+
+  /** Creates one product, variant, barcode, opening stock and storefront listing. Returns an error text or null. */
+  const createImportedProduct = async (
+    row: ImportRow,
+    categorySlug?: string | null,
+  ): Promise<string | null> => {
+    const category =
+      (categorySlug ? activeCategories.find((c) => c.slug === categorySlug) : undefined) ?? resolvedCategory;
+    const categoryLabel = category?.name ?? 'General';
+    const slug = `${row.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
+    const { data: prod, error: prodErr } = await client
+      .from('products')
+      .insert({ name: row.name, slug, category_id: category?.id ?? null, created_by: user.id, is_active: true })
+      .select('id')
+      .single();
+    if (prodErr || !prod) return prodErr?.message ?? 'Could not save the product.';
+
+    const parsedPack = parsePackageSize(row.packageSize, 'pc');
+    const sku =
+      row.sku ||
+      `${row.name.replace(/[^A-Za-z0-9]+/g, '').slice(0, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+    const { data: variant, error: varErr } = await client
+      .from('product_variants')
+      .insert({
+        product_id: prod.id,
+        sku,
+        variant_name: row.variantName,
+        package_size: row.packageSize,
+        unit_of_measure: parsedPack.unit,
+        mrp_paise: row.mrpPaise,
+        selling_price_paise: row.sellingPricePaise,
+      })
+      .select('id')
+      .single();
+    if (varErr || !variant) {
+      await client.from('products').delete().eq('id', prod.id);
+      return varErr?.message ?? 'Could not save the size.';
+    }
+    if (row.barcode) {
+      await client
+        .from('product_barcodes')
+        .insert({ variant_id: variant.id, barcode: row.barcode, barcode_format: 'EAN_13' });
+    }
+    const qty = row.qty ?? 0;
+    if (qty > 0) {
+      await client.rpc('adjust_stock_atomic', {
+        p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+        p_variant_id: variant.id,
+        p_movement_type: 'INWARD',
+        p_qty_delta: qty,
+        p_reason: 'File or catalogue import',
+      });
+    }
+    await syncStorefrontListingRecord({
+      client,
+      productId: prod.id,
+      variantId: variant.id,
+      title: row.name,
+      categoryLabel,
+      pricePaise: row.sellingPricePaise,
+      mrpPaise: row.mrpPaise,
+      unitLabel: row.packageSize,
+      imageUrl: null,
+      isAvailable: qty > 0,
+      stockQty: qty,
+      townId: resolvedTownId,
+      hubId: resolvedHubId,
+    });
+    return null;
+  };
+
+  /** Matched product: update price, and make the shelf quantity equal the file. Never deletes. */
+  const updateImportedProduct = async (planned: Extract<PlannedRow, { kind: 'update' }>): Promise<string | null> => {
+    const { row, match } = planned;
+    const { error } = await client
+      .from('product_variants')
+      .update({ mrp_paise: row.mrpPaise, selling_price_paise: row.sellingPricePaise })
+      .eq('id', match.variantId);
+    if (error) return error.message;
+    const delta = stockDelta(row, match);
+    if (delta !== 0) {
+      const { error: stockErr } = await client.rpc('adjust_stock_atomic', {
+        p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+        p_variant_id: match.variantId,
+        p_movement_type: 'ADJUSTMENT',
+        p_qty_delta: delta,
+        p_reason: 'File or catalogue import',
+      });
+      if (stockErr) return stockErr.message;
+    }
+    return null;
+  };
+
+  const existingVariants: ExistingVariant[] = (inventoryQuery.data ?? []).map((r) => ({
+    variantId: r.variant_id,
+    sku: r.variant?.sku ?? '',
+    productName: r.variant?.product?.name ?? '',
+    packageSize: r.variant?.package_size ?? '',
+    barcodes: (r.variant?.barcodes ?? []).map((b) => b.barcode ?? '').filter(Boolean),
+    physicalQty: r.physical_qty,
+  }));
+
+  const toggleVariantAvailability = async (row: InventoryRow) => {
+    const product = row.variant?.product;
+    const variant = row.variant;
+    const next = !(variant?.is_active ?? true);
+
+    if (next && product?.id) {
+      const catName =
+        activeCategories.find((c) => c.id === product.category_id)?.name ?? null;
+      const primaryImg =
+        product.images?.find((img) => img.is_primary)?.public_url ??
+        product.images?.[0]?.public_url ??
+        null;
+      const res = await goLiveCatalogProduct({
+        client,
+        productId: product.id,
+        variantId: row.variant_id,
+        name: product.name,
+        description: product.description,
+        categoryId: product.category_id,
+        categoryName: catName,
+        sellingPricePaise: variant?.selling_price_paise ?? 0,
+        mrpPaise: variant?.mrp_paise ?? variant?.selling_price_paise ?? 0,
+        packageSize: variant?.package_size,
+        unitOfMeasure: variant?.unit_of_measure,
+        legacyListingId: product.legacy_listing_id,
+        imageUrl: primaryImg,
+        townId: resolvedTownId,
+        hubId: resolvedHubId,
+        availableQty: row.available_qty,
+      });
+      if (!res.ok) {
+        startEditingRow(row);
+        setFeedback(res.error);
+        return;
+      }
+      setFeedback(res.message);
+      invalidateCatalogCaches();
       return;
     }
-    let imported = 0;
-    for (const row of rows) {
-      const slug = `${row.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
-      const { data: prod } = await client
-        .from('products')
-        .insert({ name: row.name, slug, created_by: user.id })
-        .select('id')
-        .single();
-      if (!prod) continue;
 
-      const { data: variant } = await client
-        .from('product_variants')
-        .insert({
-          product_id: prod.id,
-          sku: row.sku.toUpperCase(),
-          variant_name: row.variantName,
-          package_size: row.packageSize,
-          mrp_paise: row.mrpPaise,
-          selling_price_paise: row.sellingPricePaise,
-        })
-        .select('id')
-        .single();
-      if (!variant) continue;
-
-      if (row.barcode) {
-        await client.from('product_barcodes').insert({
-          variant_id: variant.id,
-          barcode: row.barcode,
-          barcode_format: 'EAN_13',
-        });
-      }
-      if (row.initialStock > 0) {
-        await client.rpc('adjust_stock_atomic', {
-          p_warehouse_id: CENTRAL_WAREHOUSE_ID,
-          p_variant_id: variant.id,
-          p_movement_type: 'INWARD',
-          p_qty_delta: row.initialStock,
-          p_reason: 'CSV bulk inward',
-        });
-      }
-      imported += 1;
-    }
-    setFeedback(`Imported ${imported} / ${rows.length} products.`);
-    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
-  };
-
-  const toggleVariantAvailability = async (
-    variantId: string,
-    currentlyActive: boolean,
-    legacyListingId?: string | null,
-  ) => {
-    const next = !currentlyActive;
     const { error } = await client
       .from('product_variants')
       .update({ is_active: next })
-      .eq('id', variantId);
-    if (!error && legacyListingId) {
-      await client.from('listings').update({ is_available: next }).eq('id', legacyListingId);
+      .eq('id', row.variant_id);
+    if (!error && product?.legacy_listing_id) {
+      await client
+        .from('listings')
+        .update({ is_available: next })
+        .eq('id', product.legacy_listing_id);
     }
-    setFeedback(error ? error.message : `Item ${next ? 'enabled & restored' : 'disabled / marked OOS'}.`);
-    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
-    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
+    setFeedback(
+      error ? error.message : `Item ${next ? 'enabled & restored' : 'disabled / marked OOS'}.`,
+    );
+    invalidateCatalogCaches();
   };
 
   const saveInventoryItemEdit = async (row: InventoryRow) => {
     const productId = row.variant?.product?.id;
-    if (!editItemName.trim() || !productId) return;
+    if (!editDraft || !productId) return;
 
-    const nextPricePaise = Math.max(0, Math.round(Number(editItemPriceInr) * 100));
-    const nextMrpPaise = Math.max(0, Math.round(Number(editItemMrpInr) * 100));
-    if (nextMrpPaise > 0 && nextPricePaise > nextMrpPaise) {
-      setFeedback('Selling price cannot be above MRP.');
+    setSavingEdit(true);
+    const primaryImageId =
+      row.variant?.product?.images?.find((img) => img.is_primary)?.id ??
+      row.variant?.product?.images?.[0]?.id ??
+      null;
+    const firstBarcodeId = row.variant?.barcodes?.[0]?.id ?? null;
+
+    const res = await saveCatalogProductEdit({
+      client,
+      productId,
+      variantId: row.variant_id,
+      inventoryId: row.id,
+      legacyListingId: row.variant?.product?.legacy_listing_id ?? null,
+      existingImageId: primaryImageId,
+      existingBarcodeId: firstBarcodeId,
+      previousMinThreshold: row.min_stock_threshold,
+      previousTargetLevel: row.target_stock_level ?? 0,
+      townId: resolvedTownId,
+      hubId: resolvedHubId,
+      availableQty: row.available_qty,
+      draft: editDraft,
+      categories: activeCategories,
+      syncBrand: true,
+      syncStockTargets: true,
+    });
+    setSavingEdit(false);
+
+    if (!res.ok) {
+      setFeedback(res.error);
       return;
-    }
-
-    const { error: productError } = await client
-      .from('products')
-      .update({
-        name: editItemName.trim(),
-        category_id: editItemCategoryId || null,
-      })
-      .eq('id', productId);
-    if (productError) {
-      setFeedback(productError.message);
-      return;
-    }
-
-    const { error: variantError } = await client
-      .from('product_variants')
-      .update({
-        selling_price_paise: nextPricePaise,
-        mrp_paise: nextMrpPaise,
-        package_size: editItemPackageSize.trim() || '1 unit',
-        unit_of_measure: editItemUnit.trim() || 'unit',
-        tax_bps: Math.max(0, Math.min(2800, Number(editItemTaxBps) || 0)),
-      })
-      .eq('id', row.variant_id);
-    if (variantError) {
-      setFeedback(variantError.message);
-      return;
-    }
-
-    if (row.variant?.product?.legacy_listing_id) {
-      await client
-        .from('listings')
-        .update({
-          title: editItemName.trim(),
-          price_paise: nextPricePaise,
-          mrp_paise: nextMrpPaise,
-        })
-        .eq('id', row.variant.product.legacy_listing_id);
     }
 
     setEditingRowId(null);
-    setFeedback('Product details, price and tax updated. Changes are audit-logged.');
-    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
-    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
+    setEditDraft(null);
+    setFeedback(res.message);
+    invalidateCatalogCaches();
   };
 
   const publishProductRow = async (row: InventoryRow) => {
-    const productId = row.variant?.product?.id;
-    if (!productId) return;
-    const { error } = await client.rpc('publish_product', { p_product_id: productId });
-    setFeedback(
-      error
-        ? `Cannot publish: ${error.message}`
-        : 'Product published. It is now visible to customers.',
-    );
-    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
-    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
+    const product = row.variant?.product;
+    const variant = row.variant;
+    if (!product?.id) return;
+
+    const catName =
+      activeCategories.find((c) => c.id === product.category_id)?.name ?? null;
+    const primaryImg =
+      product.images?.find((img) => img.is_primary)?.public_url ??
+      product.images?.[0]?.public_url ??
+      null;
+
+    const res = await goLiveCatalogProduct({
+      client,
+      productId: product.id,
+      variantId: row.variant_id,
+      name: product.name,
+      description: product.description,
+      categoryId: product.category_id,
+      categoryName: catName,
+      sellingPricePaise: variant?.selling_price_paise ?? 0,
+      mrpPaise: variant?.mrp_paise ?? variant?.selling_price_paise ?? 0,
+      packageSize: variant?.package_size,
+      unitOfMeasure: variant?.unit_of_measure,
+      legacyListingId: product.legacy_listing_id,
+      imageUrl: primaryImg,
+      townId: resolvedTownId,
+      hubId: resolvedHubId,
+      availableQty: row.available_qty,
+    });
+
+    if (!res.ok) {
+      startEditingRow(row);
+      setFeedback(res.error);
+      return;
+    }
+
+    setFeedback(res.message);
+    invalidateCatalogCaches();
   };
 
   const archiveProductRow = async (row: InventoryRow) => {
@@ -631,22 +921,48 @@ export function InventoryWorkspacePage() {
     if (!productId) return;
     const reason = window.prompt('Archive reason (shown in the audit log):', 'Discontinued');
     if (!reason) return;
-    const { error } = await client.rpc('archive_product', {
+    const { error: rpcErr } = await client.rpc('archive_product', {
       p_product_id: productId,
       p_reason: reason,
     });
-    setFeedback(error ? error.message : 'Product archived and removed from the storefront.');
-    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
-    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
+    if (rpcErr) {
+      const { error: fallbackErr } = await client
+        .from('products')
+        .update({ is_active: false })
+        .eq('id', productId);
+      if (fallbackErr) {
+        setFeedback(fallbackErr.message || rpcErr.message);
+        return;
+      }
+      await client.from('product_variants').update({ is_active: false }).eq('product_id', productId);
+    }
+    if (row.variant?.product?.legacy_listing_id) {
+      await client
+        .from('listings')
+        .update({ is_available: false })
+        .eq('id', row.variant.product.legacy_listing_id);
+    }
+    setFeedback('Product archived and removed from the storefront.');
+    invalidateCatalogCaches();
   };
 
   const restoreProductRow = async (row: InventoryRow) => {
     const productId = row.variant?.product?.id;
     if (!productId) return;
-    const { error } = await client.rpc('restore_product', { p_product_id: productId });
-    setFeedback(error ? error.message : 'Product restored.');
-    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
-    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
+    await client.from('product_variants').update({ is_active: true }).eq('product_id', productId);
+    const { error: rpcErr } = await client.rpc('restore_product', { p_product_id: productId });
+    if (rpcErr) {
+      await publishProductRow(row);
+      return;
+    }
+    if (row.variant?.product?.legacy_listing_id) {
+      await client
+        .from('listings')
+        .update({ is_available: row.available_qty > 0 })
+        .eq('id', row.variant.product.legacy_listing_id);
+    }
+    setFeedback('Product restored.');
+    invalidateCatalogCaches();
   };
 
   const deleteInventoryItem = async (row: InventoryRow) => {
@@ -666,8 +982,7 @@ export function InventoryWorkspacePage() {
         ? `${error.message} Use Archive instead to keep history.`
         : 'Product permanently deleted.',
     );
-    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
-    void queryClient.invalidateQueries({ queryKey: ['listings', 'nearby'] });
+    invalidateCatalogCaches();
   };
 
   const writeOffExpiredStock = async () => {
@@ -778,8 +1093,12 @@ export function InventoryWorkspacePage() {
           .eq('id', data.id);
       }
     }
+    const currentRow = (inventoryQuery.data ?? []).find((r) => r.variant_id === variantId);
+    if (currentRow) {
+      await syncVariantStockToStorefront(variantId, Math.max(0, currentRow.available_qty + qty));
+    }
     setFeedback(`Received ${qty} unit(s)${supplier.trim() ? ` from ${supplier.trim()}` : ''}.`);
-    void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
+    invalidateCatalogCaches();
     void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'movements'] });
   };
 
@@ -945,11 +1264,7 @@ export function InventoryWorkspacePage() {
         </button>
       </div>
 
-      {feedback ? (
-        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
-          {feedback}
-        </p>
-      ) : null}
+      <FeedbackBanner message={feedback} sticky onDismiss={() => setFeedback(null)} />
 
       {tab === 'stock' ? (
         <div className="space-y-2.5">
@@ -1045,235 +1360,217 @@ export function InventoryWorkspacePage() {
               No matching inventory items. Tap <strong>Add Product</strong> or <strong>Scan Barcode</strong> to stock your central warehouse.
             </div>
           ) : (
-            pagedRows.map((r) => (
-              <div
-                key={r.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-3.5"
-              >
-                <div className="min-w-0 flex-1">
-                  {editingRowId === r.id ? (
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap gap-2">
-                        <input
-                          type="text"
-                          value={editItemName}
-                          onChange={(e) => setEditItemName(e.target.value)}
-                          placeholder="Product name"
-                          className="min-w-40 rounded-lg border border-line px-2 py-1 text-xs"
-                        />
-                        <select
-                          value={editItemCategoryId}
-                          onChange={(e) => setEditItemCategoryId(e.target.value)}
-                          className="rounded-lg border border-line px-2 py-1 text-xs"
-                        >
-                          <option value="">Uncategorised</option>
-                          {(categoriesQuery.data ?? []).map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          type="text"
-                          value={editItemPackageSize}
-                          onChange={(e) => setEditItemPackageSize(e.target.value)}
-                          placeholder="Pack size"
-                          className="w-24 rounded-lg border border-line px-2 py-1 text-xs"
-                        />
-                        <input
-                          type="text"
-                          value={editItemUnit}
-                          onChange={(e) => setEditItemUnit(e.target.value)}
-                          placeholder="Unit"
-                          className="w-20 rounded-lg border border-line px-2 py-1 text-xs"
-                        />
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <label className="flex items-center gap-1 text-[10px] font-bold text-muted">
-                          MRP ₹
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={editItemMrpInr}
-                            onChange={(e) => setEditItemMrpInr(e.target.value)}
-                            className="w-20 rounded-lg border border-line px-2 py-1 text-xs"
-                          />
-                        </label>
-                        <label className="flex items-center gap-1 text-[10px] font-bold text-muted">
-                          Price ₹
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={editItemPriceInr}
-                            onChange={(e) => setEditItemPriceInr(e.target.value)}
-                            className="w-20 rounded-lg border border-line px-2 py-1 text-xs"
-                          />
-                        </label>
-                        <label className="flex items-center gap-1 text-[10px] font-bold text-muted">
-                          GST bps
-                          <input
-                            type="number"
-                            min="0"
-                            max="2800"
-                            step="50"
-                            value={editItemTaxBps}
-                            onChange={(e) => setEditItemTaxBps(e.target.value)}
-                            className="w-20 rounded-lg border border-line px-2 py-1 text-xs"
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => void saveInventoryItemEdit(r)}
-                          className="rounded-lg bg-cta px-2.5 py-1 text-[11px] font-bold text-white"
-                        >
-                          Save
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditingRowId(null)}
-                          className="rounded-lg bg-tint px-2.5 py-1 text-[11px] font-bold text-ink"
-                        >
-                          Cancel
-                        </button>
+            pagedRows.map((r) => {
+              const catName =
+                activeCategories.find((c) => c.id === r.variant?.product?.category_id)?.name ??
+                null;
+              const primaryImage =
+                r.variant?.product?.images?.find((img) => img.is_primary)?.public_url ??
+                r.variant?.product?.images?.[0]?.public_url ??
+                null;
+              const isProductLive =
+                (r.variant?.product?.is_active ?? true) && (r.variant?.is_active ?? true);
+              const previewUrl = resolveProductImageUrl(
+                r.variant?.product?.name ?? 'Product',
+                catName ?? 'General',
+                primaryImage,
+              );
+              const isEditingThisRow = editingRowId === r.id && editDraft !== null;
+
+              return (
+                <div
+                  key={r.id}
+                  className="space-y-3 rounded-2xl border border-line bg-white p-3.5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                      <img
+                        src={previewUrl}
+                        alt={r.variant?.product?.name ?? 'Product'}
+                        className="h-11 w-11 shrink-0 rounded-xl border border-line bg-tint object-cover"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="text-sm font-extrabold text-ink">
+                            {r.variant?.product?.name ?? 'Product'} ({r.variant?.package_size})
+                          </p>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              !isProductLive
+                                ? 'bg-disabled text-muted'
+                                : r.available_qty <= 0
+                                  ? 'bg-warn-bg text-warn-ink'
+                                  : 'bg-tint text-brand'
+                            }`}
+                          >
+                            {!isProductLive
+                              ? 'Draft / Disabled'
+                              : r.available_qty <= 0
+                                ? 'OOS'
+                                : 'Live'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-muted">
+                          {catName ? `${catName} • ` : ''}
+                          SKU: {r.variant?.sku} • {formatPaiseToInr(r.variant?.selling_price_paise ?? 0)}
+                          {(r.variant?.mrp_paise ?? 0) > (r.variant?.selling_price_paise ?? 0)
+                            ? ` (MRP ${formatPaiseToInr(r.variant?.mrp_paise ?? 0)})`
+                            : ''}{' '}
+                          • Min: {r.min_stock_threshold}
+                        </p>
+                        <p className="mt-1 text-[11px] font-semibold text-ink">
+                          Physical: {r.physical_qty} • Reserved: {r.reserved_qty} • Damaged:{' '}
+                          {r.damaged_qty} • Expired: {r.expired_qty} •{' '}
+                          <span
+                            className={
+                              r.available_qty <= r.min_stock_threshold ? 'text-gold' : 'text-brand'
+                            }
+                          >
+                            Available: {r.available_qty}
+                          </span>
+                        </p>
                       </div>
                     </div>
-                  ) : (
-                    <>
-                      <p className="text-sm font-extrabold text-ink">
-                        {r.variant?.product?.name ?? 'Product'} ({r.variant?.package_size})
-                      </p>
-                      <p className="text-[11px] text-muted">
-                        SKU: {r.variant?.sku} • {formatPaiseToInr(r.variant?.selling_price_paise ?? 0)} • Min: {r.min_stock_threshold}
-                      </p>
-                      <p className="mt-1 text-[11px] font-semibold text-ink">
-                        Physical: {r.physical_qty} • Reserved: {r.reserved_qty} • Damaged: {r.damaged_qty} • Expired: {r.expired_qty} •{' '}
-                        <span className={r.available_qty <= r.min_stock_threshold ? 'text-gold' : 'text-brand'}>
-                          Available: {r.available_qty}
-                        </span>
-                      </p>
-                    </>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {canAdjustStock ? (
-                    <>
+                    <div className="flex flex-wrap gap-1.5">
+                      {canAdjustStock ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleAdjust(r.variant_id, 'INWARD', 10, 'Quick inward +10')
+                            }
+                            className="rounded-xl border border-brand/30 bg-tint px-2.5 py-1.5 text-[11px] font-bold text-brand transition hover:bg-brand hover:text-white"
+                          >
+                            +10 Inward
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void receiveStockWithSupplier(r.variant_id)}
+                            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] transition ${BTN_ACTION_GOLD}`}
+                          >
+                            <PackagePlus className="h-3 w-3" />
+                            Receive
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleAdjust(r.variant_id, 'REDUCTION', -1, 'Manual reduction')
+                            }
+                            className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_SECONDARY}`}
+                          >
+                            -1
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleAdjust(r.variant_id, 'DAMAGED', 1, 'Damaged stock')
+                            }
+                            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_WARN}`}
+                          >
+                            <AlertTriangle className="h-3 w-3" />
+                            Damaged
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleAdjust(r.variant_id, 'EXPIRED', 1, 'Expired stock')
+                            }
+                            className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_DANGER}`}
+                          >
+                            Expired
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void updateTargetLevel(r)}
+                            className={`rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition ${BTN_SECONDARY}`}
+                          >
+                            Target +10
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void updateMinThreshold(r.id, r.min_stock_threshold)}
+                            className={`rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition ${BTN_SECONDARY}`}
+                          >
+                            Min +5
+                          </button>
+                        </>
+                      ) : null}
                       <button
                         type="button"
-                        onClick={() => void handleAdjust(r.variant_id, 'INWARD', 10, 'Quick inward +10')}
-                        className="rounded-xl bg-tint px-2.5 py-1.5 text-[11px] font-bold text-brand hover:bg-tint"
+                        onClick={() => {
+                          if (isEditingThisRow) {
+                            setEditingRowId(null);
+                            setEditDraft(null);
+                          } else {
+                            startEditingRow(r);
+                          }
+                        }}
+                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_SECONDARY}`}
                       >
-                        +10 Inward
+                        Edit
                       </button>
                       <button
                         type="button"
-                        onClick={() => void receiveStockWithSupplier(r.variant_id)}
-                        className="inline-flex items-center gap-1 rounded-xl bg-cta px-2.5 py-1.5 text-[11px] font-bold text-white"
+                        onClick={() => void publishProductRow(r)}
+                        className={`rounded-xl px-2.5 py-1.5 text-[11px] transition ${BTN_ACTION_GOLD}`}
                       >
-                        <PackagePlus className="h-3 w-3" />
-                        Receive
+                        Publish / Go Live
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleAdjust(r.variant_id, 'REDUCTION', -1, 'Manual reduction')}
-                        className="rounded-xl bg-tint px-2.5 py-1.5 text-[11px] font-bold text-ink"
+                        onClick={() => void archiveProductRow(r)}
+                        className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_WARN}`}
                       >
-                        -1
+                        <Archive className="h-3 w-3" />
+                        Archive
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleAdjust(r.variant_id, 'DAMAGED', 1, 'Damaged stock')}
-                        className="inline-flex items-center gap-1 rounded-xl bg-warn-bg px-2.5 py-1.5 text-[11px] font-bold text-warn-ink"
+                        onClick={() => void restoreProductRow(r)}
+                        className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_SECONDARY}`}
                       >
-                        <AlertTriangle className="h-3 w-3" />
-                        Damaged
+                        <RotateCcw className="h-3 w-3" />
+                        Restore
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleAdjust(r.variant_id, 'EXPIRED', 1, 'Expired stock')}
-                        className="rounded-xl bg-error-bg px-2.5 py-1.5 text-[11px] font-bold text-error"
+                        onClick={() => void toggleVariantAvailability(r)}
+                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${
+                          r.variant?.is_active === false
+                            ? toggleStatusButtonClass(true)
+                            : BTN_WARN
+                        }`}
                       >
-                        Expired
+                        {r.variant?.is_active === false ? 'Enable / Restore' : 'Disable / OOS'}
                       </button>
                       <button
                         type="button"
-                        onClick={() => void updateTargetLevel(r)}
-                        className="rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-semibold text-ink"
+                        onClick={() => void deleteInventoryItem(r)}
+                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_DANGER}`}
                       >
-                        Target +10
+                        Delete
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => void updateMinThreshold(r.id, r.min_stock_threshold)}
-                        className="rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-semibold text-ink"
-                      >
-                        Min +5
-                      </button>
-                    </>
+                    </div>
+                  </div>
+                  {isEditingThisRow && editDraft ? (
+                    <CatalogProductEditor
+                      draft={editDraft}
+                      onChange={setEditDraft}
+                      categories={activeCategories}
+                      brands={brandsQuery.data ?? []}
+                      existingSkus={existingSkus}
+                      showStockTargets
+                      saving={savingEdit}
+                      onSave={() => void saveInventoryItemEdit(r)}
+                      onCancel={() => {
+                        setEditingRowId(null);
+                        setEditDraft(null);
+                      }}
+                    />
                   ) : null}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingRowId(r.id);
-                      setEditItemName(r.variant?.product?.name ?? '');
-                      setEditItemPriceInr(String((r.variant?.selling_price_paise ?? 0) / 100));
-                      setEditItemMrpInr(String((r.variant?.mrp_paise ?? 0) / 100));
-                      setEditItemCategoryId(r.variant?.product?.category_id ?? '');
-                      setEditItemPackageSize(r.variant?.package_size ?? '');
-                      setEditItemUnit(r.variant?.unit_of_measure ?? 'unit');
-                      setEditItemTaxBps(String(r.variant?.tax_bps ?? 0));
-                    }}
-                    className="rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-bold text-ink"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void publishProductRow(r)}
-                    className="rounded-xl bg-cta px-2.5 py-1.5 text-[11px] font-bold text-white"
-                  >
-                    Publish
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void archiveProductRow(r)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-bold text-ink"
-                  >
-                    <Archive className="h-3 w-3" />
-                    Archive
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void restoreProductRow(r)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-bold text-ink"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Restore
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void toggleVariantAvailability(
-                        r.variant_id,
-                        r.variant?.is_active ?? true,
-                        r.variant?.product?.legacy_listing_id,
-                      )
-                    }
-                    className="rounded-xl border border-line px-2.5 py-1.5 text-[11px] font-bold text-ink"
-                  >
-                    {r.variant?.is_active === false ? 'Enable / Restore' : 'Disable / OOS'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void deleteInventoryItem(r)}
-                    className="rounded-xl bg-error-bg px-2.5 py-1.5 text-[11px] font-bold text-error"
-                  >
-                    Delete
-                  </button>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
 
           {filteredRows.length > 0 ? (
@@ -1306,24 +1603,34 @@ export function InventoryWorkspacePage() {
       ) : null}
 
       {tab === 'add' ? (
-        <form onSubmit={handleCreateProduct} className="space-y-3 rounded-2xl border border-line bg-white p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-extrabold text-ink">Create Product &amp; Variant</h2>
+        <form onSubmit={handleCreateProduct} className="space-y-4 rounded-2xl border border-line bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-3">
+            <div>
+              <h2 className="text-base font-extrabold text-ink">Create Product &amp; Variant</h2>
+              <p className="text-xs text-muted">
+                Add a new item, set its pack size &amp; price, and add opening stock to list it in the store.
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => setScannerOpen(true)}
-              className="inline-flex items-center gap-1 rounded-xl bg-tint px-3 py-1.5 text-xs font-bold text-brand"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-tint px-3 py-2 text-xs font-bold text-brand hover:bg-tint/80"
             >
               <ScanBarcode className="h-3.5 w-3.5" />
               Scan Camera
             </button>
           </div>
 
-          {/* Search Web & Load panel */}
-          <div className="space-y-2 rounded-xl border border-line bg-tint p-3">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
-              <Globe className="h-3.5 w-3.5 text-brand" />
-              <span>Search Web &amp; Load Product Details</span>
+          {/* Optional Search Web & Load panel */}
+          <div className="space-y-2 rounded-xl border border-line bg-tint/70 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                <Globe className="h-3.5 w-3.5 text-brand" />
+                <span>Search Web &amp; Auto-Fill Details</span>
+              </div>
+              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-muted">
+                Optional
+              </span>
             </div>
             <div className="flex gap-2">
               <input
@@ -1364,7 +1671,7 @@ export function InventoryWorkspacePage() {
                         <img
                           src={item.imageUrl}
                           alt={item.name}
-                          className="h-9 w-9 shrink-0 rounded-lg border border-line object-contain bg-tint"
+                          className="h-9 w-9 shrink-0 rounded-lg border border-line bg-tint object-contain"
                         />
                       ) : (
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-tint text-[10px] font-bold text-muted/60">
@@ -1392,124 +1699,365 @@ export function InventoryWorkspacePage() {
             ) : null}
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <input
-              type="text"
-              value={barcode}
-              onChange={(e) => setBarcode(e.target.value)}
-              placeholder="Barcode (EAN-13 / UPC / Code-128)"
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <input
-              type="text"
-              required
-              value={sku}
-              onChange={(e) => setSku(e.target.value)}
-              placeholder="SKU (e.g. MILK-500ML)"
-              className="rounded-xl border border-line px-3 py-2 text-xs uppercase"
-            />
-            <input
-              type="text"
-              required
-              value={productName}
-              onChange={(e) => setProductName(e.target.value)}
-              placeholder="Product Name (e.g. Nandini Fresh Milk)"
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <select
-              aria-label="Product Category"
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink"
-            >
-              {Array.from(
-                new Set([
-                  ...MART_CATEGORIES.map((c) => c.label),
-                  ...(categoriesQuery.data ?? []).map((c) => c.name),
-                ]),
-              ).map((catLabel) => (
-                <option key={catLabel} value={catLabel}>
-                  Category: {catLabel}
-                </option>
-              ))}
-            </select>
-            {launchedTowns.length > 0 ? (
-              <select
-                aria-label="Storefront Town"
-                value={targetTownId || activeTown?.id || launchedTowns[0]?.id || ''}
-                onChange={(e) => setTargetTownId(e.target.value)}
-                className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink"
-              >
-                {launchedTowns.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    Storefront Town: {t.name}
-                  </option>
-                ))}
-              </select>
-            ) : null}
-            <input
-              type="text"
-              value={packageSize}
-              onChange={(e) => setPackageSize(e.target.value)}
-              placeholder="Package Size (e.g. 500 ml, 5 kg)"
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              value={mrpInr}
-              onChange={(e) => setMrpInr(e.target.value)}
-              placeholder="MRP (₹)"
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              value={priceInr}
-              onChange={(e) => setPriceInr(e.target.value)}
-              placeholder="Selling Price (₹)"
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <input
-              type="number"
-              min="0"
-              value={initialQty}
-              onChange={(e) => setInitialQty(e.target.value)}
-              placeholder="Initial Stock Qty"
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <input
-              type="date"
-              value={expiryDate}
-              onChange={(e) => setExpiryDate(e.target.value)}
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <input
-              type="text"
-              value={batchNumber}
-              onChange={(e) => setBatchNumber(e.target.value)}
-              placeholder="Batch Number"
-              className="rounded-xl border border-line px-3 py-2 text-xs"
-            />
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-xs font-semibold text-ink">
-              {imageUrl ? (
-                <img src={imageUrl} alt="Product preview" className="h-6 w-6 rounded object-cover" />
-              ) : (
-                <ImagePlus className="h-4 w-4 text-brand" />
-              )}
-              <span className="truncate">
-                {uploadingImg ? 'Compressing & Uploading...' : imageUrl ? 'Product Image Ready (Change)' : 'Upload Product Photo (R2)'}
-              </span>
-              <input type="file" accept="image/*" onChange={(e) => void handleImageFile(e)} className="hidden" />
-            </label>
+          {/* Section 1: Product Basics */}
+          <div className="space-y-3 rounded-xl border border-line bg-bg/50 p-3.5">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-brand">
+              1. Product Details
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label htmlFor="inv-product-name" className="block text-xs font-bold text-ink">
+                  Product Name <span className="text-error">*</span>
+                </label>
+                <input
+                  id="inv-product-name"
+                  type="text"
+                  required
+                  value={productName}
+                  onChange={(e) => {
+                    const nextName = e.target.value;
+                    setProductName(nextName);
+                    if (!skuEditedManually) {
+                      syncAutoSku({ name: nextName });
+                    }
+                  }}
+                  placeholder="Product Name (e.g. Nandini Fresh Milk)"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Name customers see in the app.</p>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="inv-product-category" className="block text-xs font-bold text-ink">
+                    Category <span className="text-error">*</span>
+                  </label>
+                  <span className="text-[10px] font-semibold text-muted">
+                    {activeCategories.length} active
+                  </span>
+                </div>
+                <select
+                  id="inv-product-category"
+                  aria-label="Product Category"
+                  value={resolvedCategory?.id ?? ''}
+                  onChange={(e) => setSelectedCategoryId(e.target.value)}
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
+                >
+                  {activeCategories.length === 0 ? (
+                    <option value="">
+                      {categoriesQuery.isLoading ? 'Loading categories…' : 'No active categories — add in Admin'}
+                    </option>
+                  ) : (
+                    activeCategories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))
+                  )}
+                </select>
+                <p className="text-[11px] text-muted">Only active Admin categories are listed.</p>
+              </div>
+
+              {storefronts.length > 0 ? (
+                <div className="space-y-1">
+                  <label htmlFor="inv-storefront-town" className="block text-xs font-bold text-ink">
+                    Storefront Town
+                  </label>
+                  <select
+                    id="inv-storefront-town"
+                    aria-label="Storefront Town"
+                    value={targetTownId || currentStorefront?.id || ''}
+                    onChange={(e) => setTargetTownId(e.target.value)}
+                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
+                  >
+                    {storefronts.map((sf) => (
+                      <option key={sf.id} value={sf.id} disabled={!sf.isOperating}>
+                        {sf.isOperating ? sf.name : `${sf.name} (Not operating)`}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-muted">
+                    Operating storefront defaults first; inactive towns are disabled.
+                  </p>
+                </div>
+              ) : null}
+
+              <div className="space-y-1">
+                <span className="block text-xs font-bold text-ink">Product Photo (Optional)</span>
+                <div className="flex items-center gap-2">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-line bg-white px-3 py-2 text-xs font-semibold text-ink hover:border-brand">
+                    {imageUrl ? (
+                      <img src={imageUrl} alt="Product preview" className="h-6 w-6 shrink-0 rounded object-cover" />
+                    ) : (
+                      <ImagePlus className="h-4 w-4 shrink-0 text-brand" />
+                    )}
+                    <span className="truncate">
+                      {uploadingImg
+                        ? 'Compressing & Uploading...'
+                        : imageUrl
+                          ? 'Image Ready (Tap to change)'
+                          : 'Upload Product Photo'}
+                    </span>
+                    <input type="file" accept="image/*" onChange={(e) => void handleImageFile(e)} className="hidden" />
+                  </label>
+                  {imageUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => setImageUrl(null)}
+                      className="rounded-xl border border-line bg-white px-2.5 py-2 text-[11px] font-bold text-error"
+                    >
+                      Remove
+                    </button>
+                  ) : null}
+                </div>
+                <p className="text-[11px] text-muted">Compressed automatically before upload.</p>
+              </div>
+            </div>
           </div>
+
+          {/* Section 2: Pack, Variant & Codes */}
+          <div className="space-y-3 rounded-xl border border-line bg-bg/50 p-3.5">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-brand">
+              2. Pack, Variant &amp; Codes
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="inv-package-size" className="block text-xs font-bold text-ink">
+                    Pack Size &amp; Unit <span className="text-error">*</span>
+                  </label>
+                  <span className="rounded-full bg-tint px-2 py-0.5 text-[10px] font-bold text-brand">
+                    Shows as: {formattedPackSize}
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    id="inv-package-size"
+                    type="text"
+                    inputMode="decimal"
+                    required
+                    value={packQty}
+                    onChange={(e) => handlePackQtyChange(e.target.value)}
+                    placeholder="Package Size (e.g. 500)"
+                    className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                  />
+                  <select
+                    id="inv-package-unit"
+                    aria-label="Pack Unit"
+                    value={packUnit}
+                    onChange={(e) => {
+                      const nextUnit = e.target.value;
+                      setPackUnit(nextUnit);
+                      if (!skuEditedManually) {
+                        syncAutoSku({ unit: nextUnit });
+                      }
+                    }}
+                    className="w-36 shrink-0 rounded-xl border border-line bg-white px-2.5 py-2 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
+                  >
+                    {PACK_UNITS.map((u) => (
+                      <option key={u.value} value={u.value}>
+                        {u.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <p className="text-[11px] text-muted">
+                  Enter number + pick unit: grams (g), kg, ml, liters (L), pack, or piece.
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="inv-variant-name" className="block text-xs font-bold text-ink">
+                  Variant Label
+                </label>
+                <input
+                  id="inv-variant-name"
+                  type="text"
+                  value={variantName}
+                  onChange={(e) => {
+                    const nextVariant = e.target.value;
+                    setVariantName(nextVariant);
+                    if (!skuEditedManually) {
+                      syncAutoSku({ variant: nextVariant });
+                    }
+                  }}
+                  placeholder="e.g. Standard, Full Cream, Salted"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Distinguishes flavors or pack styles of the same item.</p>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="inv-sku" className="block text-xs font-bold text-ink">
+                    Item Code (SKU) <span className="text-error">*</span>
+                  </label>
+                  {!skuEditedManually && sku ? (
+                    <span className="rounded-full bg-tint px-2 py-0.5 text-[10px] font-bold text-brand">
+                      Auto-generated
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSkuEditedManually(false);
+                        syncAutoSku();
+                      }}
+                      className="text-[11px] font-bold text-brand hover:underline"
+                    >
+                      Auto-fill
+                    </button>
+                  )}
+                </div>
+                <input
+                  id="inv-sku"
+                  type="text"
+                  required
+                  value={sku}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSku(val);
+                    setSkuEditedManually(val.trim() !== '');
+                  }}
+                  placeholder="SKU (e.g. MILK-500ML)"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs uppercase focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">
+                  Auto-generated from product name &amp; pack size (editable).
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="inv-barcode" className="block text-xs font-bold text-ink">
+                  Barcode (Optional)
+                </label>
+                <input
+                  id="inv-barcode"
+                  type="text"
+                  value={barcode}
+                  onChange={(e) => {
+                    const nextCode = e.target.value;
+                    setBarcode(nextCode);
+                    if (!skuEditedManually) {
+                      syncAutoSku({ code: nextCode });
+                    }
+                  }}
+                  placeholder="Barcode (EAN-13 / UPC / Code-128)"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Number below pack barcode lines, or use Scan Camera.</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3: Pricing & Opening Stock */}
+          <div className="space-y-3 rounded-xl border border-line bg-bg/50 p-3.5">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-brand">
+              3. Pricing &amp; Opening Stock
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="space-y-1">
+                <label htmlFor="inv-mrp" className="block text-xs font-bold text-ink">
+                  MRP (₹) <span className="text-error">*</span>
+                </label>
+                <input
+                  id="inv-mrp"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value={mrpInr}
+                  onChange={(e) => setMrpInr(e.target.value)}
+                  placeholder="MRP (₹)"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Printed maximum retail price.</p>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="inv-selling-price" className="block text-xs font-bold text-ink">
+                    Selling Price (₹) <span className="text-error">*</span>
+                  </label>
+                  {hasInvalidPrice ? (
+                    <span className="text-[10px] font-bold text-error">Exceeds MRP</span>
+                  ) : discountPct !== null ? (
+                    <span className="rounded-full bg-tint px-2 py-0.5 text-[10px] font-bold text-brand">
+                      {discountPct > 0 ? `${discountPct}% off` : 'At MRP'}
+                    </span>
+                  ) : null}
+                </div>
+                <input
+                  id="inv-selling-price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value={priceInr}
+                  onChange={(e) => setPriceInr(e.target.value)}
+                  placeholder="Selling Price (₹)"
+                  className={`w-full rounded-xl border bg-white px-3 py-2 text-xs focus:outline-none ${
+                    hasInvalidPrice ? 'border-error' : 'border-line focus:border-brand'
+                  }`}
+                />
+                <p className={`text-[11px] ${hasInvalidPrice ? 'font-semibold text-error' : 'text-muted'}`}>
+                  {hasInvalidPrice
+                    ? 'Selling Price cannot be higher than MRP.'
+                    : 'Final price customers pay.'}
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="inv-initial-qty" className="block text-xs font-bold text-ink">
+                  Opening Stock Qty
+                </label>
+                <input
+                  id="inv-initial-qty"
+                  type="number"
+                  min="0"
+                  value={initialQty}
+                  onChange={(e) => setInitialQty(e.target.value)}
+                  placeholder="Initial Stock Qty"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Units currently ready in warehouse.</p>
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="inv-batch" className="block text-xs font-bold text-ink">
+                  Batch Number (Optional)
+                </label>
+                <input
+                  id="inv-batch"
+                  type="text"
+                  value={batchNumber}
+                  onChange={(e) => setBatchNumber(e.target.value)}
+                  placeholder="Batch Number"
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Supplier lot tag for inward tracking.</p>
+              </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <label htmlFor="inv-expiry" className="block text-xs font-bold text-ink">
+                  Expiry Date (Optional)
+                </label>
+                <input
+                  id="inv-expiry"
+                  type="date"
+                  value={expiryDate}
+                  onChange={(e) => setExpiryDate(e.target.value)}
+                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                />
+                <p className="text-[11px] text-muted">Leave blank for items that do not expire.</p>
+              </div>
+            </div>
+          </div>
+
           <button
             type="submit"
-            className="w-full rounded-xl bg-cta py-2.5 text-xs font-extrabold text-white hover:bg-cta"
+            disabled={hasInvalidPrice}
+            className={`w-full rounded-xl py-3 text-xs font-extrabold transition ${BTN_SUBMIT}`}
           >
             Save Product &amp; Stock Inward
           </button>
@@ -1529,7 +2077,7 @@ export function InventoryWorkspacePage() {
             <button
               type="button"
               onClick={() => void startStockCount()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-cta px-3.5 py-2 text-xs font-bold text-white"
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs transition ${BTN_ACTION_GOLD}`}
             >
               <ClipboardList className="h-3.5 w-3.5" />
               Start new count
@@ -1583,7 +2131,7 @@ export function InventoryWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void postStockCount(activeCountId)}
-                      className="rounded-xl bg-ink px-3 py-1.5 text-xs font-bold text-white"
+                      className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${BTN_SUBMIT}`}
                     >
                       Post count
                     </button>
@@ -1671,24 +2219,16 @@ export function InventoryWorkspacePage() {
       ) : null}
 
       {tab === 'bulk' ? (
-        <form onSubmit={handleBulkCsv} className="space-y-3 rounded-2xl border border-line bg-white p-4">
+        <div className="space-y-2">
           <h2 className="text-sm font-extrabold text-ink">Bulk CSV Product Upload</h2>
-          <p className="text-[11px] text-muted">
-            Columns: <code>name,sku,variant_name,package_size,mrp_inr,selling_inr,barcode,initial_stock</code>
-          </p>
-          <textarea
-            rows={5}
-            value={csvText}
-            onChange={(e) => setCsvText(e.target.value)}
-            className="w-full rounded-xl border border-line p-3 font-mono text-[11px]"
+          <AddStockPanel
+            userId={user.id}
+            existing={existingVariants}
+            createRow={createImportedProduct}
+            updateRow={updateImportedProduct}
+            onFinished={invalidateCatalogCaches}
           />
-          <button
-            type="submit"
-            className="rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white"
-          >
-            Import CSV Rows
-          </button>
-        </form>
+        </div>
       ) : null}
 
       <BarcodeScannerModal

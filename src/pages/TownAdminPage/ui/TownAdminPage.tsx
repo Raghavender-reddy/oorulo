@@ -5,19 +5,21 @@ import { useAuth } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { analyticsTracker, shopRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { useOperatingStorefronts } from '@/shared/lib/storefronts';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
+import { toggleStatusButtonClass } from '@/shared/ui/buttonStyles';
 import { CardListSkeleton, StatCardsSkeleton } from '@/shared/ui/Skeleton';
 
 export function TownAdminPage() {
   const { user, openAuthModal } = useAuth();
-  const { launchedTowns, activeTown } = useTownContext();
+  const { activeTown } = useTownContext();
+  const { storefronts, currentStorefront } = useOperatingStorefronts();
   const queryClient = useQueryClient();
 
-  const [selectedTownId, setSelectedTownId] = useState(
-    activeTown?.id ?? launchedTowns[0]?.id ?? '',
-  );
+  const [selectedTownId, setSelectedTownId] = useState('');
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
-  const townId = selectedTownId || activeTown?.id || launchedTowns[0]?.id || '';
+  const townId = selectedTownId || currentStorefront?.id || activeTown?.id || '';
 
   const summaryQuery = useQuery({
     queryKey: ['admin', 'summary', townId, user?.id],
@@ -95,19 +97,17 @@ export function TownAdminPage() {
           onChange={(e) => setSelectedTownId(e.target.value)}
           className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink"
         >
-          {launchedTowns.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}, {t.state}
+          {storefronts.map((sf) => (
+            <option key={sf.id} value={sf.id} disabled={!sf.isOperating}>
+              {sf.isOperating
+                ? `${sf.name}, ${sf.state}`
+                : `${sf.name}, ${sf.state} (Not operating)`}
             </option>
           ))}
         </select>
       </div>
 
-      {actionMsg ? (
-        <div className="rounded-xl border border-line bg-tint px-4 py-2.5 text-xs font-semibold text-brand">
-          {actionMsg}
-        </div>
-      ) : null}
+      <FeedbackBanner message={actionMsg} sticky onDismiss={() => setActionMsg(null)} />
 
       {summaryQuery.isLoading ? (
         <StatCardsSkeleton label="Loading town analytics…" />      ) : summaryQuery.error ? (
@@ -177,11 +177,9 @@ export function TownAdminPage() {
                   onClick={() =>
                     void handleModerate(shop.id, { isVerified: !shop.is_verified })
                   }
-                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold ${
-                    shop.is_verified
-                      ? 'bg-cta text-white'
-                      : 'border border-line text-ink'
-                  }`}
+                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs transition ${toggleStatusButtonClass(
+                    shop.is_verified,
+                  )}`}
                 >
                   <BadgeCheck className="h-3.5 w-3.5" />
                   {shop.is_verified ? 'Verified' : 'Verify'}
@@ -191,10 +189,10 @@ export function TownAdminPage() {
                   onClick={() =>
                     void handleModerate(shop.id, { isFeatured: !shop.is_featured })
                   }
-                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold ${
+                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                     shop.is_featured
-                      ? 'bg-ink text-white'
-                      : 'border border-line text-ink'
+                      ? 'border border-gold bg-gold text-ink font-extrabold'
+                      : 'border border-line bg-white text-ink hover:bg-tint'
                   }`}
                 >
                   <Sparkles className="h-3.5 w-3.5" />

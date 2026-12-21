@@ -158,15 +158,20 @@ export const CreateOrderV3InputSchema = z.object({
   paymentMethod: PaymentMethodSchema,
   deliveryAddress: z.string().trim().min(5, 'Please enter your full address'),
   buyerPhone: z.string().trim().min(10, 'Enter a valid 10-digit phone number').max(16),
-  deviceLat: z.number().min(-90).max(90),
-  deviceLng: z.number().min(-180).max(180),
-  deviceAccuracyM: z.number().nonnegative(),
+  // Null when the customer orders for someone else from outside the delivery area.
+  deviceLat: z.number().min(-90).max(90).nullable(),
+  deviceLng: z.number().min(-180).max(180).nullable(),
+  deviceAccuracyM: z.number().nonnegative().nullable(),
   dropLat: z.number().min(-90).max(90),
   dropLng: z.number().min(-180).max(180),
   addressId: z.string().uuid().optional(),
   serviceSlot: z.string().trim().max(120).optional(),
   notes: z.string().trim().max(400).optional(),
   couponCode: z.string().trim().max(40).optional(),
+  receiverName: z.string().trim().max(80).optional(),
+  receiverPhone: z.string().trim().max(16).optional(),
+  /** One per checkout attempt; makes the call safe to repeat. */
+  idempotencyKey: z.string().uuid().nullable().optional(),
 });
 
 export type CreateOrderV3Input = z.infer<typeof CreateOrderV3InputSchema>;
@@ -195,6 +200,9 @@ export const BuyerAddressSchema = z.object({
   lng: z.number().nullable().optional(),
   town_id: z.string().uuid().nullable().optional(),
   is_deliverable: z.boolean().optional(),
+  receiver_name: z.string().nullable().optional(),
+  receiver_phone: z.string().nullable().optional(),
+  house_no: z.string().nullable().optional(),
   created_at: z.string().optional(),
   updated_at: z.string().optional(),
 });
@@ -210,6 +218,9 @@ export const CreateBuyerAddressInputSchema = z.object({
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
   townId: z.string().uuid().optional(),
+  houseNo: z.string().trim().max(60).optional(),
+  receiverName: z.string().trim().max(80).optional(),
+  receiverPhone: z.string().trim().max(16).optional(),
 });
 
 export type CreateBuyerAddressInput = z.infer<typeof CreateBuyerAddressInputSchema>;

@@ -67,7 +67,7 @@ export class SupabaseOrderRepository implements IOrderRepository {
     const v = parsedInput.data;
 
     try {
-      const { data, error } = await this.client.rpc('create_order_v3', {
+      const args = {
         p_town_id: v.townId,
         p_payment_method: v.paymentMethod,
         p_device_lat: v.deviceLat,
@@ -82,7 +82,20 @@ export class SupabaseOrderRepository implements IOrderRepository {
         p_coupon_code: v.couponCode ?? null,
         p_address_id: v.addressId ?? null,
         p_service_slot: v.serviceSlot ?? null,
-      });
+        p_receiver_name: v.receiverName ?? null,
+        p_receiver_phone: v.receiverPhone ?? null,
+      };
+
+      // v4 is v3 plus an idempotency key (migration 018). Until it is applied, fall back to v3.
+      // v5 adds the server-side offer discount (migration 025). Fall back step by step.
+      const withKey = { ...args, p_idempotency_key: v.idempotencyKey ?? null };
+      let { data, error } = await this.client.rpc('create_order_v5', withKey);
+      if (error && (error.code === 'PGRST202' || /create_order_v5/.test(error.message))) {
+        ({ data, error } = await this.client.rpc('create_order_v4', withKey));
+      }
+      if (error && (error.code === 'PGRST202' || /create_order_v4/.test(error.message))) {
+        ({ data, error } = await this.client.rpc('create_order_v3', args));
+      }
 
       if (error) {
         return err(mapPostgrestError(error, 'createOrderV3'));
@@ -96,6 +109,31 @@ export class SupabaseOrderRepository implements IOrderRepository {
       return ok(parsed.data);
     } catch (caught) {
       return err(new NetworkError('Failed to place order', caught));
+    }
+  }
+
+  public async findOrderByIdempotencyKey(
+    key: string,
+  ): Promise<Result<PlacedOrderSummary | null, DomainError>> {
+    try {
+      const { data, error } = await this.client
+        .from('orders')
+        .select('id, order_number, subtotal_paise, delivery_fee_paise, total_paise')
+        .eq('idempotency_key', key)
+        .maybeSingle();
+      if (error) {
+        return err(mapPostgrestError(error, 'findOrderByIdempotencyKey'));
+      }
+      if (!data) {
+        return ok(null);
+      }
+      const parsed = PlacedOrderSummarySchema.safeParse(data);
+      if (!parsed.success) {
+        return err(new ValidationError('Malformed order lookup', parsed.error.message));
+      }
+      return ok(parsed.data);
+    } catch (caught) {
+      return err(new NetworkError('Failed to check the order', caught));
     }
   }
 
@@ -432,6 +470,9 @@ export class SupabaseOrderRepository implements IOrderRepository {
           lat: v.lat ?? null,
           lng: v.lng ?? null,
           town_id: v.townId ?? null,
+          house_no: v.houseNo || null,
+          receiver_name: v.receiverName || null,
+          receiver_phone: v.receiverPhone || null,
         })
         .select('*')
         .single();
@@ -448,6 +489,25 @@ export class SupabaseOrderRepository implements IOrderRepository {
       return ok(parsed.data);
     } catch (caught) {
       return err(new NetworkError('Failed to save address', caught));
+    }
+  }
+
+  public async updateAddressLocation(
+    addressId: string,
+    lat: number,
+    lng: number,
+  ): Promise<Result<void, DomainError>> {
+    try {
+      const { error } = await this.client
+        .from('buyer_addresses')
+        .update({ lat, lng })
+        .eq('id', addressId);
+      if (error) {
+        return err(mapPostgrestError(error, 'updateAddressLocation'));
+      }
+      return ok(undefined);
+    } catch (caught) {
+      return err(new NetworkError('Failed to update address location', caught));
     }
   }
 

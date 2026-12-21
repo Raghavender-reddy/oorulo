@@ -7,31 +7,24 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  Clock,
-  Copy,
   DoorOpen,
-  ExternalLink,
   Hand,
   Loader2,
   Lock,
-  MapPin,
   MessageCircle,
   Phone,
-  QrCode,
   ShieldCheck,
-  Trash2,
   Wallet,
   X,
   Zap,
 } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { BuyerAddress, Order, PaymentMethod } from '@/entities/order';
 import { useAuth } from '@/features/auth';
-import { computeCartTotals, useCartStore } from '@/features/cart';
+import { computeCartTotals, itemsOfKind, useCartStore } from '@/features/cart';
+import { cartDiscountPaise, useLiveOffers } from '@/features/offers';
 import {
-  isAcceptableAccuracy,
   isValidAddress,
   isValidDropPoint,
   isValidPhone,
@@ -44,7 +37,7 @@ import {
   orderRepository,
   paymentGateway,
 } from '@/shared/config/container';
-import { getFreshDeviceFix } from '@/shared/lib/deviceLocation';
+import { NetworkError, ok } from '@/shared/lib/result';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import {
   DEFAULT_PLATFORM_CONFIG,
@@ -68,51 +61,57 @@ const DELIVERY_INSTRUCTIONS = [
   { id: 'hand-to-security', label: 'Hand to security', icon: Hand },
 ] as const;
 
-const UPI_APPS = [
-  { id: 'gpay', label: 'Google Pay', dot: 'bg-brand' },
-  { id: 'phonepe', label: 'PhonePe', dot: 'bg-food' },
-  { id: 'paytm', label: 'Paytm', dot: 'bg-brand' },
-] as const;
-
 export interface CheckoutModalProps {
   readonly isOpen: boolean;
   readonly onClose: () => void;
   readonly onOrderPlaced?: (order: Order) => void;
-  readonly initialAddress?: { readonly addressLine: string; readonly phone: string };
 }
 
 export function CheckoutModal({
   isOpen,
   onClose,
   onOrderPlaced,
-  initialAddress,
 }: CheckoutModalProps) {
   const navigate = useNavigate();
   const { user, profile, capabilities, openAuthModal } = useAuth();
   const { activeTown } = useTownContext();
-  const { shop, items, couponDiscountPaise: storeCouponDiscountPaise, clearCart, setDrawerOpen } = useCartStore();
+  const {
+    shop: storeShop,
+    items: allItems,
+    checkoutKind,
+    couponDiscountPaise: storeCouponDiscountPaise,
+    clearKind,
+    setDrawerOpen,
+  } = useCartStore();
+  // One order at a time: only the cart being checked out (grocery, or one restaurant's food).
+  const items = itemsOfKind(allItems, checkoutKind);
+  const shop = storeShop
+    ? checkoutKind === 'food' && items[0]
+      ? { ...storeShop, id: items[0].shopId ?? storeShop.id, name: items[0].shopName ?? storeShop.name }
+      : storeShop
+    : null;
+  const clearCart = () => clearKind(checkoutKind);
   const [platformConfig, setPlatformConfig] = useState<PlatformConfig>(DEFAULT_PLATFORM_CONFIG);
   const totals = computeCartTotals(items, shop, platformConfig);
+  const liveOffers = useLiveOffers();
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI_INTENT');
-  const [selectedUpiApp, setSelectedUpiApp] = useState<'gpay' | 'phonepe' | 'paytm'>('gpay');
   const [deliveryMode, setDeliveryMode] = useState<'express' | 'schedule'>('express');
   const [instruction, setInstruction] = useState<string>('leave-at-door');
-  const [editingAddress, setEditingAddress] = useState(!!initialAddress);
-  const [deliveryAddress, setDeliveryAddress] = useState(initialAddress?.addressLine ?? '');
-  const [addressTouched, setAddressTouched] = useState(!!initialAddress);
-  const [buyerPhone, setBuyerPhone] = useState(initialAddress?.phone ?? profile?.phone ?? '');
-  const [phoneTouched, setPhoneTouched] = useState(!!initialAddress);
+  // Addresses live on their own screen; checkout only picks one of the saved ones.
   const [savedAddresses, setSavedAddresses] = useState<BuyerAddress[]>([]);
+  const [addressesLoaded, setAddressesLoaded] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
-  const [saveAddressChecked, setSaveAddressChecked] = useState(false);
-  const [addressLabel] = useState('Home');
   const [serviceSlot, setServiceSlot] = useState(SERVICE_SLOTS[0] ?? 'Today, 9:00 AM – 12:00 PM');
   const [isSubmitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // Why the last attempt did not place an order: the server refused it, the shop is closed,
+  // or the network dropped and we could not tell whether the order exists.
+  const [placeIssue, setPlaceIssue] = useState<'refused' | 'closed' | 'unsure' | null>(null);
+  // One key per checkout attempt: a double tap or a retry after a network drop can never
+  // create a second order, because the server returns the order that already has this key.
+  const idempotencyKey = useRef<string | null>(null);
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
-  const [copiedUpi, setCopiedUpi] = useState(false);
-  const [flaggedPaid, setFlaggedPaid] = useState(false);
   const [pushPromptMsg, setPushPromptMsg] = useState<string | null>(null);
   const [codEnabled, setCodEnabled] = useState(true);
   const [upiEnabled, setUpiEnabled] = useState(true);
@@ -143,41 +142,34 @@ export function CheckoutModal({
   }, [codEnabled, upiEnabled, paymentMethod]);
 
   useEffect(() => {
-    if (!phoneTouched && profile?.phone) {
-      setBuyerPhone(profile.phone);
-    }
-  }, [profile?.phone, phoneTouched]);
-
-  useEffect(() => {
     if (!isOpen || !user?.id) {
       return;
     }
 
     let active = true;
     void orderRepository.listSavedAddresses(user.id).then((res) => {
-      if (!active || !res.ok) {
+      if (!active) {
+        return;
+      }
+      setAddressesLoaded(true);
+      if (!res.ok) {
         return;
       }
       setSavedAddresses(res.value);
-      const primary = res.value[0];
-      if (!primary) {
-        // First order: there is nothing to select, so show the address form.
-        setEditingAddress(true);
-      }
-      if (primary && !addressTouched) {
-        setSelectedAddressId(primary.id);
-        setDeliveryAddress(primary.address_line);
-        if (!phoneTouched && primary.phone) {
-          setBuyerPhone(primary.phone);
-        }
-      }
+      // The list is sorted default first, so the first row is the default address.
+      setSelectedAddressId((current) => current ?? res.value[0]?.id ?? null);
     });
 
     return () => {
       active = false;
     };
-  }, [isOpen, user?.id, addressTouched, phoneTouched]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, user?.id]);
 
+  const selectedAddress = useMemo(
+    () => savedAddresses.find((addr) => addr.id === selectedAddressId) ?? null,
+    [savedAddresses, selectedAddressId],
+  );
   if (!isOpen) {
     return null;
   }
@@ -185,35 +177,14 @@ export function CheckoutModal({
   const resetAndClose = () => {
     setErrorMsg(null);
     setPlacedOrder(null);
-    setCopiedUpi(false);
-    setFlaggedPaid(false);
-    setSaveAddressChecked(false);
-    setSelectedAddressId(null);
     onClose();
   };
 
-  const handleSelectSavedAddress = (addr: BuyerAddress) => {
-    setAddressTouched(true);
-    setSelectedAddressId(addr.id);
-    setDeliveryAddress(addr.address_line);
-    if (addr.phone) {
-      setPhoneTouched(true);
-      setBuyerPhone(addr.phone);
-    }
-    setEditingAddress(false);
-  };
-
-  const handleDeleteSavedAddress = async (addressId: string) => {
-    const res = await orderRepository.deleteAddress(addressId);
-    if (res.ok) {
-      setSavedAddresses((prev) => prev.filter((a) => a.id !== addressId));
-    }
-  };
-
   const couponDiscountPaise = Math.min(storeCouponDiscountPaise, totals.subtotalPaise);
+  const offerDiscountPaise = cartDiscountPaise(totals.subtotalPaise, liveOffers);
   const grandTotalPaise = Math.max(
     0,
-    totals.totalPaise - couponDiscountPaise,
+    totals.totalPaise - couponDiscountPaise - offerDiscountPaise,
   );
   const hasTemplateItems =
     Boolean(shop?.id.startsWith('template-')) ||
@@ -268,42 +239,37 @@ export function CheckoutModal({
 
     setErrorMsg(null);
 
-    const resolvedPhone = normalizePhone(buyerPhone || profile?.phone || '');
-    if (!isValidPhone(resolvedPhone)) {
-      setErrorMsg('Enter a valid 10-digit mobile number.');
+    // The delivery place is the saved address the customer picked. Delivery area is checked
+    // on that address pin (5 km rule on the server), not on the phone's GPS.
+    if (!selectedAddress) {
+      setErrorMsg('Add a delivery address first.');
       return;
     }
-    if (!isValidAddress(deliveryAddress)) {
-      setErrorMsg('Enter your full delivery address.');
+    const forOther = Boolean(selectedAddress.receiver_name);
+    const addressLine = selectedAddress.address_line;
+    const landmark = selectedAddress.landmark ?? '';
+    const contactName = selectedAddress.receiver_name ?? '';
+    const contactPhone = normalizePhone(selectedAddress.phone);
+    if (!isValidAddress(addressLine) || !isValidPhone(contactPhone)) {
+      setErrorMsg('This address is incomplete. Open My addresses and add it again.');
       return;
     }
+    if (!isValidDropPoint(selectedAddress.lat, selectedAddress.lng)) {
+      setErrorMsg('This address has no map pin. Add it again in My addresses and pin the place.');
+      return;
+    }
+    const drop = { lat: selectedAddress.lat as number, lng: selectedAddress.lng as number };
+    // The order phone is the customer's own number; the receiver's number is sent separately.
+    const resolvedPhone = forOther
+      ? normalizePhone(profile?.phone ?? '') || contactPhone
+      : contactPhone;
+    const deliveryAddress = landmark ? `${addressLine}, ${landmark}` : addressLine;
 
     setSubmitting(true);
     try {
-      // SEC-05: always take a fresh, high-accuracy fix; never reuse a cached or
-      // default location for the eligibility check.
-      const fix = await getFreshDeviceFix();
-      if (!fix.ok) {
-        setErrorMsg(fix.message);
-        return;
-      }
-      if (!isAcceptableAccuracy(fix.value.accuracyM)) {
-        setErrorMsg(
-          'Your GPS fix is too weak to confirm delivery. Move to an open area and retry.',
-        );
-        return;
-      }
-
-      const chosenAddress = selectedAddressId
-        ? savedAddresses.find((addr) => addr.id === selectedAddressId)
-        : undefined;
-      const savedDrop =
-        chosenAddress && isValidDropPoint(chosenAddress.lat, chosenAddress.lng)
-          ? { lat: chosenAddress.lat as number, lng: chosenAddress.lng as number }
-          : null;
-      const drop = savedDrop ?? { lat: fix.value.lat, lng: fix.value.lng };
-
-      const res = await orderRepository.createOrderV3({
+      const requestKey = (idempotencyKey.current ??= crypto.randomUUID());
+      setPlaceIssue(null);
+      let res = await orderRepository.createOrderV3({
         townId: shop.townId,
         items: items.map((item) => ({
           listing_id: item.listingId,
@@ -315,33 +281,48 @@ export function CheckoutModal({
         paymentMethod,
         deliveryAddress,
         buyerPhone: resolvedPhone,
-        deviceLat: fix.value.lat,
-        deviceLng: fix.value.lng,
-        deviceAccuracyM: fix.value.accuracyM,
+        // Eligibility uses the address pin: for the customer's own address the pin stands in
+        // for the device point, so no phone location permission is needed.
+        deviceLat: forOther ? null : drop.lat,
+        deviceLng: forOther ? null : drop.lng,
+        deviceAccuracyM: forOther ? null : 1,
+        receiverName: forOther ? contactName : undefined,
+        receiverPhone: forOther ? contactPhone : undefined,
         dropLat: drop.lat,
         dropLng: drop.lng,
-        addressId: chosenAddress?.id,
+        addressId: selectedAddress.id,
         serviceSlot: deliveryMode === 'schedule' ? serviceSlot : undefined,
         notes: instruction || undefined,
+        idempotencyKey: requestKey,
       });
 
+      if (!res.ok && res.error instanceof NetworkError) {
+        // The reply never arrived. The order may still exist: look it up by its key.
+        const found = await orderRepository.findOrderByIdempotencyKey(requestKey);
+        if (found.ok && found.value) {
+          res = ok(found.value);
+        } else {
+          setPlaceIssue('unsure');
+          setErrorMsg(
+            found.ok
+              ? 'We could not confirm your order because the connection dropped. It is safe to try again: you will not be charged twice or get two orders.'
+              : 'The connection dropped and we could not check your order. Open Orders to see if it went through, or try again. A retry never creates a second order.',
+          );
+          return;
+        }
+      }
+
       if (!res.ok) {
-        // Keep the cart intact so the buyer can fix the issue and retry.
+        // Keep the cart intact so the buyer can fix the issue and retry with a new key.
+        idempotencyKey.current = null;
+        const closedByHours =
+          /operates daily|operating hours|opens at|closed/i.test(res.error.message) ||
+          res.error.sqlState === 'P0017';
+        setPlaceIssue(closedByHours ? 'closed' : 'refused');
         setErrorMsg(res.error.message);
         return;
       }
-
-      if (saveAddressChecked && user?.id) {
-        void orderRepository.saveAddress(user.id, {
-          label: addressLabel,
-          addressLine: deliveryAddress,
-          phone: resolvedPhone,
-          isDefault: savedAddresses.length === 0,
-          lat: drop.lat,
-          lng: drop.lng,
-          townId: shop.townId,
-        });
-      }
+      idempotencyKey.current = null;
 
       const created = res.value;
       const orderObj: Order = {
@@ -397,41 +378,11 @@ export function CheckoutModal({
   if (placedOrder) {
     const shopWhatsapp = placedOrder.shop?.phone_whatsapp ?? shop?.phoneWhatsapp ?? '';
     const shopName = placedOrder.shop?.name ?? shop?.name ?? 'Mana Oori Store';
-    const upiId = placedOrder.shop?.upi_id ?? shop?.upiId ?? null;
     const whatsappUrl = paymentGateway.buildWhatsAppOrderSlipUrl(
       placedOrder,
       shopWhatsapp,
       shopName,
     );
-
-    const upiLinks = upiId
-      ? paymentGateway.buildUpiLinks({
-          upiId,
-          payeeName: shopName,
-          amountPaise: placedOrder.total_paise,
-          orderNumber: placedOrder.order_number,
-        })
-      : null;
-
-    const handleCopyUpi = async () => {
-      if (!upiId) {
-        return;
-      }
-      await navigator.clipboard.writeText(upiId);
-      setCopiedUpi(true);
-      setTimeout(() => setCopiedUpi(false), 2000);
-    };
-
-    const handleFlagPaid = async () => {
-      if (placedOrder.id.startsWith('demo-')) {
-        setFlaggedPaid(true);
-        return;
-      }
-      const res = await orderRepository.markPaymentStatus(placedOrder.id, 'PENDING_VERIFICATION');
-      if (res.ok) {
-        setFlaggedPaid(true);
-      }
-    };
 
     return (
       <div
@@ -473,7 +424,7 @@ export function CheckoutModal({
               <div className="flex items-center justify-between">
                 <span className="font-bold text-ink">{shopName}</span>
                 <span className="font-extrabold text-[var(--color-cta)]">
-                  {formatPaiseToInr(placedOrder.total_paise)} ({placedOrder.payment_method})
+                  {formatPaiseToInr(placedOrder.total_paise)} ({placedOrder.payment_method === 'COD' ? 'Cash' : 'UPI'} at door)
                 </span>
               </div>
               {placedOrder.service_slot ? (
@@ -483,46 +434,19 @@ export function CheckoutModal({
               ) : null}
             </div>
 
-            {placedOrder.payment_method !== 'COD' && upiLinks && upiId ? (
-              <div className="rounded-2xl border border-brand/20 bg-tint/50 p-4 text-center">
-                <p className="text-xs font-bold text-ink">
-                  Pay {formatPaiseToInr(placedOrder.total_paise)} directly to {shopName}
-                </p>
-                <div className="mt-3 inline-block rounded-xl bg-white p-3 shadow-xs">
-                  <QRCodeSVG value={upiLinks.qrPayload} size={148} />
-                </div>
-                <div className="mt-3 flex flex-wrap justify-center gap-2">
-                  <a
-                    href={upiLinks.genericUpiLink}
-                    className="inline-flex items-center gap-1 rounded-xl bg-[var(--color-brand)] px-3 py-2 text-xs font-semibold text-white"
-                  >
-                    Open UPI App
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyUpi()}
-                    className="inline-flex items-center gap-1 rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink"
-                  >
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    {copiedUpi ? 'Copied!' : upiId}
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  disabled={flaggedPaid}
-                  onClick={() => void handleFlagPaid()}
-                  className="mt-3 w-full rounded-xl border border-[var(--color-brand)] bg-white py-2 text-xs font-semibold text-[var(--color-brand)] disabled:opacity-60"
-                >
-                  {flaggedPaid
-                    ? 'Submitted — awaiting payment verification'
-                    : 'I initiated payment in my UPI app'}
-                </button>
-                <p className="mt-1.5 text-[10px] text-muted">
-                  Opening a UPI app initiates payment; confirmation is finalized upon verification.
-                </p>
-              </div>
-            ) : null}
+            <div className="rounded-2xl border border-brand/20 bg-tint/50 p-4 text-center">
+              <p className="m-0 text-xs font-bold text-ink">
+                Pay {formatPaiseToInr(placedOrder.total_paise)}{' '}
+                {placedOrder.payment_method === 'COD'
+                  ? 'in cash or UPI to the rider at the door'
+                  : 'by UPI to the rider at the door'}
+              </p>
+              <p className="mt-1.5 mb-0 text-[11px] text-muted">
+                {placedOrder.payment_method === 'COD'
+                  ? 'Keep the amount ready.'
+                  : 'The rider confirms your payment when the order arrives.'}
+              </p>
+            </div>
 
             {user ? (
               <div className="rounded-2xl border border-line bg-bg p-3 text-center">
@@ -622,87 +546,50 @@ export function CheckoutModal({
           onSubmit={(e) => void handleCheckout(e)}
           className="flex-1 space-y-3.5 overflow-y-auto p-4"
         >
-          {/* Address Card */}
-          <div className="rounded-2xl border border-line bg-white p-3.5 shadow-2xs">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-cta)]" aria-hidden="true" />
-                <div>
-                  <p className="text-xs font-extrabold text-ink">
-                    Home • {deliveryAddress}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-muted">
-                    {activeTown?.name ?? 'Green Park Colony'},{' '}
-                    {activeTown?.state ?? 'Telangana'} • Near Main Road
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingAddress((v) => !v)}
-                className="shrink-0 text-[11px] font-extrabold tracking-wide text-[var(--color-cta)] hover:underline"
+          {/* Address: pick one of the saved addresses; adding and editing is a separate screen */}
+          <section aria-label="Delivery address" className="space-y-2 rounded-2xl border border-line bg-white p-3.5 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <p className="m-0 text-xs font-extrabold text-ink">Deliver to</p>
+              <Link
+                to={`/t/${activeTown?.slug ?? 'makthal'}/addresses?next=checkout`}
+                className="text-[11px] font-extrabold tracking-wide text-[var(--color-cta)] hover:underline"
               >
-                {editingAddress ? 'DONE' : 'CHANGE'}
-              </button>
+                {savedAddresses.length === 0 ? 'ADD ADDRESS' : 'MANAGE'}
+              </Link>
             </div>
-
-            {editingAddress ? (
-              <div className="mt-3 space-y-2 border-t border-line pt-2.5">
-                {savedAddresses.length > 0 ? (
-                  <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-                    {savedAddresses.map((addr) => (
-                      <div
-                        key={addr.id}
-                        className="flex shrink-0 items-center gap-1 rounded-xl border border-line bg-bg px-2.5 py-1 text-[11px]"
-                      >
-                        <button type="button" onClick={() => handleSelectSavedAddress(addr)}>
-                          <span className="font-bold">{addr.label}: </span>
-                          <span className="text-muted">{addr.address_line}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteSavedAddress(addr.id)}
-                          aria-label={`Delete ${addr.label}`}
-                          className="text-muted hover:text-error"
-                        >
-                          <Trash2 className="h-3 w-3" aria-hidden="true" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-
-                <input
-                  type="text"
-                  required
-                  value={deliveryAddress}
-                  onChange={(e) => {
-                    setAddressTouched(true);
-                    setSelectedAddressId(null);
-                    setDeliveryAddress(e.target.value);
-                  }}
-                  placeholder="House/Flat, Street, Landmark"
-                  className="w-full rounded-xl border border-line px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
-                />
-                <input
-                  type="tel"
-                  required
-                  value={buyerPhone}
-                  onChange={(e) => {
-                    setPhoneTouched(true);
-                    setBuyerPhone(e.target.value);
-                  }}
-                  placeholder="10-digit mobile number"
-                  className="w-full rounded-xl border border-line px-3 py-2 text-xs font-medium focus:border-[var(--color-brand)] focus:outline-none"
-                />
-              </div>
+            {!addressesLoaded && user ? (
+              <p className="m-0 text-[11px] text-muted">Loading your addresses…</p>
             ) : null}
-
-            <div className="mt-2.5 flex items-center gap-1.5 border-t border-line pt-2 text-[11px] text-muted">
-              <Clock className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-              Rider can reach in <span className="font-bold text-ink">15 mins</span>
-            </div>
-          </div>
+            {addressesLoaded && savedAddresses.length === 0 ? (
+              <p className="m-0 text-[12px] font-bold text-muted">
+                No delivery address yet. Tap ADD ADDRESS to add one.
+              </p>
+            ) : null}
+            {savedAddresses.map((addr) => (
+              <label
+                key={addr.id}
+                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 ${
+                  selectedAddressId === addr.id ? 'border-[var(--color-cta)] bg-tint/50' : 'border-line'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="delivery-address"
+                  checked={selectedAddressId === addr.id}
+                  onChange={() => setSelectedAddressId(addr.id)}
+                  className="mt-1"
+                />
+                <span className="min-w-0 text-[11px] text-muted">
+                  <span className="block text-xs font-extrabold text-ink">
+                    {addr.label}
+                    {addr.receiver_name ? ` • ${addr.receiver_name}` : ''}
+                  </span>
+                  {[addr.address_line, addr.landmark].filter(Boolean).join(', ')}
+                  <span className="block">{addr.phone}</span>
+                </span>
+              </label>
+            ))}
+          </section>
 
           {/* Express vs Schedule Later Cards */}
           <div className="grid grid-cols-2 gap-2.5">
@@ -726,7 +613,9 @@ export function CheckoutModal({
               </p>
               <p className="mt-0.5 text-[11px] font-medium text-muted">In 15 MINS</p>
               <p className="mt-1 text-[10px] font-bold text-[var(--color-cta)]">
-                FREE Delivery • Savings of ₹19
+                {totals.deliveryFeePaise === 0
+                  ? 'FREE delivery'
+                  : `Delivery ${formatPaiseToInr(totals.deliveryFeePaise)}`}
               </p>
             </button>
 
@@ -788,97 +677,64 @@ export function CheckoutModal({
             </div>
           </div>
 
-          {/* Select Payment Method */}
+          {/* Payment: at the door only (no gateway) */}
           <div className="rounded-2xl border border-line bg-white p-3.5 shadow-2xs">
-            <h3 className="text-xs font-extrabold text-ink">Select Payment Method</h3>
-
-            <div className="mt-2.5 overflow-hidden rounded-xl border border-line">
-              <div className="flex items-center gap-1.5 border-b border-line bg-bg px-3 py-2 text-[11px] font-bold text-ink">
-                <Zap className="h-3.5 w-3.5 fill-gold text-gold" aria-hidden="true" />
-                Instant UPI • One-Tap Pay
-              </div>
-
-              <div className="divide-y divide-line">
-                {UPI_APPS.map((app) => {
-                  const selected = paymentMethod === 'UPI_INTENT' && selectedUpiApp === app.id;
-                  return (
-                    <button
-                      key={app.id}
-                      type="button"
-                      disabled={!upiEnabled}
-                      onClick={() => {
-                        setPaymentMethod('UPI_INTENT');
-                        setSelectedUpiApp(app.id);
-                      }}
-                      className="flex w-full items-center justify-between px-3 py-2.5 text-left hover:bg-bg disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                      <span className="flex items-center gap-2.5 text-xs font-bold text-ink">
-                        <span className={`h-3 w-3 rounded-full ${app.dot}`} />
-                        {app.label} {!upiEnabled ? '(Disabled)' : ''}
-                      </span>
-                      <span
-                        className={`flex h-4 w-4 items-center justify-center rounded-full border ${
-                          selected
-                            ? 'border-[var(--color-cta)] bg-[var(--color-cta)] text-white'
-                            : 'border-line bg-white'
-                        }`}
-                      >
-                        {selected ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
-                      </span>
-                    </button>
-                  );
-                })}
-
-                <button
-                  type="button"
-                  disabled={!upiEnabled}
-                  onClick={() => setPaymentMethod('UPI_QR')}
-                  className="flex w-full items-center justify-between px-3 py-2.5 text-left hover:bg-bg disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  <span className="flex items-center gap-2.5 text-xs font-bold text-ink">
-                    <QrCode className="h-4 w-4 text-muted" aria-hidden="true" />
-                    Pay with any UPI App {!upiEnabled ? '(Disabled)' : ''}
-                  </span>
-                  <span
-                    className={`flex h-4 w-4 items-center justify-center rounded-full border ${
-                      paymentMethod === 'UPI_QR'
-                        ? 'border-[var(--color-cta)] bg-[var(--color-cta)] text-white'
-                        : 'border-line bg-white'
+            <h3 className="text-xs font-extrabold text-ink">Pay at the door</h3>
+            <div className="mt-2.5 grid grid-cols-1 gap-2" role="radiogroup" aria-label="Payment method">
+              {(
+                [
+                  {
+                    method: 'COD',
+                    enabled: codEnabled,
+                    title: 'Cash on delivery',
+                    note: 'Pay cash to the rider when the order arrives',
+                    off: 'Cash on delivery is switched off right now',
+                  },
+                  {
+                    method: 'UPI_INTENT',
+                    enabled: upiEnabled,
+                    title: 'UPI at the door',
+                    note: 'Pay by UPI to the rider; the rider confirms your payment',
+                    off: 'UPI at the door is switched off right now',
+                  },
+                ] as const
+              ).map((option) => {
+                const selected = paymentMethod === option.method;
+                return (
+                  <button
+                    key={option.method}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={!option.enabled}
+                    onClick={() => setPaymentMethod(option.method)}
+                    className={`flex items-center gap-2 rounded-xl border p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
+                      selected ? 'border-[var(--color-cta)] bg-[var(--color-tint)]' : 'border-line hover:bg-bg'
                     }`}
                   >
-                    {paymentMethod === 'UPI_QR' ? (
-                      <Check className="h-3 w-3" aria-hidden="true" />
-                    ) : null}
-                  </span>
-                </button>
-              </div>
+                    <Wallet className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-ink">{option.title}</p>
+                      <p className="text-[10px] text-muted">{option.enabled ? option.note : option.off}</p>
+                    </div>
+                    <span
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                        selected
+                          ? 'border-[var(--color-cta)] bg-[var(--color-cta)] text-white'
+                          : 'border-line bg-white'
+                      }`}
+                    >
+                      {selected ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-
-            <p className="mt-3 text-[11px] font-bold text-muted">Other Payment Methods</p>
-            <div className="mt-1.5 grid grid-cols-1 gap-2">
-              <button
-                type="button"
-                disabled={!codEnabled}
-                onClick={() => setPaymentMethod('COD')}
-                className={`flex items-center gap-2 rounded-xl border p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
-                  paymentMethod === 'COD'
-                    ? 'border-[var(--color-cta)] bg-[var(--color-tint)]'
-                    : 'border-line hover:bg-bg'
-                }`}
-              >
-                <Wallet className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" />
-                <div>
-                  <p className="text-xs font-bold text-ink">
-                    Cash on Delivery {!codEnabled ? '(Currently Disabled)' : ''}
-                  </p>
-                  <p className="text-[10px] text-muted">
-                    {codEnabled
-                      ? 'Pay via cash or UPI at your doorstep'
-                      : 'Cash on Delivery has been temporarily disabled by Admin'}
-                  </p>
-                </div>
-              </button>
-            </div>
+            {paymentMethod === 'COD' && grandTotalPaise > platformConfig.codMaxPaise ? (
+              <p role="alert" className="mt-2 mb-0 text-[11px] font-bold text-error">
+                Cash on delivery is limited to {formatPaiseToInr(platformConfig.codMaxPaise)}. Choose UPI at the door.
+              </p>
+            ) : null}
           </div>
 
           {/* Bill Breakdown */}
@@ -896,6 +752,14 @@ export function CheckoutModal({
                   {formatPaiseToInr(totals.deliveryFeePaise)}
                 </span>
               </div>
+              {offerDiscountPaise > 0 ? (
+                <div className="flex justify-between">
+                  <span>Offer</span>
+                  <span className="font-bold text-[var(--color-cta)]">
+                    -{formatPaiseToInr(offerDiscountPaise)}
+                  </span>
+                </div>
+              ) : null}
               {couponDiscountPaise > 0 ? (
                 <div className="flex justify-between">
                   <span>Coupon Discount</span>
@@ -925,8 +789,42 @@ export function CheckoutModal({
           ) : null}
 
           {errorMsg ? (
-            <div className="rounded-xl border border-error/25 bg-error-bg p-3 text-xs text-error">
-              {errorMsg}
+            <div role="alert" className="space-y-2 rounded-xl border border-error/25 bg-error-bg p-3 text-xs text-error">
+              {placeIssue ? (
+                <p className="m-0 text-[13px] font-extrabold">
+                  {placeIssue === 'closed'
+                    ? 'The store is closed'
+                    : placeIssue === 'unsure'
+                      ? 'We are not sure your order went through'
+                      : 'We could not place your order'}
+                </p>
+              ) : null}
+              <p className="m-0">
+                {errorMsg}
+                {placeIssue === 'closed' ? ` Orders open at ${platformConfig.serviceStartIst} IST.` : ''}
+              </p>
+              {placeIssue === 'refused' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetAndClose();
+                    navigate('/cart');
+                  }}
+                  className="font-extrabold text-brand underline"
+                >
+                  Back to cart
+                </button>
+              ) : null}
+              {placeIssue === 'closed' ? (
+                <button type="button" onClick={resetAndClose} className="font-extrabold text-brand underline">
+                  Keep browsing
+                </button>
+              ) : null}
+              {placeIssue === 'unsure' ? (
+                <Link to="/orders" onClick={resetAndClose} className="font-extrabold text-brand underline">
+                  Check my orders
+                </Link>
+              ) : null}
             </div>
           ) : null}
         </form>
@@ -946,19 +844,17 @@ export function CheckoutModal({
           <button
             type="submit"
             form="mana-oori-checkout-form"
-            disabled={isSubmitting || !totals.minOrderMet}
+            disabled={isSubmitting || !totals.minOrderMet || !selectedAddress}
             className="flex flex-col items-center justify-center rounded-2xl bg-[var(--color-brand)] px-5 py-2.5 text-white shadow-md transition hover:bg-[var(--color-cta)] disabled:opacity-50"
           >
             <span className="inline-flex items-center gap-1.5 text-sm font-extrabold">
               {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-              {paymentMethod === 'COD'
-                ? `Place Order ${formatPaiseToInr(grandTotalPaise)}`
-                : `Pay ${formatPaiseToInr(grandTotalPaise)} via UPI`}
+              {`Place Order ${formatPaiseToInr(grandTotalPaise)}`}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </span>
             <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-wide text-white/80">
               <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-              100% SECURE PAYMENTS • <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
+              PAY AT THE DOOR • <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
             </span>
           </button>
         </div>

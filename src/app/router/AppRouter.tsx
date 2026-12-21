@@ -4,12 +4,14 @@ import {
   ShieldCheck,
   ShoppingBag,
   Store,
+  Truck,
   UtensilsCrossed,
 } from 'lucide-react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal, WorkspaceSwitcherModal, useAuth } from '@/features/auth';
 import { computeCartTotals, useCartStore } from '@/features/cart';
 import { CartPage } from '@/features/customer-flow/ui/CartPage';
+import { AddressBookPage } from '@/features/customer-flow/ui/AddressBookPage';
 import { AddressPage } from '@/features/customer-flow/ui/AddressPage';
 import { LocationCheckPage } from '@/features/customer-flow/ui/LocationCheckPage';
 import { PwaInstallBanner } from '@/features/pwa-install';
@@ -22,13 +24,13 @@ import { OrdersPage } from '@/pages/OrdersPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { RestaurantMenuPage } from '@/pages/RestaurantMenuPage';
 import { SavedPage } from '@/pages/SavedPage';
-import { SellerDashboardPage } from '@/pages/SellerDashboardPage';
 import { ShopDetailPage } from '@/pages/ShopDetailPage';
 import { SupportPage } from '@/pages/SupportPage/ui/SupportPage';
 import { TownAdminPage } from '@/pages/TownAdminPage';
 import { TownHomePage } from '@/pages/TownHomePage';
 import { UiKitPage } from '@/pages/UiKitPage';
 import { WelcomePage } from '@/pages/WelcomePage';
+import { RestaurantOwnerPage } from '@/pages/RestaurantOwnerPage';
 import { AdminWorkspacePage } from '@/pages/workspaces/AdminWorkspacePage';
 import { DeliveryWorkspacePage } from '@/pages/workspaces/DeliveryWorkspacePage';
 import { FinanceWorkspacePage } from '@/pages/workspaces/FinanceWorkspacePage';
@@ -38,6 +40,7 @@ import { SupportDeskPage } from '@/pages/workspaces/SupportDeskPage';
 import { WarehouseWorkspacePage } from '@/pages/workspaces/WarehouseWorkspacePage';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { SafeAreaShell } from '@/shared/ui/SafeAreaShell';
+import { Toaster } from '@/shared/ui/Toaster';
 import { BottomNav, type BottomNavItem } from '@/shared/ui/manaOoriKit';
 import { CartDrawer, StickyBasketBar } from '@/widgets/CartDrawer';
 import { Navbar } from '@/widgets/Navbar';
@@ -66,7 +69,7 @@ function BottomNavBar() {
   const isOrders = location.pathname.startsWith('/orders');
   const isCart = location.pathname === '/cart';
   const isHome = onTownRoute && !isFood;
-  const isSeller = location.pathname.startsWith('/seller');
+  const isSeller = location.pathname.startsWith('/seller') || location.pathname.startsWith('/restaurant');
   const isAdmin = location.pathname.startsWith('/town-admin');
 
   const tabs: BottomNavItem[] = [
@@ -106,16 +109,28 @@ function BottomNavBar() {
 
   const showAdminTab =
     capabilities.isAdmin && (visibleNavPages.admin || activeWorkspace === 'admin');
-  const showSellerTab =
-    capabilities.isSeller && (visibleNavPages.seller || activeWorkspace === 'seller');
+  // A restaurant owner always sees their tab; a rider always sees Deliveries.
+  const showSellerTab = capabilities.isSeller;
+  const showDeliveryTab =
+    capabilities.authorizedWorkspaces.includes('delivery') && (!capabilities.isAdmin || activeWorkspace === 'delivery');
 
   if (showSellerTab) {
     tabs.push({
       key: 'seller',
-      label: 'Seller',
+      label: 'Restaurant',
       icon: <Store className="h-5 w-5" aria-hidden="true" />,
       active: isSeller,
-      onClick: () => navigate('/seller'),
+      onClick: () => navigate('/restaurant'),
+    });
+  }
+
+  if (showDeliveryTab) {
+    tabs.push({
+      key: 'delivery',
+      label: 'Deliveries',
+      icon: <Truck className="h-5 w-5" aria-hidden="true" />,
+      active: location.pathname.startsWith('/delivery'),
+      onClick: () => navigate('/delivery'),
     });
   }
 
@@ -181,10 +196,12 @@ export function AppRouter() {
             <Route path="/t/:townSlug/shop/:shopSlug" element={<ShopDetailPage />} />
             <Route path="/cart" element={<CartPage />} />
             <Route path="/t/:townSlug/address" element={<AddressPage />} />
+            <Route path="/t/:townSlug/addresses" element={<AddressBookPage />} />
             <Route path="/restaurant/:restaurantSlug" element={<RestaurantMenuPage />} />
             <Route path="/saved" element={<SavedPage />} />
             <Route path="/orders" element={<OrdersPage />} />
-            <Route path="/seller" element={<SellerDashboardPage />} />
+            <Route path="/seller" element={<Navigate to="/restaurant" replace />} />
+            <Route path="/restaurant" element={<RestaurantOwnerPage />} />
             <Route path="/town-admin" element={<TownAdminPage />} />
             <Route path="/admin" element={<AdminWorkspacePage />} />
             <Route
@@ -215,6 +232,7 @@ export function AppRouter() {
       <WorkspaceSwitcherModal />
       <WaitlistModal />
       <CartDrawer />
+      <Toaster />
     </>
   );
 }

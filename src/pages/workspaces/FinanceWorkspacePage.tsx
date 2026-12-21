@@ -5,6 +5,8 @@ import { useAuth } from '@/features/auth';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { isBalancedJournal } from '@/shared/lib/inventory';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
+import { BTN_DANGER, BTN_SUBMIT } from '@/shared/ui/buttonStyles';
 import { CardListSkeleton } from '@/shared/ui/Skeleton';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
@@ -284,11 +286,7 @@ export function FinanceWorkspacePage() {
         </button>
       </div>
 
-      {feedback ? (
-        <p className="rounded-xl bg-tint px-3 py-2 text-xs font-semibold text-brand">
-          {feedback}
-        </p>
-      ) : null}
+      <FeedbackBanner message={feedback} sticky onDismiss={() => setFeedback(null)} />
 
       {tab === 'payments' ? (
         <div className="space-y-2">
@@ -375,7 +373,7 @@ export function FinanceWorkspacePage() {
                         void queryClient.invalidateQueries({ queryKey: ['finance-ws', 'settlements'] });
                       })()
                     }
-                    className="rounded-xl bg-cta px-3 py-1.5 font-bold text-white"
+                    className={`rounded-xl px-3 py-1.5 font-bold transition ${BTN_SUBMIT}`}
                   >
                     Reconcile
                   </button>
@@ -414,7 +412,7 @@ export function FinanceWorkspacePage() {
                       <button
                         type="button"
                         onClick={() => void handleRefundDecision(r.id, 'APPROVED')}
-                        className="rounded-xl bg-cta px-3 py-1.5 font-bold text-white"
+                        className={`rounded-xl px-3 py-1.5 font-bold transition ${BTN_SUBMIT}`}
                       >
                         Approve
                       </button>
@@ -422,7 +420,7 @@ export function FinanceWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void handleRefundDecision(r.id, 'REJECTED')}
-                      className="rounded-xl bg-tint px-3 py-1.5 font-bold text-ink"
+                      className={`rounded-xl px-3 py-1.5 font-bold transition ${BTN_DANGER}`}
                     >
                       Reject
                     </button>
@@ -459,7 +457,7 @@ export function FinanceWorkspacePage() {
             />
             <button
               type="submit"
-              className="rounded-xl bg-cta px-3 py-2 text-xs font-bold text-white"
+              className={`rounded-xl px-3 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}
             >
               Post Balanced Journal
             </button>

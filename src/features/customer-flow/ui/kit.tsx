@@ -14,6 +14,7 @@ import {
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { DEFAULT_PLATFORM_CONFIG, formatServiceHoursRange } from '@/shared/lib/platformConfig';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import { useServiceHours } from '../model/useServiceHours';
 import {
   Button,
   Header,
@@ -35,6 +36,8 @@ export interface StoreHeaderProps {
   readonly onSearch: () => void;
   readonly searchPlaceholder?: string;
   readonly hoursLabel?: string;
+  /** Shown instead of "Home, <town>" when the customer picked a place on the map. */
+  readonly placeLabel?: string | null;
 }
 
 export function StoreHeader({
@@ -46,6 +49,7 @@ export function StoreHeader({
     DEFAULT_PLATFORM_CONFIG.serviceStartIst,
     DEFAULT_PLATFORM_CONFIG.serviceEndIst,
   ),
+  placeLabel = null,
 }: StoreHeaderProps) {
   return (
     <Header
@@ -57,7 +61,9 @@ export function StoreHeader({
           onClick={onLocationClick}
           className="inline-flex max-w-full items-center gap-1 text-left text-xs font-medium text-white"
         >
-          <span className="truncate">Home, {town.name}</span>
+          <span className="truncate">
+            {placeLabel ? `Delivering to ${placeLabel}` : `Home, ${town.name}`}
+          </span>
           <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
         </button>
       }
@@ -143,6 +149,10 @@ export function toCartItem(item: NearbyListing): Omit<CartItem, 'qty'> {
     unitLabel: item.unit_label,
     stockQty: item.stock_qty,
     imageUrl: resolveProductImageUrl(item.title, item.category, item.image_url),
+    // A dish from a partner restaurant is its own delivery leg, tagged with that restaurant.
+    ...(item.shop_is_hub === false
+      ? { serviceSlug: 'food', shopId: item.shop_id, shopName: item.shop_name }
+      : {}),
   };
 }
 
@@ -151,11 +161,19 @@ export function AddControl({
   onConflict,
   compact = false,
   variant = 'default',
+  disabled = false,
+  disabledLabel,
+  tone = 'brand',
 }: {
   readonly item: NearbyListing;
   readonly onConflict?: (existingShopName: string) => void;
   readonly compact?: boolean;
   readonly variant?: 'default' | 'home';
+  /** For example a closed restaurant; the button shows `disabledLabel`. */
+  readonly disabled?: boolean;
+  readonly disabledLabel?: string;
+  /** Food dishes use the food purple; grocery never does. */
+  readonly tone?: 'brand' | 'food';
 }) {
   const items = useCartStore((state) => state.items);
   const cartShop = useCartStore((state) => state.shop);
@@ -163,7 +181,8 @@ export function AddControl({
   const updateQty = useCartStore((state) => state.updateQty);
 
   const shop = toCartShop(item);
-  const current = cartShop?.id === shop.id ? items.find((row) => row.listingId === item.id) : undefined;
+  const current = cartShop ? items.find((row) => row.listingId === item.id) : undefined;
+  const closed = !useServiceHours().open || disabled;
   const outOfStock = item.listing_type === 'PRODUCT' && item.stock_qty <= 0;
   const atLimit = current ? current.qty >= item.stock_qty : false;
 
@@ -187,8 +206,9 @@ export function AddControl({
   return (
     <button
       type="button"
-      disabled={outOfStock}
+      disabled={outOfStock || closed}
       aria-label={variant === 'home' ? `Add ${item.title}` : undefined}
+      title={closed ? 'The store is closed now' : undefined}
       onClick={() => {
         const res = addItem(shop, toCartItem(item), 1);
         if (res.status === 'shop_conflict' && onConflict) onConflict(res.existingShopName);
@@ -196,12 +216,14 @@ export function AddControl({
       className={
         variant === 'home'
           ? 'inline-flex h-11 min-w-[68px] items-center justify-center rounded-xl border-2 border-cta bg-[#EDF9F7] px-3 text-[13px] font-extrabold text-cta disabled:border-line disabled:bg-disabled disabled:text-muted'
-          : `inline-flex items-center justify-center rounded-xl border border-brand bg-white font-extrabold text-brand disabled:border-line disabled:bg-disabled disabled:text-muted ${
+          : `inline-flex items-center justify-center rounded-xl border bg-white font-extrabold disabled:border-line disabled:bg-disabled disabled:text-muted ${
+              tone === 'food' ? 'border-food text-food' : 'border-brand text-brand'
+            } ${
               compact ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3 text-xs'
             }`
       }
     >
-      {outOfStock ? 'OUT' : 'ADD'}
+      {outOfStock ? 'OUT' : closed ? (disabledLabel ?? 'CLOSED') : 'ADD'}
     </button>
   );
 }
@@ -248,6 +270,59 @@ export function ProductRow({
         </div>
       </button>
       <AddControl item={item} onConflict={onConflict} compact />
+    </article>
+  );
+}
+
+/** Product card for the two-column grid beside the category rail. */
+export function ProductTile({
+  item,
+  onOpen,
+  onConflict,
+}: {
+  readonly item: NearbyListing;
+  readonly onOpen?: () => void;
+  readonly onConflict?: (existingShopName: string) => void;
+}) {
+  const outOfStock = item.listing_type === 'PRODUCT' && item.stock_qty <= 0;
+  const mrp = item.mrp_paise ?? 0;
+  const hasDiscount = mrp > item.price_paise;
+  const off = hasDiscount ? Math.round(((mrp - item.price_paise) / mrp) * 100) : 0;
+  return (
+    <article className="flex min-w-0 flex-col">
+      <button type="button" onClick={onOpen} className="relative block text-left">
+        <img
+          src={resolveProductImageUrl(item.title, item.category, item.image_url)}
+          alt=""
+          loading="lazy"
+          className={`aspect-square w-full rounded-2xl border border-line bg-white object-cover ${
+            outOfStock ? 'opacity-50' : ''
+          }`}
+        />
+        {off > 0 ? (
+          <span className="absolute top-1.5 left-1.5 rounded-md bg-brand px-1.5 py-0.5 text-[9px] font-extrabold text-white">
+            {off}% OFF
+          </span>
+        ) : null}
+      </button>
+      <div className="relative -mt-4 flex justify-end pr-1.5">
+        <AddControl item={item} onConflict={onConflict} compact />
+      </div>
+      <button type="button" onClick={onOpen} className="mt-1 min-w-0 text-left">
+        <p className="m-0 flex flex-wrap items-baseline gap-1.5">
+          <span className="text-[13px] font-extrabold text-ink">{formatPaiseToInr(item.price_paise)}</span>
+          {hasDiscount ? (
+            <span className="text-[11px] text-muted line-through">{formatPaiseToInr(mrp)}</span>
+          ) : null}
+        </p>
+        <p className="m-0 mt-0.5 line-clamp-2 text-[12px] leading-4 font-bold text-ink">{item.title}</p>
+        <p className="m-0 text-[11px] text-muted">{item.unit_label}</p>
+        {outOfStock ? (
+          <span className="mt-1 inline-block rounded bg-error-bg px-1.5 py-0.5 text-[9px] font-extrabold text-error">
+            OUT OF STOCK
+          </span>
+        ) : null}
+      </button>
     </article>
   );
 }
