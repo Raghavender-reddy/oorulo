@@ -4,6 +4,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Store,
+  Truck,
   UtensilsCrossed,
 } from 'lucide-react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -108,8 +109,10 @@ function BottomNavBar() {
 
   const showAdminTab =
     capabilities.isAdmin && (visibleNavPages.admin || activeWorkspace === 'admin');
-  const showSellerTab =
-    capabilities.isSeller && (visibleNavPages.seller || activeWorkspace === 'seller');
+  // A restaurant owner always sees their tab; a rider always sees Deliveries.
+  const showSellerTab = capabilities.isSeller;
+  const showDeliveryTab =
+    capabilities.authorizedWorkspaces.includes('delivery') && (!capabilities.isAdmin || activeWorkspace === 'delivery');
 
   if (showSellerTab) {
     tabs.push({
@@ -118,6 +121,16 @@ function BottomNavBar() {
       icon: <Store className="h-5 w-5" aria-hidden="true" />,
       active: isSeller,
       onClick: () => navigate('/restaurant'),
+    });
+  }
+
+  if (showDeliveryTab) {
+    tabs.push({
+      key: 'delivery',
+      label: 'Deliveries',
+      icon: <Truck className="h-5 w-5" aria-hidden="true" />,
+      active: location.pathname.startsWith('/delivery'),
+      onClick: () => navigate('/delivery'),
     });
   }
 
