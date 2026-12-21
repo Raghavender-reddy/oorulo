@@ -49,7 +49,7 @@ export function NotificationBell() {
             {
               id: `${record.id}-${Date.now()}`,
               title: label,
-              link: isBuyerEvent ? '/orders' : '/seller',
+              link: isBuyerEvent ? '/orders' : '/restaurant',
               time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             },
             ...prev.slice(0, 9),

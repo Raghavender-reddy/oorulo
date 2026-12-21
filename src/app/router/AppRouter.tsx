@@ -23,7 +23,6 @@ import { OrdersPage } from '@/pages/OrdersPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { RestaurantMenuPage } from '@/pages/RestaurantMenuPage';
 import { SavedPage } from '@/pages/SavedPage';
-import { SellerDashboardPage } from '@/pages/SellerDashboardPage';
 import { ShopDetailPage } from '@/pages/ShopDetailPage';
 import { SupportPage } from '@/pages/SupportPage/ui/SupportPage';
 import { TownAdminPage } from '@/pages/TownAdminPage';
@@ -188,7 +187,7 @@ export function AppRouter() {
             <Route path="/restaurant/:restaurantSlug" element={<RestaurantMenuPage />} />
             <Route path="/saved" element={<SavedPage />} />
             <Route path="/orders" element={<OrdersPage />} />
-            <Route path="/seller" element={<SellerDashboardPage />} />
+            <Route path="/seller" element={<Navigate to="/restaurant" replace />} />
             <Route path="/restaurant" element={<RestaurantOwnerPage />} />
             <Route path="/town-admin" element={<TownAdminPage />} />
             <Route path="/admin" element={<AdminWorkspacePage />} />

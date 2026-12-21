@@ -28,7 +28,7 @@ export const WORKSPACE_ROUTES: Record<WorkspaceMode, string> = {
   delivery: '/delivery',
   support: '/support-desk',
   finance: '/finance',
-  seller: '/seller',
+  seller: '/restaurant',
 };
 
 const WORKSPACE_CARDS: ReadonlyArray<{
