@@ -1,5 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { formatPaiseToInr } from '@/shared/lib/format';
+import { formatServiceHoursRange, usePlatformConfig } from '@/shared/lib/platformConfig';
 import { Spinner } from '@/shared/ui/Spinner';
 import { useAuth } from '../model/AuthProvider';
 import { SignInFailScreen } from './SignInFailScreen';
@@ -47,6 +49,7 @@ export function SignInScreen({
   initialStaffMode = null,
 }: SignInScreenProps) {
   const { user, signInWithGoogle } = useAuth();
+  const platformConfig = usePlatformConfig();
   const [step, setStep] = useState<SignInStep>(() =>
     user ? 'ok' : readOAuthState(),
   );
@@ -167,9 +170,13 @@ export function SignInScreen({
         ) : null}
 
         <div className="flex justify-center gap-2 text-[12px] font-extrabold">
-          <span className="rounded-full bg-white px-3 py-2">₹20 delivery</span>
+          <span className="rounded-full bg-white px-3 py-2">
+            {formatPaiseToInr(platformConfig.deliveryFeePaise)} delivery
+          </span>
           <span className="rounded-full bg-white px-3 py-2">Cash / UPI</span>
-          <span className="rounded-full bg-white px-3 py-2">7am–7pm</span>
+          <span className="rounded-full bg-white px-3 py-2">
+            {formatServiceHoursRange(platformConfig.serviceStartIst, platformConfig.serviceEndIst)}
+          </span>
         </div>
 
         <button

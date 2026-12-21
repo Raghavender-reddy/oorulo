@@ -20,7 +20,7 @@ import {
   Store,
   Wallet,
 } from 'lucide-react';
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
@@ -32,6 +32,11 @@ import {
   type CatalogProductDraft,
 } from '@/shared/lib/catalogForm';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import {
+  DEFAULT_PLATFORM_CONFIG,
+  formatServiceHoursRange,
+  invalidatePlatformConfigCache,
+} from '@/shared/lib/platformConfig';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { useOperatingStorefronts } from '@/shared/lib/storefronts';
 import { getSupabaseClient } from '@/shared/lib/supabase';
@@ -288,6 +293,10 @@ export function AdminWorkspacePage() {
   const [editListingAvailable, setEditListingAvailable] = useState(true);
   const [uploadingListingImg, setUploadingListingImg] = useState(false);
   const [serviceRadiusMeters, setServiceRadiusMeters] = useState('10000');
+  const [serviceStartIst, setServiceStartIst] = useState(DEFAULT_PLATFORM_CONFIG.serviceStartIst);
+  const [serviceEndIst, setServiceEndIst] = useState(DEFAULT_PLATFORM_CONFIG.serviceEndIst);
+  const [syncHubHours, setSyncHubHours] = useState(true);
+  const [savingHours, setSavingHours] = useState(false);
   const [alertNotes, setAlertNotes] = useState<Record<string, string>>({});
   const [bannerTitle, setBannerTitle] = useState('');
   const [bannerImage, setBannerImage] = useState('');
@@ -466,6 +475,36 @@ export function AdminWorkspacePage() {
       return map;
     },
   });
+
+  const serviceHoursQuery = useQuery({
+    queryKey: ['admin-ws', 'service-hours'],
+    enabled: Boolean(user && capabilities.isAdmin && tab === 'platform'),
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('platform_settings')
+        .select('key, value')
+        .in('key', ['service_start_ist', 'service_end_ist']);
+      if (error) throw error;
+      let start = DEFAULT_PLATFORM_CONFIG.serviceStartIst;
+      let end = DEFAULT_PLATFORM_CONFIG.serviceEndIst;
+      for (const row of (data ?? []) as Array<{ key: string; value: unknown }>) {
+        if (row.key === 'service_start_ist' && typeof row.value === 'string' && row.value.trim()) {
+          start = row.value.trim().slice(0, 5);
+        }
+        if (row.key === 'service_end_ist' && typeof row.value === 'string' && row.value.trim()) {
+          end = row.value.trim().slice(0, 5);
+        }
+      }
+      return { start, end };
+    },
+  });
+
+  useEffect(() => {
+    if (serviceHoursQuery.data) {
+      setServiceStartIst(serviceHoursQuery.data.start);
+      setServiceEndIst(serviceHoursQuery.data.end);
+    }
+  }, [serviceHoursQuery.data]);
 
   const auditQuery = useQuery({
     queryKey: ['admin-ws', 'audit'],
@@ -1056,6 +1095,56 @@ export function AdminWorkspacePage() {
     );
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
     void queryClient.invalidateQueries({ queryKey: ['storefront'] });
+  };
+
+  const saveServiceHours = async (e: FormEvent) => {
+    e.preventDefault();
+    if (serviceStartIst >= serviceEndIst) {
+      setFeedback('Opening time must be earlier than closing time.');
+      return;
+    }
+    setSavingHours(true);
+    try {
+      const { error } = await client.from('platform_settings').upsert([
+        { key: 'service_start_ist', value: serviceStartIst, updated_by: user.id },
+        { key: 'service_end_ist', value: serviceEndIst, updated_by: user.id },
+      ]);
+      if (error) {
+        setFeedback(error.message);
+        return;
+      }
+
+      if (syncHubHours) {
+        let hubUpdate = client
+          .from('shops')
+          .update({ opens_at: serviceStartIst, closes_at: serviceEndIst })
+          .eq('is_hub', true);
+        if (activeTown?.id) {
+          hubUpdate = hubUpdate.eq('town_id', activeTown.id);
+        }
+        const { error: hubErr } = await hubUpdate;
+        if (hubErr) {
+          setFeedback(`Platform hours saved, but hub hours update failed: ${hubErr.message}`);
+          return;
+        }
+      }
+
+      invalidatePlatformConfigCache();
+      await client.rpc('log_audit_event', {
+        p_action: 'SERVICE_HOURS_UPDATED',
+        p_entity_type: 'platform_setting',
+        p_entity_id: `${serviceStartIst}-${serviceEndIst}`,
+      });
+      void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'service-hours'] });
+      void queryClient.invalidateQueries({ queryKey: ['hub-shop'] });
+      setFeedback(
+        `Service hours updated to ${formatServiceHoursRange(serviceStartIst, serviceEndIst)} IST${
+          syncHubHours ? (activeTown ? ` (including ${activeTown.name} hub)` : ' (including all hubs)') : ''
+        }.`,
+      );
+    } finally {
+      setSavingHours(false);
+    }
   };
 
   const saveRadiusConfig = async (e: FormEvent) => {
@@ -2131,6 +2220,62 @@ export function AdminWorkspacePage() {
               <Skeleton className="h-28 w-full rounded-2xl" />
             </LoadingRegion>
           ) : null}
+          <form onSubmit={saveServiceHours} className="space-y-3 rounded-2xl border border-line bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-extrabold text-ink">Storefront &amp; Service Hours (IST)</h2>
+                <p className="text-[11px] text-muted">
+                  Controls order acceptance window and the hours badge shown across customer screens.
+                </p>
+              </div>
+              <span className="rounded-full bg-gold px-3 py-1 text-xs font-extrabold text-ink">
+                Preview: {formatServiceHoursRange(serviceStartIst, serviceEndIst)}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className="space-y-1 text-xs font-bold text-ink">
+                <span>Opening time (IST)</span>
+                <input
+                  type="time"
+                  required
+                  disabled={(!capabilities.roles.includes('SUPER_ADMIN') && !capabilities.roles.includes('ADMIN')) || savingHours}
+                  value={serviceStartIst}
+                  onChange={(e) => setServiceStartIst(e.target.value)}
+                  className="w-full rounded-xl border border-line px-3 py-2 text-xs disabled:bg-tint"
+                />
+              </label>
+              <label className="space-y-1 text-xs font-bold text-ink">
+                <span>Closing time (IST)</span>
+                <input
+                  type="time"
+                  required
+                  disabled={(!capabilities.roles.includes('SUPER_ADMIN') && !capabilities.roles.includes('ADMIN')) || savingHours}
+                  value={serviceEndIst}
+                  onChange={(e) => setServiceEndIst(e.target.value)}
+                  className="w-full rounded-xl border border-line px-3 py-2 text-xs disabled:bg-tint"
+                />
+              </label>
+            </div>
+            <label className="flex items-center gap-2 text-xs font-medium text-ink">
+              <input
+                type="checkbox"
+                checked={syncHubHours}
+                onChange={(e) => setSyncHubHours(e.target.checked)}
+                disabled={!capabilities.roles.includes('SUPER_ADMIN') && !capabilities.roles.includes('ADMIN')}
+              />
+              <span>
+                Also update {activeTown ? `${activeTown.name} hub` : 'all town hubs'} opening/closing hours
+              </span>
+            </label>
+            <button
+              type="submit"
+              disabled={(!capabilities.roles.includes('SUPER_ADMIN') && !capabilities.roles.includes('ADMIN')) || savingHours}
+              className="rounded-xl bg-cta px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+            >
+              {savingHours ? 'Saving hours…' : 'Save Service Hours'}
+            </button>
+          </form>
+
           <form onSubmit={saveRadiusConfig} className="space-y-3 rounded-2xl border border-line bg-white p-4">
             <h2 className="text-sm font-extrabold text-ink">PostGIS Serviceability &amp; Platform Config</h2>
             <p className="text-[11px] text-muted">

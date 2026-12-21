@@ -1,6 +1,6 @@
-import { ChevronDown, Search, ShoppingBag } from 'lucide-react';
+import { ChevronDown, ShoppingBag } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { NearbyListing } from '@/entities/listing';
 import type { Town } from '@/entities/town';
 import {
@@ -12,6 +12,7 @@ import {
   type ShopConflictPrompt,
 } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { DEFAULT_PLATFORM_CONFIG, formatServiceHoursRange } from '@/shared/lib/platformConfig';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { useServiceHours } from '../model/useServiceHours';
 import {
@@ -44,7 +45,10 @@ export function StoreHeader({
   onLocationClick,
   onSearch,
   searchPlaceholder = 'Search “rice”, “milk”, “biryani”',
-  hoursLabel = '7am–7pm',
+  hoursLabel = formatServiceHoursRange(
+    DEFAULT_PLATFORM_CONFIG.serviceStartIst,
+    DEFAULT_PLATFORM_CONFIG.serviceEndIst,
+  ),
   placeLabel = null,
 }: StoreHeaderProps) {
   return (
@@ -55,7 +59,7 @@ export function StoreHeader({
         <button
           type="button"
           onClick={onLocationClick}
-          className="inline-flex max-w-full items-center gap-1 text-left text-xs font-semibold text-white/90"
+          className="inline-flex max-w-full items-center gap-1 text-left text-xs font-medium text-white"
         >
           <span className="truncate">
             {placeLabel ? `Delivering to ${placeLabel}` : `Home, ${town.name}`}
@@ -72,9 +76,8 @@ export function StoreHeader({
       <button
         type="button"
         onClick={onSearch}
-        className="mt-3 flex h-12 w-full items-center gap-2 rounded-[14px] bg-white px-4 text-left text-sm font-medium text-muted"
+        className="mt-2.5 flex h-12 w-full items-center rounded-[14px] bg-white px-4 text-left text-sm font-medium text-muted"
       >
-        <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
         <span className="truncate">{searchPlaceholder}</span>
       </button>
     </Header>
@@ -157,6 +160,7 @@ export function AddControl({
   item,
   onConflict,
   compact = false,
+  variant = 'default',
   disabled = false,
   disabledLabel,
   tone = 'brand',
@@ -164,6 +168,7 @@ export function AddControl({
   readonly item: NearbyListing;
   readonly onConflict?: (existingShopName: string) => void;
   readonly compact?: boolean;
+  readonly variant?: 'default' | 'home';
   /** For example a closed restaurant; the button shows `disabledLabel`. */
   readonly disabled?: boolean;
   readonly disabledLabel?: string;
@@ -184,7 +189,7 @@ export function AddControl({
   if (current) {
     return (
       <Stepper
-        size="sm"
+        size={variant === 'home' ? 'md' : 'sm'}
         value={current.qty}
         onDecrement={() => updateQty(item.id, current.qty - 1)}
         onIncrement={() => {
@@ -202,16 +207,21 @@ export function AddControl({
     <button
       type="button"
       disabled={outOfStock || closed}
+      aria-label={variant === 'home' ? `Add ${item.title}` : undefined}
       title={closed ? 'The store is closed now' : undefined}
       onClick={() => {
         const res = addItem(shop, toCartItem(item), 1);
         if (res.status === 'shop_conflict' && onConflict) onConflict(res.existingShopName);
       }}
-      className={`inline-flex items-center justify-center rounded-xl border bg-white font-extrabold disabled:border-line disabled:bg-disabled disabled:text-muted ${
-        tone === 'food' ? 'border-food text-food' : 'border-brand text-brand'
-      } ${
-        compact ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3 text-xs'
-      }`}
+      className={
+        variant === 'home'
+          ? 'inline-flex h-11 min-w-[68px] items-center justify-center rounded-xl border-2 border-cta bg-[#EDF9F7] px-3 text-[13px] font-extrabold text-cta disabled:border-line disabled:bg-disabled disabled:text-muted'
+          : `inline-flex items-center justify-center rounded-xl border bg-white font-extrabold disabled:border-line disabled:bg-disabled disabled:text-muted ${
+              tone === 'food' ? 'border-food text-food' : 'border-brand text-brand'
+            } ${
+              compact ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3 text-xs'
+            }`
+      }
     >
       {outOfStock ? 'OUT' : closed ? (disabledLabel ?? 'CLOSED') : 'ADD'}
     </button>
@@ -320,7 +330,6 @@ export function ProductTile({
 export function CartSummaryBar() {
   const shop = useCartStore((state) => state.shop);
   const items = useCartStore((state) => state.items);
-  const navigate = useNavigate();
   const totals = computeCartTotals(items, shop);
 
   if (!shop || items.length === 0) {
@@ -328,21 +337,17 @@ export function CartSummaryBar() {
   }
 
   return (
-    <div className="sticky bottom-2 z-30 px-4 pt-3">
-      <button
-        type="button"
-        onClick={() => navigate('/cart')}
-        className="flex h-12 w-full items-center justify-between rounded-2xl bg-brand px-4 text-white shadow-lg"
+    <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 px-3 pb-2">
+      <Link
+        to="/cart"
+        className="flex items-center justify-between rounded-[18px] bg-cta px-4 py-2.5 text-[14px] font-extrabold text-white"
       >
-        <span className="flex items-center gap-2 text-[12px] font-extrabold">
-          <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+        <span>
           {totals.itemCount} {totals.itemCount === 1 ? 'item' : 'items'} ·{' '}
           {formatPaiseToInr(totals.subtotalPaise)}
         </span>
-        <span className="rounded-xl bg-gold px-3 py-2 text-[12px] font-extrabold text-ink">
-          View cart →
-        </span>
-      </button>
+        <span>View cart →</span>
+      </Link>
     </div>
   );
 }

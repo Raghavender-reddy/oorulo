@@ -1,8 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useMemo, useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
+import type { NearbyListing } from '@/entities/listing';
 import type { Town } from '@/entities/town';
-import type { ShopConflictPrompt } from '@/features/cart';
+import { useAuth } from '@/features/auth';
+import { useCartStore, type ShopConflictPrompt } from '@/features/cart';
 import { useTownContext } from '@/features/town-discovery';
+import { orderRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
 import { bannerOffers, useLiveOffers } from '@/features/offers';
@@ -10,29 +14,85 @@ import { useStorefrontCategories } from '../model/useStorefrontCategories';
 import { useServiceHours } from '../model/useServiceHours';
 import { useStorefront } from '../model/useStorefront';
 import {
+  BestOfferArt,
+  BiryaniOfferArt,
+  DairyEggsArt,
+  DrinksArt,
+  FoodTileArt,
+  FreshOfferArt,
+  GenericProductArt,
+  GroceryTileArt,
+  IceCreamArt,
+  MilkProductArt,
+  OilMasalaArt,
+  OilProductArt,
+  RiceDalArt,
+  RiceProductArt,
+  SnacksArt,
+  SweetsArt,
+  TomatoProductArt,
+  VegFruitsArt,
+} from './HomeArt';
+import { HomeLoadScreen } from './HomeLoadScreen';
+import {
+  AddControl,
   buildConflictPrompt,
   CartConflictGate,
   CartSummaryBar,
   CustomerScreen,
   EmptyState,
   InfoStrip,
-  ProductRow,
-  SectionTitle,
   StoreHeader,
 } from './kit';
+
+interface TileVisual {
+  readonly bg: string;
+  readonly Art: () => ReactElement;
+}
+
+const CATEGORY_VISUALS: Record<string, TileVisual> = {
+  'veg-fruits': { bg: 'bg-[#DDF3E2]', Art: VegFruitsArt },
+  'rice-dal': { bg: 'bg-[#FFEBC2]', Art: RiceDalArt },
+  'oil-masala': { bg: 'bg-[#FFE2D6]', Art: OilMasalaArt },
+  'dairy-eggs': { bg: 'bg-[#DCEBFB]', Art: DairyEggsArt },
+  snacks: { bg: 'bg-[#EEE3FB]', Art: SnacksArt },
+  drinks: { bg: 'bg-[#FFE6CC]', Art: DrinksArt },
+  sweets: { bg: 'bg-[#FBDDE8]', Art: SweetsArt },
+  'ice-cream': { bg: 'bg-[#DDF0F5]', Art: IceCreamArt },
+};
+
+function resolveSavingsVisual(item: NearbyListing): TileVisual {
+  const haystack = `${item.title} ${item.category}`.toLowerCase();
+  if (/(rice|dal|atta|flour|pulse|toor|urad|moong|chana)/.test(haystack)) {
+    return { bg: 'bg-[#FFEFC9]', Art: RiceProductArt };
+  }
+  if (/(oil|masala|spice|turmeric|chilli|jeera)/.test(haystack)) {
+    return { bg: 'bg-[#FFF4C2]', Art: OilProductArt };
+  }
+  if (/(tomato|vegetable|fruit|onion|banana|apple|palak|potato|brinjal)/.test(haystack)) {
+    return { bg: 'bg-[#FFE1DC]', Art: TomatoProductArt };
+  }
+  if (/(milk|dairy|curd|paneer|egg|butter|ghee)/.test(haystack)) {
+    return { bg: 'bg-[#E0EEFC]', Art: MilkProductArt };
+  }
+  return { bg: 'bg-[#FFEFC9]', Art: GenericProductArt };
+}
 
 export function HomeScreen({ town }: { readonly town: Town }) {
   const categories = useStorefrontCategories();
   const navigate = useNavigate();
   const { deliveryPin, areaChecked } = useTownContext();
+  const { user } = useAuth();
   const store = useStorefront(town);
   const [conflict, setConflict] = useState<ShopConflictPrompt | null>(null);
 
   const base = `/t/${town.slug}`;
   const savings = useMemo(() => {
     const rows = store.savings.length > 0 ? store.savings : store.listings;
-    return rows.slice(0, 5);
+    return rows.slice(0, 4);
   }, [store.savings, store.listings]);
+
+  const riceOffer = store.listings.find((item) => /rice/i.test(item.title)) ?? store.listings[0] ?? null;
 
   const newest = useMemo(() => {
     const savingsIds = new Set(savings.map((item) => item.id));
@@ -47,11 +107,15 @@ export function HomeScreen({ town }: { readonly town: Town }) {
   const hours = useServiceHours();
   const closed = (store.hub ? !store.hub.is_open : false) || !hours.open;
 
+  if (store.isLoading) {
+    return <HomeLoadScreen />;
+  }
+
   return (
     <CustomerScreen>
       <StoreHeader
         town={town}
-        hoursLabel={closed ? 'Closed' : `${hours.opensAtLabel} – ${hours.closesAtLabel}`}
+        hoursLabel={closed ? 'Closed' : store.hoursLabel}
         placeLabel={
           deliveryPin
             ? (deliveryPin.label ?? `a place in ${town.name}`)
@@ -63,7 +127,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
         onSearch={() => navigate(`${base}?view=search`)}
       />
 
-      <div className="space-y-5 px-4 pt-4">
+      <div className="flex flex-col gap-[18px] p-4">
         <InfoStrip>
           {formatPaiseToInr(store.deliveryFeePaise)} delivery · Cash / UPI · Min order{' '}
           {formatPaiseToInr(store.minOrderPaise)}
@@ -71,7 +135,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
 
         {closed ? (
           <div className="rounded-[14px] border border-warn-bg bg-warn-bg px-3 py-2.5 text-center text-[12px] font-extrabold text-warn-ink">
-            The store is closed now. You can browse, and ordering opens at {hours.opensAtLabel}.
+            The store is closed now. You can browse, and ordering opens at {store.opensAtLabel}.
           </div>
         ) : null}
 
@@ -79,24 +143,28 @@ export function HomeScreen({ town }: { readonly town: Town }) {
           <button
             type="button"
             onClick={() => navigate(`${base}?view=category&cat=all`)}
-            className="flex h-[104px] flex-col justify-between rounded-[22px] bg-tint p-3 text-left text-ink"
+            className="flex h-[104px] min-w-0 flex-col justify-between rounded-[22px] bg-[#DDF3CF] p-3 text-left text-ink"
           >
             <span>
-              <span className="block text-lg leading-6 font-extrabold">Grocery</span>
-              <span className="text-[11px] font-semibold text-ink/70">Daily items</span>
+              <b className="block text-[18px] font-bold">Grocery</b>
+              <span className="text-[11px]">Daily items</span>
             </span>
-            <GroceryTileArt />
+            <span className="self-end">
+              <GroceryTileArt />
+            </span>
           </button>
           <button
             type="button"
             onClick={() => navigate(`${base}?view=food`)}
-            className="flex h-[104px] flex-col justify-between rounded-[22px] bg-food-bg p-3 text-left text-ink"
+            className="flex h-[104px] min-w-0 flex-col justify-between rounded-[22px] bg-food-bg p-3 text-left text-ink"
           >
             <span>
-              <span className="block text-lg leading-6 font-extrabold">Food</span>
-              <span className="text-[11px] font-semibold text-ink/70">Local restaurants</span>
+              <b className="block text-[18px] font-bold">Food</b>
+              <span className="text-[11px]">Local restaurants</span>
             </span>
-            <FoodTileArt />
+            <span className="self-end">
+              <FoodTileArt />
+            </span>
           </button>
         </div>
 
@@ -116,27 +184,89 @@ export function HomeScreen({ town }: { readonly town: Town }) {
               </button>
             ))}
           </div>
-        ) : null}
+        ) : (
+          <div className="no-scrollbar flex gap-3 overflow-x-auto">
+            {riceOffer ? (
+              <button
+                type="button"
+                onClick={() => navigate(`${base}?view=product&id=${riceOffer.id}`)}
+                className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-gold p-4 text-left text-ink"
+              >
+                <span>
+                  <span className="block text-[11px] font-extrabold">BEST OFFER</span>
+                  <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
+                    <span className="line-clamp-1">{riceOffer.title}</span>
+                    {formatPaiseToInr(riceOffer.price_paise)}
+                  </span>
+                </span>
+                <BestOfferArt />
+              </button>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => navigate(`${base}?view=category&cat=veg-fruits`)}
+              className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-[#00595B] p-4 text-left text-white"
+            >
+              <span>
+                <span className="block text-[11px] font-extrabold">FRESH TODAY</span>
+                <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
+                  Veggies
+                  <br />
+                  20% off
+                </span>
+              </span>
+              <FreshOfferArt />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate(`${base}?view=menu`)}
+              className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-food p-4 text-left text-white"
+            >
+              <span>
+                <span className="block text-[11px] font-extrabold">LOCAL FOOD</span>
+                <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
+                  Hot
+                  <br />
+                  biryani
+                </span>
+              </span>
+              <BiryaniOfferArt />
+            </button>
+          </div>
+        )}
+
+        {user ? <RepeatLastOrderCard town={town} userId={user.id} /> : null}
 
         {categories.length > 0 ? (
         <section className="space-y-3">
           <SectionTitle>Categories</SectionTitle>
-          <div className="grid grid-cols-4 gap-x-2.5 gap-y-3.5">
-            {categories.map((cat) => (
+          <div className="grid grid-cols-4 gap-2">
+            {categories.map((cat) => {
+              const visual = CATEGORY_VISUALS[cat.id] ?? {
+                bg: 'bg-[#DDF3E2]',
+                Art: GenericProductArt,
+              };
+              const Art = visual.Art;
+              return (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => navigate(`${base}?view=category&cat=${cat.id}`)}
-                className="flex flex-col items-center text-center"
+                className="flex min-w-0 flex-col items-center gap-[5px]"
               >
-                <span className="aspect-square w-full overflow-hidden rounded-2xl border border-line bg-white">
-                  <img src={cat.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                <span
+                  className={`flex h-20 w-full items-center justify-center rounded-[22px] ${visual.bg}`}
+                >
+                  <Art />
                 </span>
-                <span className="mt-1.5 line-clamp-2 min-h-7 text-[11px] leading-4 font-semibold text-ink">
+                <span className="min-h-7 text-center text-[11px] leading-[14px] font-extrabold text-ink">
                   {cat.label}
                 </span>
               </button>
-            ))}
+              );
+            })}
           </div>
         </section>
         ) : null}
@@ -159,9 +289,9 @@ export function HomeScreen({ town }: { readonly town: Town }) {
           {store.isLoading ? (
             <ProductRowSkeleton label="Loading today’s savings…" />
           ) : savings.length > 0 ? (
-            <div className="rounded-2xl border border-line bg-white px-3">
+            <div className="grid grid-cols-2 gap-2.5">
               {savings.map((item) => (
-                <ProductRow
+                <SavingsCard
                   key={item.id}
                   item={item}
                   onOpen={() => navigate(`${base}?view=product&id=${item.id}`)}
@@ -213,27 +343,152 @@ export function HomeScreen({ town }: { readonly town: Town }) {
   );
 }
 
-function GroceryTileArt() {
+function SavingsCard({
+  item,
+  onOpen,
+  onConflict,
+}: {
+  readonly item: NearbyListing;
+  readonly onOpen: () => void;
+  readonly onConflict: (existingShopName: string) => void;
+}) {
+  const hasDiscount =
+    item.mrp_paise !== null && item.mrp_paise > item.price_paise;
+  const savingPaise = hasDiscount ? (item.mrp_paise ?? 0) - item.price_paise : 0;
+  const visual = resolveSavingsVisual(item);
+  const Art = visual.Art;
+
   return (
-    <svg width="96" height="48" viewBox="0 0 96 48" aria-hidden="true" className="self-end">
-      <ellipse cx="48" cy="42" rx="38" ry="5" fill="#14261D" opacity=".12" />
-      <rect x="18" y="12" width="26" height="26" rx="4" fill="#F6C343" stroke="#B7793A" strokeWidth="1.5" />
-      <path d="M24 12l4-7h10l4 7" fill="none" stroke="#B7793A" strokeWidth="1.5" />
-      <rect x="52" y="16" width="22" height="22" rx="5" fill="#fff" stroke="#2B6CB0" strokeWidth="2" />
-      <path d="M58 16v-5h10v5" fill="#2B6CB0" />
-    </svg>
+    <article className="flex min-w-0 flex-col gap-[5px] rounded-[20px] bg-white p-[9px] shadow-[0_3px_12px_rgba(6,40,43,0.07)]">
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Open ${item.title}`}
+        className={`relative flex h-[104px] w-full items-center justify-center rounded-[14px] ${visual.bg}`}
+      >
+        {hasDiscount ? (
+          <span className="absolute top-1.5 left-1.5 rounded-lg bg-gold px-[7px] py-0.5 text-[10px] font-extrabold text-ink">
+            SAVE {formatPaiseToInr(savingPaise)}
+          </span>
+        ) : null}
+        <Art />
+      </button>
+      <b className="line-clamp-2 min-h-8 text-[12.5px] leading-4 font-bold text-ink">
+        {item.title}
+      </b>
+      <span className="text-[11px] text-muted">{item.unit_label}</span>
+      <div className="flex items-center justify-between gap-1">
+        <span>
+          <b className="text-[15px] font-bold text-ink">
+            {formatPaiseToInr(item.price_paise)}
+          </b>
+          {hasDiscount ? (
+            <>
+              <br />
+              <s className="text-[11px] text-muted">
+                {formatPaiseToInr(item.mrp_paise ?? 0)}
+              </s>
+            </>
+          ) : null}
+        </span>
+        <AddControl item={item} variant="home" onConflict={onConflict} />
+      </div>
+    </article>
   );
 }
 
-function FoodTileArt() {
+function RepeatLastOrderCard({
+  town,
+  userId,
+}: {
+  readonly town: Town;
+  readonly userId: string;
+}) {
+  const navigate = useNavigate();
+  const replaceCartWithItem = useCartStore((state) => state.replaceCartWithItem);
+  const addItem = useCartStore((state) => state.addItem);
+
+  const reorderQuery = useQuery({
+    queryKey: ['orders', 'reorder-baskets', userId, town.id],
+    queryFn: async () => {
+      const res = await orderRepository.getReorderBaskets(town.id, 1);
+      return res.ok ? res.value : [];
+    },
+  });
+
+  const basket = reorderQuery.data?.[0] ?? null;
+  const available = basket?.items.filter((item) => item.is_available) ?? [];
+  const first = available[0];
+  if (!basket || !basket.shop_is_open || !first) {
+    return null;
+  }
+
+  const summary = available
+    .slice(0, 3)
+    .map((item) => item.title)
+    .join(', ');
+
+  const reorder = () => {
+    const shopMeta = {
+      id: basket.shop_id,
+      townId: town.id,
+      name: basket.shop_name,
+      slug: basket.shop_slug,
+      minOrderPaise: basket.shop_min_order_paise,
+      deliveryFeePaise: basket.shop_delivery_fee_paise,
+      freeDeliveryAbovePaise: town.free_delivery_above_paise,
+      phoneWhatsapp: basket.shop_phone_whatsapp,
+      upiId: basket.shop_upi_id,
+    };
+
+    replaceCartWithItem(
+      shopMeta,
+      {
+        listingId: first.listing_id,
+        title: first.title,
+        listingType: first.listing_type,
+        pricePaise: first.current_price_paise,
+        unitLabel: first.unit_label,
+        stockQty: first.stock_qty,
+        imageUrl: first.image_url ?? null,
+      },
+      first.qty,
+    );
+
+    for (const next of available.slice(1)) {
+      addItem(
+        shopMeta,
+        {
+          listingId: next.listing_id,
+          title: next.title,
+          listingType: next.listing_type,
+          pricePaise: next.current_price_paise,
+          unitLabel: next.unit_label,
+          stockQty: next.stock_qty,
+          imageUrl: next.image_url ?? null,
+        },
+        next.qty,
+      );
+    }
+
+    navigate('/cart');
+  };
+
   return (
-    <svg width="96" height="48" viewBox="0 0 96 48" aria-hidden="true" className="self-end">
-      <ellipse cx="48" cy="42" rx="38" ry="5" fill="#14261D" opacity=".12" />
-      <path d="M14 28h44c0 13-9 18-22 18S14 41 14 28z" fill="#9C4221" />
-      <path d="M18 28c2-11 10-16 18-16s16 5 18 16z" fill="#F6AD55" />
-      <circle cx="29" cy="22" r="2.5" fill="#C53030" />
-      <circle cx="39" cy="20" r="2" fill="#38A169" />
-      <path d="M58 30l14-20" stroke="#B7793A" strokeWidth="2.5" />
-    </svg>
+    <div className="flex flex-none flex-col gap-2.5 rounded-[20px] bg-white p-3.5 shadow-[0_3px_12px_rgba(6,40,43,0.06)]">
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <b className="block text-[15px] font-bold text-ink">Repeat last order?</b>
+          <div className="truncate text-[12px] text-muted">{summary}</div>
+        </div>
+        <button
+          type="button"
+          onClick={reorder}
+          className="flex h-11 shrink-0 items-center rounded-[14px] bg-brand px-4 text-[13px] font-extrabold text-white"
+        >
+          Order again
+        </button>
+      </div>
+    </div>
   );
 }

@@ -1,10 +1,10 @@
 import { AlertCircle, MapPinPlus, RefreshCw } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useAuth } from '@/features/auth';
+import { HomeLoadScreen } from '@/features/customer-flow/ui/HomeLoadScreen';
 import { useTownContext } from '@/features/town-discovery';
 import { TownHomePage } from '@/pages/TownHomePage';
 import { WelcomePage } from '@/pages/WelcomePage';
-import { StorefrontSkeleton } from '@/shared/ui/Skeleton';
 
 export interface HomePageProps {
   readonly forceStoreHome?: boolean;
@@ -62,7 +62,7 @@ export function HomePage({ forceStoreHome = false }: HomePageProps = {}) {
   }
 
   if (isAuthLoading || (isLoadingTowns && !resolvedTown)) {
-    return <StorefrontSkeleton label="Loading your town…" />;
+    return <HomeLoadScreen />;
   }
 
   if (resolvedTown) {
