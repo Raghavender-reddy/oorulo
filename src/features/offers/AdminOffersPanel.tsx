@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { confirmDialog } from '@/shared/ui/ConfirmDialog';
 import { conflictTitle, offerSummary, type OfferKind } from './offerMath';
 
 interface OfferRow {
@@ -257,7 +258,12 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
   };
 
   const remove = async (o: OfferRow) => {
-    if (!window.confirm(`Delete "${o.title}"? Past orders keep the discount they were charged.`)) return;
+    const ok = await confirmDialog({
+      title: `Delete "${o.title}"?`,
+      message: 'Past orders keep the discount they were charged.',
+      danger: true,
+    });
+    if (!ok) return;
     const { error } = await client.rpc('delete_offer', { p_offer_id: o.id });
     if (error) {
       setMessage(error.message);

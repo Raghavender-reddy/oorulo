@@ -12,6 +12,7 @@ import { LocationPickerMap } from '@/features/geo-map/ui/LocationPickerMap';
 import { orderRepository, townRepository } from '@/shared/config/container';
 import { getFreshDeviceFix } from '@/shared/lib/deviceLocation';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { confirmDialog } from '@/shared/ui/ConfirmDialog';
 import { CustomerScreen, EmptyState, PrimaryButton, ScreenHeader } from './kit';
 
 type PinStatus = 'idle' | 'checking' | 'ok' | 'far' | 'error';
@@ -213,7 +214,8 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
   };
 
   const remove = async (a: BuyerAddress) => {
-    if (!window.confirm(`Remove the ${a.label} address?`)) return;
+    const ok = await confirmDialog({ title: `Remove the ${a.label} address?`, confirmLabel: 'Remove', danger: true });
+    if (!ok) return;
     const res = await orderRepository.deleteAddress(a.id);
     setMessage(res.ok ? 'Address removed.' : 'Could not remove this address.');
     await load();

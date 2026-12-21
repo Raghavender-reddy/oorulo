@@ -7,6 +7,7 @@ import { useTownContext } from '@/features/town-discovery';
 import { shopRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { confirmDialog } from '@/shared/ui/ConfirmDialog';
 
 type Tab = 'orders' | 'menu' | 'profile';
 
@@ -328,7 +329,8 @@ function MenuTab({ shopId, townId }: { readonly shopId: string; readonly townId:
   };
 
   const remove = async (d: DishRow) => {
-    if (!window.confirm(`Delete "${d.title}" from the menu?`)) return;
+    const ok = await confirmDialog({ title: `Delete "${d.title}"?`, message: 'It is removed from your menu.', danger: true });
+    if (!ok) return;
     const { error: err } = await client
       .from('listings')
       .update({ deleted_at: new Date().toISOString(), is_available: false })

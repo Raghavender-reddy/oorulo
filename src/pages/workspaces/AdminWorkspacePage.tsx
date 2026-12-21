@@ -35,6 +35,7 @@ import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { useOperatingStorefronts } from '@/shared/lib/storefronts';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { confirmDialog } from '@/shared/ui/ConfirmDialog';
 import { CatalogProductEditor } from '@/shared/ui/CatalogProductEditor';
 import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
 import {
@@ -756,9 +757,12 @@ export function AdminWorkspacePage() {
   };
 
   const deleteCategory = async (id: string, name: string) => {
-    if (!window.confirm(`Delete "${name}"? Items stay, but this category disappears. Disable it instead to keep it.`)) {
-      return;
-    }
+    const ok = await confirmDialog({
+      title: `Delete "${name}"?`,
+      message: 'Items stay, but this category disappears. Disable it instead to keep it.',
+      danger: true,
+    });
+    if (!ok) return;
     const { data, error } = await client.from('categories').delete().eq('id', id).select('id');
     if (error) {
       const block = isDeleteBlock(error.code, error.message);
