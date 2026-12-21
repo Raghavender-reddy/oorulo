@@ -48,6 +48,9 @@ const storefrontState = vi.hoisted(() => ({
     error: null as string | null,
     deliveryFeePaise: 2000,
     minOrderPaise: 20000,
+    opensAtLabel: '7am',
+    closesAtLabel: '7pm',
+    hoursLabel: '7am–7pm',
   },
 }));
 
@@ -104,6 +107,9 @@ beforeEach(() => {
     error: null,
     deliveryFeePaise: 2000,
     minOrderPaise: 20000,
+    opensAtLabel: '7am',
+    closesAtLabel: '7pm',
+    hoursLabel: '7am–7pm',
   };
 });
 
@@ -201,10 +207,16 @@ describe('R_HomeLoad — Mana Oori home loading screen', () => {
       isLoading: true,
     };
 
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
     const { rerender } = render(
-      <MemoryRouter>
-        <HomeScreen town={makthal} />
-      </MemoryRouter>,
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <HomeScreen town={makthal} />
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
 
     expect(screen.getByRole('status', { name: 'Loading home' })).toBeInTheDocument();
@@ -216,9 +228,11 @@ describe('R_HomeLoad — Mana Oori home loading screen', () => {
     };
 
     rerender(
-      <MemoryRouter>
-        <HomeScreen town={makthal} />
-      </MemoryRouter>,
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <HomeScreen town={makthal} />
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
 
     expect(
