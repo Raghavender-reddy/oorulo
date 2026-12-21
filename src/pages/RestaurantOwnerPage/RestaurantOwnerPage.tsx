@@ -182,7 +182,7 @@ function Register({
     <form onSubmit={(e) => void submit(e)} className="mx-auto max-w-md space-y-3 p-4">
       <h1 className="m-0 text-lg font-extrabold text-ink">Register your restaurant</h1>
       <p className="m-0 text-xs text-muted">Mana Oori verifies it before customers can order. After that you manage your own menu and orders here.</p>
-      {error ? <p role="alert" className="m-0 rounded-xl bg-error-bg px-3 py-2 text-xs font-bold text-error">{error}</p> : null}
+      {error ? <p role="alert" className="m-0 rounded-xl border border-error/40 bg-error-bg px-3 py-2 text-xs font-bold text-error">{error}</p> : null}
       <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Restaurant name" aria-label="Restaurant name" className="w-full rounded-xl border border-line px-3 py-2 text-sm" />
       <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="WhatsApp number" aria-label="WhatsApp number" className="w-full rounded-xl border border-line px-3 py-2 text-sm" />
       <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Address" aria-label="Address" className="w-full rounded-xl border border-line px-3 py-2 text-sm" />
@@ -237,9 +237,9 @@ function ProfileTab({ shop, onSaved }: { readonly shop: ShopRow; readonly onSave
 
   return (
     <section aria-label="Restaurant profile" className="space-y-3 rounded-2xl border border-line bg-white p-4 text-sm">
-      {message ? <p role="status" className="m-0 rounded-xl bg-tint px-3 py-2 text-xs font-bold text-brand">{message}</p> : null}
-      {error ? <p role="alert" className="m-0 rounded-xl bg-error-bg px-3 py-2 text-xs font-bold text-error">{error}</p> : null}
-      <button type="button" onClick={() => void toggleOpen()} className={`w-full rounded-xl px-4 py-2.5 font-extrabold ${shop.is_open ? 'bg-tint text-brand' : 'bg-error-bg text-error'}`}>
+      {message ? <p role="status" className="m-0 rounded-xl border border-success/40 bg-success-bg px-3 py-2 text-xs font-bold text-success">{message}</p> : null}
+      {error ? <p role="alert" className="m-0 rounded-xl border border-error/40 bg-error-bg px-3 py-2 text-xs font-bold text-error">{error}</p> : null}
+      <button type="button" onClick={() => void toggleOpen()} className={`w-full rounded-xl px-4 py-2.5 font-extrabold ${shop.is_open ? 'bg-success-bg text-success border border-success/40' : 'bg-error-bg text-error border border-error/40'}`}>
         {shop.is_open ? 'Open for orders. Tap to close' : 'Closed. Tap to open'}
       </button>
       <form onSubmit={(e) => void save(e)} className="space-y-2">
@@ -343,7 +343,7 @@ function MenuTab({ shopId, townId }: { readonly shopId: string; readonly townId:
   const dishes = menuQuery.data ?? [];
   return (
     <section aria-label="Menu" className="space-y-3 text-sm">
-      {error ? <p role="alert" className="m-0 rounded-xl bg-error-bg px-3 py-2 text-xs font-bold text-error">{error}</p> : null}
+      {error ? <p role="alert" className="m-0 rounded-xl border border-error/40 bg-error-bg px-3 py-2 text-xs font-bold text-error">{error}</p> : null}
       <form onSubmit={(e) => void save(e)} className="space-y-2 rounded-2xl border border-line bg-white p-4">
         <h2 className="m-0 text-sm font-extrabold text-ink">{editing ? 'Edit dish' : 'Add a dish'}</h2>
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Dish name" aria-label="Dish name" className="w-full rounded-xl border border-line px-3 py-2" />

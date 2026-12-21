@@ -621,10 +621,14 @@ export function OrdersPage() {
                     <span
                       className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
                         phase.tone === 'done'
-                          ? 'bg-tint text-brand'
-                          : phase.tone === 'cancelled' || phase.tone === 'neutral'
-                            ? 'bg-disabled text-muted'
-                            : 'bg-gold text-ink'
+                          ? 'border border-success/40 bg-success-bg text-success'
+                          : phase.tone === 'cancelled'
+                            ? 'border border-error/40 bg-error-bg text-error'
+                            : phase.tone === 'neutral'
+                              ? 'bg-disabled text-muted'
+                              : phase.tone === 'waiting'
+                                ? 'border border-warn-ink/35 bg-warn-bg text-warn-ink'
+                                : 'border border-info/40 bg-info-bg text-info'
                       }`}
                     >
                       {phase.label}

@@ -231,7 +231,7 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
         onBack={() => navigate(backToCheckout ? `/t/${town.slug}/cart` : `/t/${town.slug}`)}
       />
       <div className="space-y-3 px-4 py-4">
-        {message ? <p role="status" className="m-0 rounded-[14px] bg-tint px-3 py-2 text-[12px] font-bold text-brand">{message}</p> : null}
+        {message ? <p role="status" className="m-0 rounded-[14px] border border-success/40 bg-success-bg px-3 py-2 text-[12px] font-bold text-success">{message}</p> : null}
 
         {addresses.map((a) => (
           <div key={a.id} className="space-y-2 rounded-2xl border border-line bg-white p-3.5">
@@ -264,7 +264,7 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
         ) : (
           <form onSubmit={(e) => void save(e)} className="space-y-2.5 rounded-2xl border border-line bg-white p-3.5">
             <h2 className="m-0 text-[14px] font-extrabold text-ink">{editingId ? 'Edit address' : 'New address'}</h2>
-            {error ? <p role="alert" className="m-0 rounded-xl bg-error-bg px-3 py-2 text-[12px] font-bold text-error">{error}</p> : null}
+            {error ? <p role="alert" className="m-0 rounded-xl border border-error/40 bg-error-bg px-3 py-2 text-[12px] font-bold text-error">{error}</p> : null}
             <div className="space-y-1">
               <p className="m-0 text-[12px] font-bold text-muted">Pin the delivery place</p>
               <LocationPickerMap lat={pin.lat} lng={pin.lng} onChange={(c) => setPin({ lat: c.lat, lng: c.lng })} />

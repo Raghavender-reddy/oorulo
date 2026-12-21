@@ -9,7 +9,7 @@ import {
 const TOAST_CLASSES: Record<FeedbackTone, string> = {
   error: 'border-2 border-error/60 bg-error-bg text-error shadow-lg',
   warning: 'border border-warn-ink/45 bg-warn-bg text-warn-ink shadow-lg',
-  success: 'border-2 border-brand/45 bg-tint text-brand shadow-lg',
+  success: 'border-2 border-success/50 bg-success-bg text-success shadow-lg',
 };
 
 export interface ToastCardProps {

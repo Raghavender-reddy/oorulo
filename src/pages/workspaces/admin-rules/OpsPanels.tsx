@@ -17,8 +17,8 @@ import {
 function Notice({ message, error }: { readonly message: string | null; readonly error: string | null }) {
   return (
     <>
-      {message ? <p role="status" className="m-0 rounded-xl bg-tint px-3 py-2 text-xs font-bold text-brand">{message}</p> : null}
-      {error ? <p role="alert" className="m-0 rounded-xl bg-error-bg px-3 py-2 text-xs font-bold text-error">{error}</p> : null}
+      {message ? <p role="status" className="m-0 rounded-xl border border-success/40 bg-success-bg px-3 py-2 text-xs font-bold text-success">{message}</p> : null}
+      {error ? <p role="alert" className="m-0 rounded-xl border border-error/40 bg-error-bg px-3 py-2 text-xs font-bold text-error">{error}</p> : null}
     </>
   );
 }
@@ -227,7 +227,7 @@ export function MoneyPanel() {
         <div key={r.partner_id} className="space-y-2 rounded-xl border border-line bg-white p-3">
           <div className="flex items-center justify-between">
             <p className="m-0 font-extrabold text-ink">{r.name}</p>
-            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${r.status === 'SETTLED' ? 'bg-tint text-brand' : 'bg-error-bg text-error'}`}>
+            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${r.status === 'SETTLED' ? 'bg-success-bg text-success' : r.status === 'SHORTFALL_OPEN' ? 'bg-error-bg text-error' : 'bg-warn-bg text-warn-ink'}`}>
               {r.status === 'SETTLED' ? 'Settled' : r.status === 'SHORTFALL_OPEN' ? 'Short' : 'Pending'}
             </span>
           </div>

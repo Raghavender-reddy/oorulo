@@ -64,10 +64,10 @@ export function RestaurantsPanel({ townId }: { readonly townId: string | null })
           </div>
           <div className="flex flex-wrap gap-2">
             <Link to={`/restaurant?shop=${r.id}`} className="rounded-lg bg-brand px-2.5 py-1 font-bold text-white">Manage as restaurant</Link>
-            <button type="button" onClick={() => void setFlags(r, !r.is_open, r.is_verified)} className={`rounded-lg px-2.5 py-1 font-bold ${r.is_open ? 'bg-tint text-brand' : 'bg-error-bg text-error'}`}>
+            <button type="button" onClick={() => void setFlags(r, !r.is_open, r.is_verified)} className={`rounded-lg px-2.5 py-1 font-bold ${r.is_open ? 'bg-success-bg text-success border border-success/40' : 'bg-error-bg text-error border border-error/40'}`}>
               {r.is_open ? 'Open' : 'Closed'}
             </button>
-            <button type="button" onClick={() => void setFlags(r, r.is_open, !r.is_verified)} className={`rounded-lg px-2.5 py-1 font-bold ${r.is_verified ? 'bg-tint text-brand' : 'bg-line text-muted'}`}>
+            <button type="button" onClick={() => void setFlags(r, r.is_open, !r.is_verified)} className={`rounded-lg px-2.5 py-1 font-bold ${r.is_verified ? 'bg-success-bg text-success border border-success/40' : 'bg-warn-bg text-warn-ink border border-warn-ink/35'}`}>
               {r.is_verified ? 'Verified' : 'Not verified'}
             </button>
           </div>

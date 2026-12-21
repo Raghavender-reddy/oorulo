@@ -284,14 +284,14 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
   return (
     <section aria-label="Offers" className="space-y-3 text-xs">
       {message ? (
-        <p role="status" className="m-0 rounded-xl bg-tint px-3 py-2 font-bold text-brand">{message}</p>
+        <p role="status" className="m-0 rounded-xl border border-success/40 bg-success-bg px-3 py-2 font-bold text-success">{message}</p>
       ) : null}
       {clash ? (
-        <p role="alert" className="m-0 rounded-xl bg-error-bg px-3 py-2 font-bold text-error">{clash}</p>
+        <p role="alert" className="m-0 rounded-xl border border-error/40 bg-error-bg px-3 py-2 font-bold text-error">{clash}</p>
       ) : null}
 
       {offersQuery.error ? (
-        <p role="alert" className="m-0 rounded-xl bg-error-bg px-3 py-2 font-bold text-error">
+        <p role="alert" className="m-0 rounded-xl border border-error/40 bg-error-bg px-3 py-2 font-bold text-error">
           Could not load offers: {describeError(offersQuery.error)}
         </p>
       ) : null}
