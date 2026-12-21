@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { getSupabaseClient, isSupabaseConfigured } from './supabase';
 
 export interface PlatformConfig {
@@ -127,4 +128,67 @@ export function isWithinServiceHoursIst(
   });
   const currentHm = formatter.format(now);
   return currentHm >= config.serviceStartIst && currentHm <= config.serviceEndIst;
+}
+
+/**
+ * Formats a 24-hour time string ("07:00", "19:30", or "07:00:00") into a
+ * compact 12-hour label such as "7am", "7:30pm", or "12pm".
+ */
+export function formatTimeLabel(time24: string): string {
+  const [rawHour = '0', rawMinute = '0'] = time24.trim().split(':');
+  const hour24 = Number.parseInt(rawHour, 10);
+  const minute = Number.parseInt(rawMinute, 10);
+  if (!Number.isFinite(hour24) || hour24 < 0 || hour24 > 23) {
+    return time24;
+  }
+  const suffix = hour24 >= 12 ? 'pm' : 'am';
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  if (Number.isFinite(minute) && minute > 0) {
+    return `${hour12}:${String(minute).padStart(2, '0')}${suffix}`;
+  }
+  return `${hour12}${suffix}`;
+}
+
+export function formatServiceHoursRange(startTime24: string, endTime24: string): string {
+  return `${formatTimeLabel(startTime24)}–${formatTimeLabel(endTime24)}`;
+}
+
+let cachedPlatformConfig: PlatformConfig | null = null;
+let cachedAtMs = 0;
+const PLATFORM_CONFIG_TTL_MS = 1000 * 60 * 5;
+
+export function invalidatePlatformConfigCache(): void {
+  cachedPlatformConfig = null;
+  cachedAtMs = 0;
+}
+
+export function usePlatformConfig(): PlatformConfig {
+  const [config, setConfig] = useState<PlatformConfig>(
+    cachedPlatformConfig ?? DEFAULT_PLATFORM_CONFIG,
+  );
+
+  useEffect(() => {
+    if (!isSupabaseConfigured()) {
+      return;
+    }
+    if (cachedPlatformConfig && Date.now() - cachedAtMs < PLATFORM_CONFIG_TTL_MS) {
+      setConfig(cachedPlatformConfig);
+      return;
+    }
+
+    let cancelled = false;
+    void fetchPlatformConfig().then((next) => {
+      cachedPlatformConfig = next;
+      cachedAtMs = Date.now();
+      if (!cancelled) {
+        setConfig(next);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return config;
 }

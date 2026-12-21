@@ -42,7 +42,7 @@ export function RestaurantsScreen({ town }: { readonly town: Town }) {
     <CustomerScreen>
       <StoreHeader
         town={town}
-        hoursLabel={closed ? 'Closed' : '7am–7pm'}
+        hoursLabel={closed ? 'Closed' : store.hoursLabel}
         searchPlaceholder="Search dishes or restaurants"
         onSearch={() => navigate(`/t/${town.slug}?view=search`)}
       />

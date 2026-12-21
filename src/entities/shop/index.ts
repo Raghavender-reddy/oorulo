@@ -22,6 +22,8 @@ export const ShopSchema = z.object({
   min_order_paise: z.number().int().nonnegative(),
   delivery_fee_paise: z.number().int().nonnegative().nullable(),
   is_open: z.boolean(),
+  opens_at: z.string().nullable().optional(),
+  closes_at: z.string().nullable().optional(),
   is_verified: z.boolean(),
   is_featured: z.boolean(),
   featured_until: z.string().nullable().optional(),

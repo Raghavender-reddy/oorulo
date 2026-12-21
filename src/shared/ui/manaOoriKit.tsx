@@ -458,8 +458,8 @@ export function Header({
 
   if (kind === 'customer') {
     return (
-      <header className="rounded-b-[26px] bg-brand px-4 pt-3.5 pb-4 text-white">
-        <div className="flex items-start justify-between gap-3">
+      <header className="rounded-b-[26px] bg-brand px-4 py-3.5 text-white">
+        <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="truncate text-[21px] leading-7 font-extrabold tracking-tight">
               {title}

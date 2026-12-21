@@ -3,6 +3,11 @@ import type { NearbyListing } from '@/entities/listing';
 import type { Shop } from '@/entities/shop';
 import type { Town } from '@/entities/town';
 import { buildTemplateListings } from '@/shared/lib/templateGroceries';
+import {
+  formatServiceHoursRange,
+  formatTimeLabel,
+  usePlatformConfig,
+} from '@/shared/lib/platformConfig';
 import { isSupabaseConfigured, getSupabaseClient } from '@/shared/lib/supabase';
 import { listingRepository } from '@/shared/config/container';
 
@@ -16,6 +21,9 @@ export interface StorefrontData {
   readonly error: string | null;
   readonly deliveryFeePaise: number;
   readonly minOrderPaise: number;
+  readonly opensAtLabel: string;
+  readonly closesAtLabel: string;
+  readonly hoursLabel: string;
 }
 
 const FOOD_CATEGORY_RE = /(food|restaurant|biryani|tiffin|cafe|dosa|meal|snack)/i;
@@ -39,6 +47,7 @@ function mergeById(live: readonly NearbyListing[], template: readonly NearbyList
  */
 export function useStorefront(town: Town): StorefrontData {
   const configured = isSupabaseConfigured();
+  const platformConfig = usePlatformConfig();
 
   const hubQuery = useQuery({
     queryKey: ['hub-shop', town.id],
@@ -93,6 +102,9 @@ export function useStorefront(town: Town): StorefrontData {
       return bOff - aOff;
     });
 
+  const opensAt = hub?.opens_at ?? platformConfig.serviceStartIst;
+  const closesAt = hub?.closes_at ?? platformConfig.serviceEndIst;
+
   return {
     hub,
     listings,
@@ -106,7 +118,10 @@ export function useStorefront(town: Town): StorefrontData {
         : listingsQuery.error instanceof Error
           ? listingsQuery.error.message
           : null,
-    deliveryFeePaise: hub?.delivery_fee_paise ?? 2000,
-    minOrderPaise: hub?.min_order_paise ?? 20000,
+    deliveryFeePaise: hub?.delivery_fee_paise ?? platformConfig.deliveryFeePaise,
+    minOrderPaise: hub?.min_order_paise ?? platformConfig.minOrderPaise,
+    opensAtLabel: formatTimeLabel(opensAt),
+    closesAtLabel: formatTimeLabel(closesAt),
+    hoursLabel: formatServiceHoursRange(opensAt, closesAt),
   };
 }
