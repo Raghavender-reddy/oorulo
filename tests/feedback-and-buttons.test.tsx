@@ -51,7 +51,7 @@ describe('Floating Toaster, FeedbackBanner & semantic button role colors', () =>
 
     const status = screen.getByRole('status');
     expect(status).toHaveTextContent('Category added.');
-    expect(status).toHaveClass('bg-tint', 'text-brand');
+    expect(status).toHaveClass('bg-success-bg', 'text-success');
     expect(dismissSpy).toHaveBeenCalledTimes(1);
 
     act(() => {
@@ -80,7 +80,7 @@ describe('Floating Toaster, FeedbackBanner & semantic button role colors', () =>
     expect(screen.getByRole('status')).toHaveClass('bg-warn-bg', 'text-warn-ink');
 
     rerender(<FeedbackBanner message="Product is now Live on catalog & storefront." />);
-    expect(screen.getByRole('status')).toHaveClass('bg-tint', 'text-brand');
+    expect(screen.getByRole('status')).toHaveClass('bg-success-bg', 'text-success');
   });
 
   it('distinguishes submit buttons, gold publish/sync buttons, danger buttons, and Enabled vs Disabled toggles', () => {
