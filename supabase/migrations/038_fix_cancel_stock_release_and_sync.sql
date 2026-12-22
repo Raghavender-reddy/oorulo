@@ -19,7 +19,7 @@ BEGIN
       WHERE order_id = NEW.id AND status = 'ACTIVE'
       FOR UPDATE
     LOOP
-      PERFORM public.release_reserved_stock_atomic(v_res_id);
+      PERFORM public.release_stock_reservation_atomic(v_res_id);
     END LOOP;
 
     UPDATE public.order_fulfillments
@@ -129,7 +129,7 @@ BEGIN
     JOIN public.orders o ON o.id = r.order_id
     WHERE r.status = 'ACTIVE' AND o.status = 'CANCELLED'
   LOOP
-    PERFORM public.release_reserved_stock_atomic(v_res_id);
+    PERFORM public.release_stock_reservation_atomic(v_res_id);
   END LOOP;
 
   UPDATE public.order_fulfillments f
