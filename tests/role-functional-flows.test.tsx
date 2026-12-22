@@ -69,7 +69,7 @@ function makeQueryBuilder(table: string) {
         return;
       }
       if (lastOp === 'select' && singleMode) {
-        if (table === 'orders') {
+        if (table === 'orders' || table === 'warehouses') {
           const rows = mockState.tables[table] ?? [];
           resolve({ data: rows[0] ?? null, error: null });
           return;
@@ -172,6 +172,15 @@ beforeEach(() => {
   rpcCalls.length = 0;
   tableOps.length = 0;
   mockState.tables = {
+    warehouses: [
+      {
+        id: 'wh-1',
+        town_id: 't-1',
+        code: 'OORULO-ANAND-HUB',
+        name: 'Anand Hub',
+        is_operational: true,
+      },
+    ],
     inventory: [
       {
         id: 'inv-1',
