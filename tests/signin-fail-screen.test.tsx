@@ -1,7 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthModal } from '@/features/auth/ui/AuthModal';
 import { SignInFailScreen } from '@/features/auth/ui/SignInFailScreen';
 import { SignInScreen } from '@/features/auth/ui/SignInScreen';
 
@@ -119,7 +118,7 @@ describe('R_SignInFail — Mana Oori sign-in failed screen', () => {
 
   it('opens from a thrown Google sign-in error and Try again returns to R_SignIn', async () => {
     authState.signInWithGoogle.mockRejectedValue(new Error('network down'));
-    render(<SignInScreen />);
+    render(<SignInScreen showGoogle />);
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Continue with Google' }),
@@ -149,7 +148,7 @@ describe('R_SignInFail — Mana Oori sign-in failed screen', () => {
       '',
       '/login?error=server_error&error_description=provider+unavailable',
     );
-    render(<SignInScreen />);
+    render(<SignInScreen showGoogle />);
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Could not sign you in' }),
@@ -162,7 +161,9 @@ describe('R_SignInFail — Mana Oori sign-in failed screen', () => {
   it('shows the failure screen inside AuthModal with a close control', async () => {
     authState.isAuthModalOpen = true;
     authState.signInWithGoogle.mockResolvedValue('Google did not respond.');
-    render(<AuthModal />);
+    render(
+      <SignInScreen variant="modal" showGoogle onClose={authState.closeAuthModal} />,
+    );
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Continue with Google' }),

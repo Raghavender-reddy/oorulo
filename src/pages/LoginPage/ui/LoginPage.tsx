@@ -27,6 +27,8 @@ export function LoginPage() {
       onContinue={continueToLocation}
       onBrowse={continueToLocation}
       showStaffLink={isStaffLink}
+      showGoogle={isStaffLink}
+      autoBrowseSeconds={isStaffLink ? 0 : 5}
     />
   );
 }

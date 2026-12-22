@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -252,8 +253,11 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
   const [isAuthModalOpen, setAuthModalOpen] = useState(false);
   const [authModalDefaultMode, setAuthModalDefaultMode] = useState<'signin' | 'signup'>('signin');
 
+  // The user id we already had a session for; a different id appearing means a fresh sign in.
+  const knownUserRef = useRef<string | null>(null);
+
   const fetchUserContext = useCallback(
-    async (userId: string) => {
+    async (userId: string, freshLogin = false) => {
       const [profileRes, adminRes, shopsRes, userRolesRes] = await Promise.all([
         client.from('profiles').select('*').eq('id', userId).maybeSingle(),
         client.from('town_admins').select('town_id').eq('user_id', userId),
@@ -324,6 +328,10 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       if (saved) {
         setActiveWorkspace(saved.mode);
         setVisibleNavPages(saved.pages);
+        // Every fresh sign in by a multi-role person asks which screen to open.
+        if (freshLogin && nextCaps.hasMultipleRoles) {
+          setWorkspaceModalOpen(true);
+        }
       } else {
         setActiveWorkspace('buyer');
         setVisibleNavPages(computeDefaultVisiblePages(nextCaps));
@@ -348,6 +356,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       }
       setSession(data.session);
       if (data.session?.user) {
+        knownUserRef.current = data.session.user.id;
         await fetchUserContext(data.session.user.id);
       }
       if (mounted) {
@@ -358,8 +367,11 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     const { data: sub } = client.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       if (nextSession?.user) {
-        void fetchUserContext(nextSession.user.id);
+        const freshLogin = knownUserRef.current !== nextSession.user.id;
+        knownUserRef.current = nextSession.user.id;
+        void fetchUserContext(nextSession.user.id, freshLogin);
       } else {
+        knownUserRef.current = null;
         setProfile(null);
         setCapabilities(DEFAULT_CAPABILITIES);
         setActiveWorkspace('buyer');

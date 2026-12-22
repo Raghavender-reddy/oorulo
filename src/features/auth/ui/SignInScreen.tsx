@@ -5,6 +5,7 @@ import { formatServiceHoursRange, usePlatformConfig } from '@/shared/lib/platfor
 import { Spinner } from '@/shared/ui/Spinner';
 import { useAuth } from '../model/AuthProvider';
 import { SignInFailScreen } from './SignInFailScreen';
+import { CustomerSignInSheet } from './CustomerSignInSheet';
 import { StaffSignInSheet } from './StaffSignInSheet';
 
 type SignInStep = 'idle' | 'busy' | 'ok' | 'cancel' | 'fail';
@@ -39,6 +40,10 @@ export interface SignInScreenProps {
   readonly onBrowse?: () => void;
   /** Staff sign-in link is hidden from customers unless this is true. */
   readonly showStaffLink?: boolean;
+  /** Google sign-in is kept only for the staff page. Customers use phone or email. */
+  readonly showGoogle?: boolean;
+  /** Seconds before a guest is taken to the store automatically (needs onBrowse). 0 = never. */
+  readonly autoBrowseSeconds?: number;
   readonly initialStaffMode?: 'signin' | 'signup' | null;
 }
 
@@ -52,6 +57,8 @@ export function SignInScreen({
   onContinue,
   onBrowse,
   showStaffLink = false,
+  showGoogle = false,
+  autoBrowseSeconds = 0,
   initialStaffMode = null,
 }: SignInScreenProps) {
   const { user, signInWithGoogle } = useAuth();
@@ -59,7 +66,7 @@ export function SignInScreen({
   const [step, setStep] = useState<SignInStep>(() =>
     user ? 'ok' : readOAuthState(),
   );
-  const [sheet, setSheet] = useState<'staff' | null>(() =>
+  const [sheet, setSheet] = useState<'staff' | 'customer' | null>(() =>
     !user && initialStaffMode ? 'staff' : null,
   );
   const [staffMode, setStaffMode] = useState<'signin' | 'signup'>(
@@ -107,6 +114,21 @@ export function SignInScreen({
       setSheet(null);
     }
   }, [user]);
+
+  const [browseLeft, setBrowseLeft] = useState(autoBrowseSeconds);
+  const browsePaused = step !== 'idle' || sheet !== null || Boolean(user);
+
+  useEffect(() => {
+    if (!onBrowse || autoBrowseSeconds <= 0 || browsePaused) {
+      return;
+    }
+    if (browseLeft <= 0) {
+      onBrowse();
+      return;
+    }
+    const timer = setTimeout(() => setBrowseLeft((value) => value - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [onBrowse, autoBrowseSeconds, browsePaused, browseLeft]);
 
   const startGoogleSignIn = async () => {
     if (step === 'busy') {
@@ -187,15 +209,26 @@ export function SignInScreen({
 
         <button
           type="button"
-          onClick={() => void startGoogleSignIn()}
+          onClick={() => setSheet('customer')}
           disabled={step === 'busy'}
           className="flex h-[52px] w-full flex-none items-center justify-center rounded-2xl border-2 border-ink bg-ink text-[15px] leading-[normal] font-extrabold text-white disabled:opacity-60"
         >
-          Continue with Google
+          Sign in or create account
         </button>
 
+        {showGoogle ? (
+          <button
+            type="button"
+            onClick={() => void startGoogleSignIn()}
+            disabled={step === 'busy'}
+            className="flex h-[48px] w-full flex-none items-center justify-center rounded-2xl border-2 border-line bg-white text-[14px] font-extrabold text-ink disabled:opacity-60"
+          >
+            Continue with Google
+          </button>
+        ) : null}
+
         <span className="text-center text-[11.5px] text-muted">
-          We use your name and email only for orders.
+          Sign in with your phone number or email. We use it only for orders.
         </span>
 
         {onBrowse ? (
@@ -204,7 +237,9 @@ export function SignInScreen({
             onClick={onBrowse}
             className="flex min-h-11 flex-none items-center justify-center text-[14px] font-extrabold text-brand"
           >
-            Just browse
+            {autoBrowseSeconds > 0 && !browsePaused && browseLeft > 0
+              ? `Just browse (opening store in ${browseLeft})`
+              : 'Just browse'}
           </button>
         ) : null}
 
@@ -222,6 +257,10 @@ export function SignInScreen({
       {step === 'busy' ? <BusySheet /> : null}
 
       {step === 'ok' ? <SignedInSheet onContinue={continueAfterSignIn} /> : null}
+
+      {sheet === 'customer' ? (
+        <CustomerSignInSheet onClose={() => setSheet(null)} />
+      ) : null}
 
       {sheet === 'staff' ? (
         <StaffSignInSheet
