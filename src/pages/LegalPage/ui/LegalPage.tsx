@@ -7,7 +7,7 @@ export function LegalPage() {
       <div className="space-y-5 rounded-3xl border border-line bg-white p-5 shadow-2xs md:p-8">
         <div className="flex items-center gap-2.5">
           <ShieldCheck className="h-5 w-5 text-brand" />
-          <h1 className="text-lg font-extrabold text-ink">Mana Oori Terms, Privacy &amp; Trust</h1>
+          <h1 className="text-lg font-extrabold text-ink">Mana Oori Terms &amp; Privacy</h1>
         </div>
 
         <section className="space-y-1.5 text-xs leading-relaxed text-muted">

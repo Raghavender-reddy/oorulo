@@ -419,17 +419,17 @@ export function ProfilePage() {
               }
               setProfileMsg(
                 next === 'te'
-                  ? 'Language preference saved (తెలుగు).'
+                  ? 'Language preference saved (Telugu).'
                   : next === 'hi'
-                    ? 'Language preference saved (हिन्दी).'
+                    ? 'Language preference saved (Hindi).'
                     : 'Language preference saved (English).',
               );
             }}
             className="rounded-xl border border-line bg-tint px-2.5 py-1.5 text-xs font-bold text-ink"
           >
             <option value="en">English</option>
-            <option value="te">తెలుగు (Telugu)</option>
-            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="te">Telugu</option>
+            <option value="hi">Hindi</option>
           </select>
         </div>
         <KitListRow

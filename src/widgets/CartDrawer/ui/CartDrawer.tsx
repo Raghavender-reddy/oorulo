@@ -9,7 +9,7 @@ import {
   ShoppingBag,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   computeCartTotals,
@@ -48,9 +48,15 @@ export function CartDrawer() {
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [recheckNotices, setRecheckNotices] = useState<string[]>([]);
 
+  const lastRouteRef = useRef(`${location.pathname}${location.search}`);
+
   useEffect(() => {
-    setDrawerOpen(false);
-    setCheckoutOpen(false);
+    const nextRoute = `${location.pathname}${location.search}`;
+    if (lastRouteRef.current !== nextRoute) {
+      lastRouteRef.current = nextRoute;
+      setDrawerOpen(false);
+      setCheckoutOpen(false);
+    }
   }, [location.pathname, location.search, setDrawerOpen]);
   const [isRechecking, setRechecking] = useState(false);
 
