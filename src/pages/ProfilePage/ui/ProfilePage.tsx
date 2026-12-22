@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth, WORKSPACE_ROUTES, type WorkspaceMode } from '@/features/auth';
+import { SignInMethodsCard, useAuth, WORKSPACE_ROUTES, type WorkspaceMode } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
@@ -365,6 +365,8 @@ export function ProfilePage() {
               Manage
             </button>
           </section>
+
+          <SignInMethodsCard />
         </>
       )}
 

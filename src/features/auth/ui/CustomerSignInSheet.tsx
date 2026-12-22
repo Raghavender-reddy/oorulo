@@ -104,7 +104,9 @@ export function CustomerSignInSheet({ initialMode = 'signin', onClose }: Custome
             <b className="text-[17px] leading-[normal] font-bold">
               {mode === 'signin' ? 'Welcome back' : 'Create your account'}
             </b>
-            <p className="mt-0.5 text-[12px] text-muted">Use your phone number or email.</p>
+            <p className="mt-0.5 text-[12px] text-muted">
+              Use your phone number or email. Sign in the same way each time to see your orders.
+            </p>
           </div>
           <button
             type="button"
