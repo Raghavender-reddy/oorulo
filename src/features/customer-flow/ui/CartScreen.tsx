@@ -62,7 +62,7 @@ export function CartScreen({ town }: { readonly town: Town }) {
     return (
       <CustomerScreen>
         <ScreenHeader title="Your cart" subtitle="0 items" />
-        <div className="px-4 py-8">
+        <div className="px-4 py-8 md:mx-auto md:max-w-lg md:py-16">
           <EmptyState
             title="Your cart is empty"
             body="Add groceries or food to start."
@@ -104,84 +104,100 @@ export function CartScreen({ town }: { readonly town: Town }) {
         subtitle={`${totals.itemCount} ${totals.itemCount === 1 ? 'item' : 'items'}`}
       />
 
-      <div className="space-y-4 px-4 py-4">
-        {closed ? (
-          <div className="rounded-[14px] bg-warn-bg px-3 py-2.5 text-[12px] font-bold text-warn-ink">
-            The store is closed now. Your cart is saved. Orders open at {hours.opensAtLabel}.
-          </div>
-        ) : null}
-
-        {grocery.length > 0 ? (
-          <OrderCart
-            title="GROCERY ORDER"
-            rows={grocery}
-            kind="grocery"
-            info={groceryInfo}
-            minOrderPaise={minOrderPaise}
-            checks={checks}
-            onQty={updateQty}
-            onRemove={removeItem}
-            onSync={syncLine}
-            onCheckout={checkout}
-            hoursLabel={hours.opensAtLabel}
-          />
-        ) : null}
-
-        {food.length > 0 ? (
-          <OrderCart
-            title={`RESTAURANT ORDER${food[0]?.shopName ? ` · ${food[0].shopName.toUpperCase()}` : ''}`}
-            rows={food}
-            kind="food"
-            info={foodInfo}
-            minOrderPaise={minOrderPaise}
-            checks={checks}
-            onQty={updateQty}
-            onRemove={removeItem}
-            onSync={syncLine}
-            onCheckout={checkout}
-            hoursLabel={hours.opensAtLabel}
-          />
-        ) : null}
-
-        {grocery.length > 0 && food.length > 0 ? (
-          <p className="m-0 rounded-[14px] bg-tint px-3 py-2 text-[12px] font-extrabold text-brand">
-            Groceries and restaurant food are separate orders. Each has its own delivery, tracking, cancel and refund.
-          </p>
-        ) : null}
-
-        {suggestions.length > 0 ? (
-          <section className="space-y-2">
-            <h2 className="text-[15px] font-extrabold text-ink">Forgot something?</h2>
-            <div className="grid grid-cols-2 gap-2.5">
-              {suggestions.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigate(`/t/${town.slug}?view=product&id=${item.id}`)}
-                  className="flex items-center gap-2.5 rounded-2xl border border-line bg-white p-2.5 text-left"
-                >
-                  <img
-                    src={resolveProductImageUrl(item.title, item.category, item.image_url)}
-                    alt=""
-                    className="h-14 w-14 shrink-0 rounded-xl border border-line object-cover"
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate text-[12px] font-extrabold text-ink">
-                      {item.title}
-                    </span>
-                    <span className="block text-[10px] text-muted">{item.unit_label}</span>
-                    <span className="mt-0.5 block text-[12px] font-extrabold text-ink">
-                      {formatPaiseToInr(item.price_paise)}
-                    </span>
-                  </span>
-                </button>
-              ))}
+      <div className="space-y-4 px-4 py-4 md:mt-5 md:grid md:grid-cols-[minmax(0,1.45fr)_minmax(280px,0.85fr)] md:items-start md:gap-6 md:space-y-0 md:px-0 md:py-0">
+        <div className="space-y-4">
+          {closed ? (
+            <div className="rounded-[14px] bg-warn-bg px-3 py-2.5 text-[12px] font-bold text-warn-ink">
+              The store is closed now. Your cart is saved. Orders open at {hours.opensAtLabel}.
             </div>
-          </section>
-        ) : null}
+          ) : null}
+
+          <div
+            className={
+              grocery.length > 0 && food.length > 0
+                ? 'space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0'
+                : 'space-y-4'
+            }
+          >
+            {grocery.length > 0 ? (
+              <OrderCart
+                title="GROCERY ORDER"
+                rows={grocery}
+                kind="grocery"
+                info={groceryInfo}
+                minOrderPaise={minOrderPaise}
+                checks={checks}
+                onQty={updateQty}
+                onRemove={removeItem}
+                onSync={syncLine}
+                onCheckout={checkout}
+                hoursLabel={hours.opensAtLabel}
+              />
+            ) : null}
+
+            {food.length > 0 ? (
+              <OrderCart
+                title={`RESTAURANT ORDER${food[0]?.shopName ? ` · ${food[0].shopName.toUpperCase()}` : ''}`}
+                rows={food}
+                kind="food"
+                info={foodInfo}
+                minOrderPaise={minOrderPaise}
+                checks={checks}
+                onQty={updateQty}
+                onRemove={removeItem}
+                onSync={syncLine}
+                onCheckout={checkout}
+                hoursLabel={hours.opensAtLabel}
+              />
+            ) : null}
+          </div>
+
+          {grocery.length > 0 && food.length > 0 ? (
+            <p className="m-0 rounded-[14px] bg-tint px-3 py-2 text-[12px] font-extrabold text-brand">
+              Groceries and restaurant food are separate orders. Each has its own delivery, tracking, cancel and refund.
+            </p>
+          ) : null}
+        </div>
+
+        <aside className="space-y-4 md:sticky md:top-20">
+          {suggestions.length > 0 ? (
+            <section className="space-y-2 md:rounded-2xl md:border md:border-line md:bg-white md:p-4 md:shadow-2xs">
+              <h2 className="text-[15px] font-extrabold text-ink">Forgot something?</h2>
+              <div className="grid grid-cols-2 gap-2.5 md:grid-cols-1">
+                {suggestions.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigate(`/t/${town.slug}?view=product&id=${item.id}`)}
+                    className="flex items-center gap-2.5 rounded-2xl border border-line bg-white p-2.5 text-left transition hover:border-brand/40 hover:bg-tint/40"
+                  >
+                    <img
+                      src={resolveProductImageUrl(item.title, item.category, item.image_url)}
+                      alt=""
+                      className="h-14 w-14 shrink-0 rounded-xl border border-line object-cover"
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[12px] font-extrabold text-ink">
+                        {item.title}
+                      </span>
+                      <span className="block text-[10px] text-muted">{item.unit_label}</span>
+                      <span className="mt-0.5 block text-[12px] font-extrabold text-ink">
+                        {formatPaiseToInr(item.price_paise)}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          <div className="hidden md:block">
+            <SecondaryButton onClick={goShopping}>Keep shopping</SecondaryButton>
+          </div>
+        </aside>
       </div>
 
-      <div className="sticky bottom-2 z-30 space-y-2 px-4 pb-2">
+      <div className="sticky bottom-2 z-30 space-y-2 px-4 pb-2 md:hidden">
         <SecondaryButton onClick={goShopping}>Keep shopping</SecondaryButton>
       </div>
     </CustomerScreen>

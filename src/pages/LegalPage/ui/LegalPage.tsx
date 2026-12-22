@@ -2,8 +2,8 @@ import { ShieldCheck } from 'lucide-react';
 
 export function LegalPage() {
   return (
-    <div className="space-y-4 pb-8">
-      <div className="rounded-3xl border border-line bg-white p-5 shadow-2xs space-y-4">
+    <div className="space-y-4 pb-8 md:mx-auto md:max-w-3xl">
+      <div className="rounded-3xl border border-line bg-white p-5 shadow-2xs space-y-4 md:p-8">
         <div className="flex items-center gap-2.5">
           <ShieldCheck className="h-5 w-5 text-brand" />
           <h1 className="text-lg font-extrabold text-ink">Mana Oori Terms &amp; Privacy</h1>

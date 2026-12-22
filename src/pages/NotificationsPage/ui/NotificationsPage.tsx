@@ -104,11 +104,13 @@ export function NotificationsPage() {
         </p>
       ) : null}
 
-      <div className="space-y-2">
+      <div className="space-y-2 md:grid md:grid-cols-2 md:gap-3 md:space-y-0">
         {notifQuery.isLoading ? (
-          <CardListSkeleton label="Loading notifications…" count={3} compact />
+          <div className="md:col-span-2">
+            <CardListSkeleton label="Loading notifications…" count={3} compact />
+          </div>
         ) : rows.length === 0 ? (
-          <div className="rounded-2xl border border-line bg-white p-6 text-center text-xs text-muted">
+          <div className="rounded-2xl border border-line bg-white p-6 text-center text-xs text-muted md:col-span-2">
             You are all caught up! Order and delivery updates will appear here.
           </div>
         ) : (

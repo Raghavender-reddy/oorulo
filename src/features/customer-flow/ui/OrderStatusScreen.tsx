@@ -132,6 +132,7 @@ export function OrderStatusScreen({
         onBack={() => navigate('/orders')}
       />
 
+      <div className="md:mx-auto md:max-w-2xl md:py-4">
       {isLoading ? (
         <LoadingRegion label="Loading order…" className="space-y-4 px-4 py-4">
           <div className="rounded-2xl border border-line bg-white p-4">
@@ -232,6 +233,7 @@ export function OrderStatusScreen({
           )}
         </>
       )}
+      </div>
     </CustomerScreen>
   );
 }

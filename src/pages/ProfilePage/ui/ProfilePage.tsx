@@ -93,8 +93,9 @@ export function ProfilePage() {
   };
 
   return (
-    <div className="space-y-4 pb-8">
+    <div className="space-y-4 pb-8 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:items-start md:gap-6 md:space-y-0">
       {/* Header / Identity */}
+      <div className="space-y-4">
       {!user ? (
         <div className="rounded-3xl border border-line bg-white p-6 text-center shadow-2xs">
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-cta/15 text-cta">
@@ -369,8 +370,10 @@ export function ProfilePage() {
           <SignInMethodsCard user={user} />
         </>
       )}
+      </div>
 
       {/* Account menu rows */}
+      <div className="space-y-4">
       <div className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white shadow-2xs">
         <KitListRow
           icon={<Package className="h-5 w-5" aria-hidden="true" />}
@@ -457,6 +460,7 @@ export function ProfilePage() {
           Log Out
         </KitSecondaryButton>
       ) : null}
+      </div>
     </div>
   );
 }

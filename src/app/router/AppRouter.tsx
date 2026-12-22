@@ -180,6 +180,7 @@ export function AppRouter() {
       ) : (
         <SafeAreaShell
           header={isStoreDiscoveryRoute ? undefined : <Navbar />}
+          desktopHeader={isStoreDiscoveryRoute ? <Navbar discoveryMode /> : undefined}
           topBanner={<PwaInstallBanner />}
           bottomBar={
             <>

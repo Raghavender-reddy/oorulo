@@ -16,8 +16,8 @@ export function StickyBasketBar() {
   const totals = computeCartTotals(items, shop);
 
   return (
-    <div className="border-b border-brand/20 bg-cta text-white">
-      <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+    <div className="border-b border-brand/20 bg-cta text-white md:border md:shadow-lg">
+      <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 md:max-w-6xl lg:max-w-7xl lg:px-8">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/15">
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />

@@ -133,8 +133,8 @@ export function SupportPage() {
   const tickets = ticketsQuery.data ?? [];
 
   return (
-    <div className="space-y-4 pb-8">
-      <div className="rounded-3xl border border-line bg-white p-4 shadow-2xs">
+    <div className="space-y-4 pb-8 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:items-start md:gap-6 md:space-y-0">
+      <div className="rounded-3xl border border-line bg-white p-4 shadow-2xs md:p-6">
         <div className="flex items-center gap-2.5">
           <Headphones className="h-5 w-5 text-brand" />
           <div>

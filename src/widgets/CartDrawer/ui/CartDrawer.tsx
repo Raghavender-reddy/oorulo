@@ -139,7 +139,7 @@ export function CartDrawer() {
           aria-label="Your Cart"
           className="fixed inset-0 z-50 flex justify-end bg-ink/50"
         >
-          <div className="flex h-full w-full max-w-md flex-col bg-tint shadow-2xl">
+          <div className="flex h-full w-full max-w-md flex-col bg-tint shadow-2xl md:max-w-lg">
             {/* Template A Header */}
             <header className="flex items-center justify-between border-b border-line bg-white px-4 py-3.5 pt-[calc(0.875rem+env(safe-area-inset-top))]">
               <div className="flex items-center gap-3">

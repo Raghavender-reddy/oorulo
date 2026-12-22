@@ -15,15 +15,17 @@ export function LocPickFarScreen({ radiusKm, townName, onMovePin, onBack }: LocP
 
   return (
     <CustomerScreen>
-      <ScreenHeader title="Too far from our hub" onBack={onBack} />
-      <div className="space-y-4 px-4 py-6 text-center">
-        <h1 className="m-0 text-[22px] font-extrabold text-ink">We cannot deliver to that spot</h1>
-        <p className="m-0 text-[14px] text-muted">
-          We deliver only within {radiusLabel} of the {hub} hub. Move the pin closer to the hub.
-        </p>
-        <div className="space-y-2 pt-2">
-          <PrimaryButton onClick={onMovePin}>Move the pin</PrimaryButton>
-          <SecondaryButton onClick={onBack}>Back</SecondaryButton>
+      <div className="md:mx-auto md:max-w-lg md:px-6 md:py-10">
+        <ScreenHeader title="Too far from our hub" onBack={onBack} />
+        <div className="space-y-4 px-4 py-6 text-center md:mt-6 md:rounded-[28px] md:border md:border-line md:bg-white md:p-10 md:shadow-xl">
+          <h1 className="m-0 text-[22px] font-extrabold text-ink">We cannot deliver to that spot</h1>
+          <p className="m-0 text-[14px] text-muted">
+            We deliver only within {radiusLabel} of the {hub} hub. Move the pin closer to the hub.
+          </p>
+          <div className="space-y-2 pt-2">
+            <PrimaryButton onClick={onMovePin}>Move the pin</PrimaryButton>
+            <SecondaryButton onClick={onBack}>Back</SecondaryButton>
+          </div>
         </div>
       </div>
     </CustomerScreen>

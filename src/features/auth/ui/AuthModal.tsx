@@ -13,7 +13,7 @@ export function AuthModal() {
       role="dialog"
       aria-modal="true"
       aria-label="Sign in to Mana Oori"
-      className="fixed inset-0 z-50 overflow-y-auto bg-bg"
+      className="fixed inset-0 z-50 overflow-y-auto bg-bg md:flex md:items-center md:justify-center md:bg-ink/55 md:p-6"
     >
       <SignInScreen
         variant="modal"

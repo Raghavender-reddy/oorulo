@@ -46,7 +46,7 @@ export function WelcomePage() {
         height="132"
         viewBox="0 0 132 150"
         aria-hidden="true"
-        className="h-[132px] w-[120px] shrink-0"
+        className="h-[132px] w-[120px] shrink-0 md:h-[164px] md:w-[150px]"
       >
         <path
           d="M66 4C31 4 8 30 8 62c0 38 44 68 58 84 14-16 58-46 58-84C124 30 101 4 66 4z"
@@ -55,8 +55,8 @@ export function WelcomePage() {
         <path d="M36 68l30-27 30 27v30H36z" fill="#006D6F" />
         <path d="M58 98V78h16v20" fill="#F5C451" />
       </svg>
-      <span className="text-[38px] leading-[normal] font-bold">Mana Oori</span>
-      <span className="text-[14px] leading-[normal] font-medium">
+      <span className="text-[38px] leading-[normal] font-bold md:text-5xl">Mana Oori</span>
+      <span className="text-[14px] leading-[normal] font-medium md:text-base">
         Grocery and food, delivered home
       </span>
       <Spinner />

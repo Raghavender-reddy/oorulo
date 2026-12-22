@@ -68,14 +68,14 @@ export function RestaurantsScreen({ town }: { readonly town: Town }) {
         onSearch={() => navigate(`/t/${town.slug}?view=search`)}
       />
 
-      <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3">
+      <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 md:flex-wrap md:px-0 md:py-5">
         {FOOD_CHIPS.map((label) => (
           <button
             key={label}
             type="button"
             onClick={() => setChip((current) => (current === label ? null : label))}
-            className={`h-9 shrink-0 rounded-full border px-3.5 text-[12px] font-extrabold ${
-              chip === label ? 'border-food bg-food text-white' : 'border-line bg-white text-ink'
+            className={`h-9 shrink-0 rounded-full border px-3.5 text-[12px] font-extrabold transition ${
+              chip === label ? 'border-food bg-food text-white' : 'border-line bg-white text-ink hover:border-food/40'
             }`}
           >
             {label}
@@ -83,53 +83,55 @@ export function RestaurantsScreen({ town }: { readonly town: Town }) {
         ))}
       </div>
 
-      <div className="space-y-3 px-4">
-        <h2 className="text-[15px] font-extrabold text-ink">
+      <div className="space-y-3 px-4 md:space-y-4 md:px-0">
+        <h2 className="text-[15px] font-extrabold text-ink md:text-lg">
           {chip ? `${chip} restaurants` : 'Restaurants near you'}
         </h2>
 
         {catalog.isLoading ? (
           <ProductRowSkeleton label="Loading restaurants…" />
         ) : visible.length > 0 ? (
-          visible.map((restaurant) => (
-            <button
-              key={restaurant.shop.id}
-              type="button"
-              onClick={() => navigate(`/restaurant/${restaurant.shop.slug}`)}
-              className={`flex w-full items-center gap-3 rounded-[22px] border border-line bg-white p-3 text-left ${
-                restaurant.open ? '' : 'opacity-75'
-              }`}
-            >
-              {restaurant.shop.cover_image_url ? (
-                <img
-                  src={restaurant.shop.cover_image_url}
-                  alt=""
-                  loading="lazy"
-                  className="h-16 w-16 shrink-0 rounded-2xl border border-line object-cover"
-                />
-              ) : (
-                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-food-bg">
-                  <UtensilsCrossed className="h-7 w-7 text-food" aria-hidden="true" />
+          <div className="space-y-3 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 lg:grid-cols-3">
+            {visible.map((restaurant) => (
+              <button
+                key={restaurant.shop.id}
+                type="button"
+                onClick={() => navigate(`/restaurant/${restaurant.shop.slug}`)}
+                className={`flex w-full items-center gap-3 rounded-[22px] border border-line bg-white p-3 text-left transition hover:shadow-md md:p-4 ${
+                  restaurant.open ? '' : 'opacity-75'
+                }`}
+              >
+                {restaurant.shop.cover_image_url ? (
+                  <img
+                    src={restaurant.shop.cover_image_url}
+                    alt=""
+                    loading="lazy"
+                    className="h-16 w-16 shrink-0 rounded-2xl border border-line object-cover md:h-20 md:w-20"
+                  />
+                ) : (
+                  <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-food-bg md:h-20 md:w-20">
+                    <UtensilsCrossed className="h-7 w-7 text-food" aria-hidden="true" />
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-extrabold text-ink md:text-base">
+                    {restaurant.shop.name}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[11px] font-semibold text-muted md:text-xs">
+                    {restaurant.shop.description || restaurant.shop.category}
+                    {restaurant.dishes.length > 0 ? ` · ${restaurant.dishes.length} dishes` : ''}
+                  </span>
+                  <span
+                    className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                      restaurant.open ? 'bg-food-bg text-food' : 'bg-warn-bg text-warn-ink'
+                    }`}
+                  >
+                    {restaurant.open ? 'Accepting orders' : (restaurant.closedNote ?? 'Closed')}
+                  </span>
                 </span>
-              )}
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-extrabold text-ink">
-                  {restaurant.shop.name}
-                </span>
-                <span className="mt-0.5 block truncate text-[11px] font-semibold text-muted">
-                  {restaurant.shop.description || restaurant.shop.category}
-                  {restaurant.dishes.length > 0 ? ` · ${restaurant.dishes.length} dishes` : ''}
-                </span>
-                <span
-                  className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                    restaurant.open ? 'bg-food-bg text-food' : 'bg-warn-bg text-warn-ink'
-                  }`}
-                >
-                  {restaurant.open ? 'Accepting orders' : (restaurant.closedNote ?? 'Closed')}
-                </span>
-              </span>
-            </button>
-          ))
+              </button>
+            ))}
+          </div>
         ) : (
           <EmptyState
             title={chip ? `No ${chip.toLowerCase()} right now` : 'Restaurants coming soon'}
@@ -200,7 +202,7 @@ export function FoodMenuScreen({
         onBack={() => navigate(`/t/${town.slug}?view=food`)}
       />
 
-      <div className="space-y-4 px-4 py-3">
+      <div className="space-y-4 px-4 py-3 md:space-y-6 md:px-0 md:py-5">
         {closed ? (
           <div
             role="status"
@@ -222,7 +224,7 @@ export function FoodMenuScreen({
               key={id}
               type="button"
               onClick={() => setDiet(id)}
-              className={`rounded-full border px-3 py-1.5 text-[11px] font-extrabold ${
+              className={`rounded-full border px-3 py-1.5 text-[11px] font-extrabold md:px-4 md:py-2 md:text-xs ${
                 diet === id ? 'border-food bg-food-bg text-food' : 'border-line bg-white text-ink'
               }`}
             >
@@ -249,14 +251,15 @@ export function FoodMenuScreen({
           />
         ) : dishes.length > 0 ? (
           groupBySection(dishes).map(([section, items]) => (
-            <section key={section} className="space-y-2">
-              <h2 className="text-[13px] font-extrabold text-ink">{section}</h2>
+            <section key={section} className="space-y-2 md:space-y-3">
+              <h2 className="text-[13px] font-extrabold text-ink md:text-base">{section}</h2>
+              <div className="space-y-2 md:grid md:grid-cols-2 md:gap-3 md:space-y-0">
               {items.map((item) => {
                 const out = item.stock_qty <= 0;
                 return (
                   <article
                     key={item.id}
-                    className={`flex items-start gap-3 rounded-2xl border border-line bg-white p-3 ${
+                    className={`flex items-start gap-3 rounded-2xl border border-line bg-white p-3 transition hover:shadow-sm md:p-4 ${
                       out ? 'opacity-60' : ''
                     }`}
                   >
@@ -271,10 +274,10 @@ export function FoodMenuScreen({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <VegMark nonVeg={isNonVegDish(item)} />
-                        <p className="text-[13px] font-extrabold text-ink">{item.title}</p>
+                        <p className="text-[13px] font-extrabold text-ink md:text-sm">{item.title}</p>
                       </div>
                       {item.description ? (
-                        <p className="mt-0.5 line-clamp-2 text-[11px] text-muted">{item.description}</p>
+                        <p className="mt-0.5 line-clamp-2 text-[11px] text-muted md:text-xs">{item.description}</p>
                       ) : null}
                       <div className="mt-1 flex flex-wrap items-center gap-2">
                         <span className="text-sm font-extrabold text-ink">
@@ -300,6 +303,7 @@ export function FoodMenuScreen({
                   </article>
                 );
               })}
+              </div>
             </section>
           ))
         ) : (

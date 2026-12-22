@@ -434,21 +434,21 @@ export function Header({
 }: HeaderProps) {
   if (kind === 'screen') {
     return (
-      <header className="flex items-center gap-3 border-b border-line bg-white px-4 py-3">
+      <header className="flex items-center gap-3 border-b border-line bg-white px-4 py-3 md:rounded-2xl md:border md:px-5 md:py-3.5 md:shadow-2xs">
         {onBack ? (
           <button
             type="button"
             onClick={onBack}
             aria-label="Back"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tint text-brand"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tint text-brand transition hover:bg-brand/15"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </button>
         ) : null}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[17px] leading-6 font-extrabold text-ink">{title}</h1>
+          <h1 className="truncate text-[17px] leading-6 font-extrabold text-ink md:text-xl">{title}</h1>
           {subtitle ? (
-            <p className="truncate text-[11px] font-medium text-muted">{subtitle}</p>
+            <p className="truncate text-[11px] font-medium text-muted md:text-xs">{subtitle}</p>
           ) : null}
         </div>
         {rightAction}
@@ -458,14 +458,14 @@ export function Header({
 
   if (kind === 'customer') {
     return (
-      <header className="rounded-b-[26px] bg-brand px-4 py-3.5 text-white">
+      <header className="rounded-b-[26px] bg-brand px-4 py-3.5 text-white md:rounded-[26px] md:px-7 md:py-6 md:shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate text-[21px] leading-7 font-extrabold tracking-tight">
+            <h1 className="truncate text-[21px] leading-7 font-extrabold tracking-tight md:text-2xl">
               {title}
             </h1>
             {subtitle ? (
-              <div className="mt-0.5 text-xs font-semibold text-white/90">{subtitle}</div>
+              <div className="mt-0.5 text-xs font-semibold text-white/90 md:text-sm">{subtitle}</div>
             ) : null}
           </div>
           {rightAction}
@@ -523,7 +523,7 @@ export function BottomNav({
       <nav
         aria-label={ariaLabel}
         className={cx(
-          'mx-auto grid h-16 max-w-4xl grid-flow-col auto-cols-fr items-center border-t border-line bg-white px-2',
+          'mx-auto grid h-16 max-w-4xl grid-flow-col auto-cols-fr items-center border-t border-line bg-white px-2 md:max-w-6xl lg:max-w-7xl',
           className,
         )}
       >

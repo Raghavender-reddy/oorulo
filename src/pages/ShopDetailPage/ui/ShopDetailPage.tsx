@@ -268,7 +268,7 @@ export function ShopDetailPage() {
             No active items listed in this shop yet.
           </p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
             {listings.map((item) => {
               const outOfStock = item.listing_type === 'PRODUCT' && item.stock_qty <= 0;
               return (
@@ -348,7 +348,7 @@ export function ShopDetailPage() {
             Customers can leave a review from My Orders once their order is delivered.
           </p>
         ) : (
-          <div className="space-y-2.5">
+          <div className="space-y-2.5 md:grid md:grid-cols-2 md:gap-3 md:space-y-0">
             {reviews.map((review) => (
               <div
                 key={review.id}

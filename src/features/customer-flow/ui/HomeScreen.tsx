@@ -129,7 +129,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
         onSearch={() => navigate(`${base}?view=search`)}
       />
 
-      <div className="flex flex-col gap-[18px] p-4">
+      <div className="flex flex-col gap-[18px] p-4 md:gap-7 md:px-0 md:py-6">
         <InfoStrip>
           {formatPaiseToInr(store.deliveryFeePaise)} delivery · Cash / UPI · Min order{' '}
           {formatPaiseToInr(store.minOrderPaise)}
@@ -141,37 +141,37 @@ export function HomeScreen({ town }: { readonly town: Town }) {
           </div>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5 md:gap-5">
           <button
             type="button"
             onClick={() => navigate(`${base}?view=category&cat=all`)}
-            className="flex h-[104px] min-w-0 flex-col justify-between rounded-[22px] bg-[#DDF3CF] p-3 text-left text-ink"
+            className="flex h-[104px] min-w-0 flex-col justify-between rounded-[22px] bg-[#DDF3CF] p-3 text-left text-ink transition hover:shadow-md md:h-[136px] md:flex-row md:items-center md:p-6"
           >
             <span>
-              <b className="block text-[18px] font-bold">Grocery</b>
-              <span className="text-[11px]">Daily items</span>
+              <b className="block text-[18px] font-bold md:text-2xl">Grocery</b>
+              <span className="text-[11px] md:text-sm md:text-ink/75">Daily items</span>
             </span>
-            <span className="self-end">
+            <span className="self-end md:self-center md:scale-125">
               <GroceryTileArt />
             </span>
           </button>
           <button
             type="button"
             onClick={() => navigate(`${base}?view=food`)}
-            className="flex h-[104px] min-w-0 flex-col justify-between rounded-[22px] bg-food-bg p-3 text-left text-ink"
+            className="flex h-[104px] min-w-0 flex-col justify-between rounded-[22px] bg-food-bg p-3 text-left text-ink transition hover:shadow-md md:h-[136px] md:flex-row md:items-center md:p-6"
           >
             <span>
-              <b className="block text-[18px] font-bold">Food</b>
-              <span className="text-[11px]">Local restaurants</span>
+              <b className="block text-[18px] font-bold md:text-2xl">Food</b>
+              <span className="text-[11px] md:text-sm md:text-ink/75">Local restaurants</span>
             </span>
-            <span className="self-end">
+            <span className="self-end md:self-center md:scale-125">
               <FoodTileArt />
             </span>
           </button>
         </div>
 
         {banners.length > 0 ? (
-          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1" aria-label="Offers">
+          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-3" aria-label="Offers">
             {banners.map((banner) => (
               <button
                 key={banner.id}
@@ -180,21 +180,21 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                   if (banner.link_url?.startsWith('/')) navigate(banner.link_url);
                   else if (banner.link_url) window.open(banner.link_url, '_blank', 'noopener');
                 }}
-                className="relative h-[134px] w-[310px] shrink-0 overflow-hidden rounded-[24px] bg-gold text-left"
+                className="relative h-[134px] w-[310px] shrink-0 overflow-hidden rounded-[24px] bg-gold text-left transition hover:shadow-md md:h-[168px] md:w-full"
               >
                 <img src={banner.image_url ?? ''} alt={banner.title} className="h-full w-full object-cover" />
               </button>
             ))}
           </div>
         ) : (
-          <div className="no-scrollbar flex gap-3 overflow-x-auto">
+          <div className="no-scrollbar flex gap-3 overflow-x-auto md:grid md:grid-cols-3 md:gap-4 md:overflow-visible">
             {riceOffer ? (
               <button
                 type="button"
                 onClick={() => navigate(`${base}?view=product&id=${riceOffer.id}`)}
-                className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-gold p-4 text-left text-ink"
+                className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-gold p-4 text-left text-ink transition hover:shadow-md md:h-[156px] md:w-full md:p-5"
               >
-                <span>
+                <span className="min-w-0">
                   <span className="block text-[11px] font-extrabold">BEST OFFER</span>
                   <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
                     <span className="line-clamp-1">{riceOffer.title}</span>
@@ -208,7 +208,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
             <button
               type="button"
               onClick={() => navigate(`${base}?view=category&cat=veg-fruits`)}
-              className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-[#00595B] p-4 text-left text-white"
+              className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-[#00595B] p-4 text-left text-white transition hover:shadow-md md:h-[156px] md:w-full md:p-5"
             >
               <span>
                 <span className="block text-[11px] font-extrabold">FRESH TODAY</span>
@@ -224,7 +224,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
             <button
               type="button"
               onClick={() => navigate(`${base}?view=menu`)}
-              className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-food p-4 text-left text-white"
+              className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-food p-4 text-left text-white transition hover:shadow-md md:h-[156px] md:w-full md:p-5"
             >
               <span>
                 <span className="block text-[11px] font-extrabold">LOCAL FOOD</span>
@@ -244,7 +244,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
         {categories.length > 0 ? (
         <section className="space-y-3">
           <SectionTitle>Categories</SectionTitle>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-4 gap-2 md:grid-cols-6 md:gap-3.5 lg:grid-cols-8">
             {categories.map((cat) => {
               const visual = CATEGORY_VISUALS[cat.id] ?? {
                 bg: 'bg-[#DDF3E2]',
@@ -256,14 +256,14 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                 key={cat.id}
                 type="button"
                 onClick={() => navigate(`${base}?view=category&cat=${cat.id}`)}
-                className="flex min-w-0 flex-col items-center gap-[5px]"
+                className="flex min-w-0 flex-col items-center gap-[5px] transition hover:-translate-y-0.5 md:gap-2"
               >
                 <span
-                  className={`flex h-20 w-full items-center justify-center rounded-[22px] ${visual.bg}`}
+                  className={`flex h-20 w-full items-center justify-center rounded-[22px] ${visual.bg} md:h-24`}
                 >
                   <Art />
                 </span>
-                <span className="min-h-7 text-center text-[11px] leading-[14px] font-extrabold text-ink">
+                <span className="min-h-7 text-center text-[11px] leading-[14px] font-extrabold text-ink md:text-xs">
                   {cat.label}
                 </span>
               </button>
@@ -273,13 +273,13 @@ export function HomeScreen({ town }: { readonly town: Town }) {
         </section>
         ) : null}
 
-        <section className="space-y-2">
+        <section className="space-y-2 md:space-y-3">
           <SectionTitle
             action={
               <button
                 type="button"
                 onClick={() => navigate(`${base}?view=category&cat=all`)}
-                className="text-[12px] font-extrabold text-brand"
+                className="text-[12px] font-extrabold text-brand hover:underline md:text-sm"
               >
                 See all
               </button>
@@ -291,7 +291,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
           {store.isLoading ? (
             <ProductRowSkeleton label="Loading today’s savings…" />
           ) : savings.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
               {savings.map((item) => (
                 <SavingsCard
                   key={item.id}
@@ -310,13 +310,13 @@ export function HomeScreen({ town }: { readonly town: Town }) {
         </section>
 
         {newest.length > 0 ? (
-          <section className="space-y-2">
+          <section className="space-y-2 md:space-y-3">
             <SectionTitle
               action={
                 <button
                   type="button"
                   onClick={() => navigate(`${base}?view=category&cat=all`)}
-                  className="text-[12px] font-extrabold text-brand"
+                  className="text-[12px] font-extrabold text-brand hover:underline md:text-sm"
                 >
                   See all
                 </button>
@@ -324,7 +324,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
             >
               New in store
             </SectionTitle>
-            <div className="rounded-2xl border border-line bg-white px-3">
+            <div className="rounded-2xl border border-line bg-white px-3 md:grid md:grid-cols-2 md:gap-3 md:border-0 md:bg-transparent md:px-0 lg:grid-cols-3">
               {newest.map((item) => (
                 <ProductRow
                   key={item.id}
@@ -361,12 +361,12 @@ function SavingsCard({
   const Art = visual.Art;
 
   return (
-    <article className="flex min-w-0 flex-col gap-[5px] rounded-[20px] bg-white p-[9px] shadow-[0_3px_12px_rgba(6,40,43,0.07)]">
+    <article className="flex min-w-0 flex-col gap-[5px] rounded-[20px] bg-white p-[9px] shadow-[0_3px_12px_rgba(6,40,43,0.07)] transition hover:shadow-md md:gap-2 md:p-3.5">
       <button
         type="button"
         onClick={onOpen}
         aria-label={`Open ${item.title}`}
-        className={`relative flex h-[104px] w-full items-center justify-center rounded-[14px] ${visual.bg}`}
+        className={`relative flex h-[104px] w-full items-center justify-center rounded-[14px] ${visual.bg} md:h-[136px]`}
       >
         {hasDiscount ? (
           <span className="absolute top-1.5 left-1.5 rounded-lg bg-gold px-[7px] py-0.5 text-[10px] font-extrabold text-ink">

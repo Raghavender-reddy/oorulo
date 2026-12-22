@@ -147,12 +147,12 @@ export function StaffSignInSheet({ initialMode, onClose }: StaffSignInSheetProps
   };
 
   return (
-    <div className="absolute inset-0 z-20 flex flex-col justify-end bg-[rgba(10,25,17,0.55)]">
+    <div className="absolute inset-0 z-20 flex flex-col justify-end bg-[rgba(10,25,17,0.55)] md:fixed md:items-center md:justify-center md:p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Staff or admin sign in"
-        className="flex max-h-[90dvh] flex-col gap-3 overflow-y-auto rounded-t-[28px] bg-white px-4 py-5"
+        className="flex max-h-[90dvh] flex-col gap-3 overflow-y-auto rounded-t-[28px] bg-white px-4 py-5 md:w-full md:max-w-md md:rounded-[28px] md:p-6 md:shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3">
           <div>

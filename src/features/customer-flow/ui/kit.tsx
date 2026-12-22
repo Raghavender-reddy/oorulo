@@ -25,8 +25,8 @@ import {
 
 export function CustomerScreen({ children }: { readonly children: ReactNode }) {
   return (
-    <div className="-mx-4 -mt-5 min-h-[calc(100dvh-5rem)] bg-bg pb-28 text-ink sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-line">
-      <div className="mx-auto w-full max-w-[430px]">{children}</div>
+    <div className="-mx-4 -mt-5 min-h-[calc(100dvh-5rem)] bg-bg pb-28 text-ink sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-line md:min-h-0 md:rounded-none md:border-0 md:bg-transparent md:pb-8">
+      <div className="mx-auto w-full max-w-[430px] md:max-w-none">{children}</div>
     </div>
   );
 }
@@ -90,14 +90,16 @@ export function StoreHeader({
           <span className="rounded-full bg-gold px-3 py-2 text-xs font-extrabold text-ink">
             {hoursLabel}
           </span>
-          <AccountButton />
+          <span className="md:hidden">
+            <AccountButton />
+          </span>
         </span>
       }
     >
       <button
         type="button"
         onClick={onSearch}
-        className="mt-2.5 flex h-12 w-full items-center rounded-[14px] bg-white px-4 text-left text-sm font-medium text-muted"
+        className="mt-2.5 flex h-12 w-full items-center rounded-[14px] bg-white px-4 text-left text-sm font-medium text-muted transition hover:bg-tint md:mt-4 md:max-w-2xl md:shadow-xs"
       >
         <span className="truncate">{searchPlaceholder}</span>
       </button>
@@ -261,7 +263,7 @@ export function ProductRow({
   const outOfStock = item.listing_type === 'PRODUCT' && item.stock_qty <= 0;
   const lowStock = item.listing_type === 'PRODUCT' && item.stock_qty > 0 && item.stock_qty <= 5;
   return (
-    <article className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
+    <article className="flex items-center gap-3 border-b border-line py-3 last:border-b-0 md:rounded-2xl md:border md:border-line md:bg-white md:p-3.5 md:last:border-b md:transition md:hover:shadow-sm">
       <button
         type="button"
         onClick={onOpen}
@@ -370,11 +372,11 @@ export function CartSummaryBar() {
   return (
     <>
       {/* Keeps the last rows of the page visible above the fixed bar. */}
-      <div aria-hidden="true" className="h-16" />
-      <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 mx-auto w-full max-w-4xl px-3 pb-2">
+      <div aria-hidden="true" className="h-16 md:hidden" />
+      <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 mx-auto w-full max-w-4xl px-3 pb-2 md:inset-x-auto md:right-6 md:bottom-6 md:mx-0 md:w-auto md:min-w-[300px] md:max-w-sm md:px-0 md:pb-0">
         <Link
           to="/cart"
-          className="flex items-center justify-between rounded-[18px] bg-cta px-4 py-3 text-[14px] font-extrabold text-white shadow-lg"
+          className="flex items-center justify-between gap-6 rounded-[18px] bg-cta px-4 py-3 text-[14px] font-extrabold text-white shadow-lg transition hover:opacity-95 md:px-5 md:py-3.5"
         >
           <span>
             {totals.itemCount} {totals.itemCount === 1 ? 'item' : 'items'} added

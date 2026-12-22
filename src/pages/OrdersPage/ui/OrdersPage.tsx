@@ -559,11 +559,13 @@ export function OrdersPage() {
         </section>
       ) : null}
 
-      <section className="space-y-3">
+      <section className="space-y-3 md:grid md:grid-cols-2 md:gap-4 md:space-y-0">
         {ordersQuery.isLoading ? (
-          <CardListSkeleton label="Loading your orders…" count={3} rows={3} />
+          <div className="md:col-span-2">
+            <CardListSkeleton label="Loading your orders…" count={3} rows={3} />
+          </div>
         ) : orders.length === 0 ? (
-          <div className="rounded-2xl border border-line bg-white p-8 text-center">
+          <div className="rounded-2xl border border-line bg-white p-8 text-center md:col-span-2">
             <Package className="mx-auto h-9 w-9 text-brand/40" aria-hidden="true" />
             <h2 className="mt-2 text-base font-extrabold text-ink">No orders yet</h2>
             <p className="mt-1 text-xs text-muted">

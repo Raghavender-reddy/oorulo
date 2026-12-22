@@ -82,9 +82,9 @@ export function SavedPage() {
         </div>
       ) : (
         <>
-          <div className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white shadow-2xs">
+          <div className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white shadow-2xs md:grid md:grid-cols-2 md:gap-3 md:divide-y-0 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent md:shadow-none">
             {savedItems.map((item) => (
-              <div key={item.listingId} className="flex items-center gap-3.5 p-4">
+              <div key={item.listingId} className="flex items-center gap-3.5 p-4 md:rounded-2xl md:border md:border-line md:bg-white md:shadow-2xs">
                 <img
                   src={item.imageUrl}
                   alt={item.title}
@@ -125,7 +125,7 @@ export function SavedPage() {
           <KitPrimaryButton
             type="button"
             onClick={handleAddAllToCart}
-            className="w-full"
+            className="w-full md:w-auto md:px-8"
           >
             <ShoppingCart className="h-4 w-4" aria-hidden="true" />
             Add All To Cart

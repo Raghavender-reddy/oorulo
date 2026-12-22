@@ -102,8 +102,8 @@ export function SearchScreen({ town }: { readonly town: Town }) {
     <CustomerScreen>
       <ScreenHeader title="Search" subtitle={`${town.name} store`} />
 
-      <div className="space-y-4 px-4 py-3">
-        <div className="flex h-12 items-center gap-2 rounded-[14px] border border-line bg-white px-4">
+      <div className="space-y-4 px-4 py-3 md:space-y-6 md:px-0 md:py-5">
+        <div className="flex h-12 items-center gap-2 rounded-[14px] border border-line bg-white px-4 md:h-13 md:max-w-2xl md:shadow-2xs">
           <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
           <input
             type="search"
@@ -128,7 +128,7 @@ export function SearchScreen({ town }: { readonly town: Town }) {
                   key={term}
                   type="button"
                   onClick={() => setQuery(term)}
-                  className="h-9 rounded-full border border-line bg-white px-3.5 text-[12px] font-extrabold text-ink"
+                  className="h-9 rounded-full border border-line bg-white px-3.5 text-[12px] font-extrabold text-ink transition hover:border-brand hover:bg-tint"
                 >
                   {term}
                 </button>
@@ -138,7 +138,7 @@ export function SearchScreen({ town }: { readonly town: Town }) {
         ) : null}
 
         {!store.isLoading && normalized.length > 0 && results.length > 0 ? (
-          <div className="rounded-2xl border border-line bg-white px-3">
+          <div className="rounded-2xl border border-line bg-white px-3 md:grid md:grid-cols-2 md:gap-3 md:border-0 md:bg-transparent md:px-0 lg:grid-cols-3">
             {results.map((item) => (
               <ProductRow
                 key={item.id}

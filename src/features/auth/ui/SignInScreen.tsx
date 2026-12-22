@@ -147,7 +147,7 @@ export function SignInScreen({
     return (
       <div
         data-variant={variant}
-        className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg px-5 pt-6 pb-8 font-medium text-ink"
+        className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg px-5 pt-6 pb-8 font-medium text-ink md:min-h-0 md:max-w-md md:rounded-[28px] md:border md:border-line md:bg-white md:p-7 md:shadow-2xl"
       >
         {onClose ? (
           <button
@@ -205,21 +205,21 @@ export function SignInScreen({
   return (
     <div
       data-variant={variant}
-      className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink"
+      className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink md:grid md:min-h-[600px] md:max-w-5xl md:grid-cols-2 md:rounded-[32px] md:border md:border-line md:bg-white md:shadow-xl md:my-[max(1.5rem,calc(50dvh-300px))]"
     >
       {onClose ? (
         <button
           type="button"
           onClick={onClose}
           aria-label="Close sign in"
-          className="absolute top-4 right-4 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white"
+          className="absolute top-4 right-4 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white md:bg-tint md:text-brand"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       ) : null}
 
-      <div className="flex h-[450px] flex-none flex-col justify-between rounded-b-[48px] bg-brand px-6 py-9 text-white">
-        <h1 className="m-0 text-[32px] leading-[1.35] font-extrabold">
+      <div className="flex h-[450px] flex-none flex-col justify-between rounded-b-[48px] bg-brand px-6 py-9 text-white md:h-auto md:justify-center md:gap-8 md:rounded-none md:rounded-l-[32px] md:p-12">
+        <h1 className="m-0 text-[32px] leading-[1.35] font-extrabold md:text-4xl md:leading-[1.2]">
           Your town’s groceries,
           <br />
           at your door.
@@ -229,7 +229,7 @@ export function SignInScreen({
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col justify-end gap-3 px-5 py-[18px]">
+      <div className="flex flex-1 flex-col justify-end gap-3 px-5 py-[18px] md:justify-center md:gap-4 md:p-12">
         {step === 'cancel' ? (
           <div
             role="status"
@@ -390,12 +390,12 @@ function SheetShell({
   readonly children: React.ReactNode;
 }) {
   return (
-    <div className="absolute inset-0 z-20 flex flex-col justify-end bg-[rgba(10,25,17,0.55)]">
+    <div className="absolute inset-0 z-20 flex flex-col justify-end bg-[rgba(10,25,17,0.55)] md:fixed md:items-center md:justify-center md:p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="flex flex-col gap-3 rounded-t-[28px] bg-white px-4 py-5"
+        className="flex flex-col gap-3 rounded-t-[28px] bg-white px-4 py-5 md:w-full md:max-w-md md:rounded-[28px] md:p-6 md:shadow-2xl"
       >
         {children}
       </div>

@@ -9,7 +9,7 @@ export interface LocAskScreenProps {
  */
 export function LocAskScreen({ onAllow, onDeny }: LocAskScreenProps) {
   return (
-    <div className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink">
+    <div className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink md:max-w-none">
       <svg
         width="100%"
         height="844"
@@ -54,12 +54,12 @@ export function LocAskScreen({ onAllow, onDeny }: LocAskScreenProps) {
         </text>
       </svg>
 
-      <div className="absolute inset-0 flex flex-col justify-end bg-[rgba(10,25,17,0.55)]">
+      <div className="absolute inset-0 flex flex-col justify-end bg-[rgba(10,25,17,0.55)] md:items-center md:justify-center md:p-6">
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Allow location?"
-          className="flex flex-col gap-3 rounded-t-[28px] bg-white px-4 py-5"
+          className="flex flex-col gap-3 rounded-t-[28px] bg-white px-4 py-5 md:w-full md:max-w-md md:rounded-[28px] md:p-7 md:shadow-2xl"
         >
           <h1 className="m-0 text-[19px] leading-[normal] font-bold">
             Allow location?

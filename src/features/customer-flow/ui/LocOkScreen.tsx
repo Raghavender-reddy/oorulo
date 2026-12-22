@@ -14,8 +14,8 @@ export function LocOkScreen({ townName, radiusKm, onStartShopping }: LocOkScreen
   const mapLabel = `Illustrative map of ${townName?.trim() || 'your town'}`;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink">
-      <div className="min-h-0 flex-1">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink md:my-[max(2rem,calc(50dvh-270px))] md:grid md:min-h-[540px] md:max-w-4xl md:grid-cols-[1.25fr_1fr] md:rounded-[28px] md:border md:border-line md:bg-white md:shadow-xl">
+      <div className="min-h-0 flex-1 md:h-full">
         <svg
           width="100%"
           height="100%"
@@ -75,7 +75,7 @@ export function LocOkScreen({ townName, radiusKm, onStartShopping }: LocOkScreen
         </svg>
       </div>
 
-      <div className="flex flex-none flex-col gap-2 bg-white px-4 pt-2.5 pb-3.5 shadow-[0_-6px_18px_rgba(6,40,43,0.07)]">
+      <div className="flex flex-none flex-col gap-2 bg-white px-4 pt-2.5 pb-3.5 shadow-[0_-6px_18px_rgba(6,40,43,0.07)] md:justify-center md:gap-4 md:p-10 md:shadow-none">
         <h1 className="mt-1.5 mb-0 text-[21px] leading-[normal] font-extrabold">
           You are in our delivery area
         </h1>

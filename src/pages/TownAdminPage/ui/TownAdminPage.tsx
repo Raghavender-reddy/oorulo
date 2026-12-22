@@ -155,9 +155,11 @@ export function TownAdminPage() {
           Town Shops &amp; Service Providers ({shops.length})
         </h2>
 
-        <div className="space-y-2.5">
+        <div className="space-y-2.5 md:grid md:grid-cols-2 md:gap-3 md:space-y-0">
           {shopsQuery.isLoading ? (
-            <CardListSkeleton label="Loading shops…" count={3} rows={2} />
+            <div className="md:col-span-2">
+              <CardListSkeleton label="Loading shops…" count={3} rows={2} />
+            </div>
           ) : null}
           {shops.map((shop) => (
             <div

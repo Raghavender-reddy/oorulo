@@ -516,7 +516,7 @@ export function CheckoutModal({
       aria-label="Checkout"
       className="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 p-0 sm:items-center sm:p-4"
     >
-      <div className="flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-bg shadow-2xl sm:rounded-3xl">
+      <div className="flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-bg shadow-2xl sm:rounded-3xl md:max-w-xl">
         {/* Template C Top Header */}
         <header className="flex items-center justify-between border-b border-line bg-white px-4 py-3.5">
           <div className="flex items-center gap-2.5">

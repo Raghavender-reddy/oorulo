@@ -98,7 +98,7 @@ export function RestaurantOwnerPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-3 p-3 pb-24">
+    <div className="mx-auto max-w-2xl space-y-3 p-3 pb-24 md:max-w-5xl md:space-y-4 md:p-0 md:pb-10">
       <header className="space-y-1 rounded-2xl border border-line bg-white p-4">
         {isAdmin ? <p className="m-0 rounded-lg bg-gold px-2.5 py-1 text-[11px] font-bold text-ink">Admin mode: you are managing this restaurant for the owner.</p> : null}
         <div className="flex items-center justify-between gap-2">
@@ -358,6 +358,7 @@ function MenuTab({ shopId, townId }: { readonly shopId: string; readonly townId:
         </div>
       </form>
       {dishes.length === 0 && !menuQuery.isLoading ? <p className="m-0 font-bold text-muted">No dishes yet. Add your first dish above.</p> : null}
+      <div className="space-y-3 md:grid md:grid-cols-2 md:gap-3 md:space-y-0">
       {dishes.map((d) => (
         <div key={d.id} className="flex items-center justify-between gap-2 rounded-xl border border-line bg-white p-3">
           <div className="min-w-0">
@@ -371,6 +372,7 @@ function MenuTab({ shopId, townId }: { readonly shopId: string; readonly townId:
           </div>
         </div>
       ))}
+      </div>
     </section>
   );
 }

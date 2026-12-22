@@ -7,7 +7,7 @@ export function PwaInstallBanner() {
   if (canPromptInstall) {
     return (
       <div className="border-b border-line bg-tint px-4 py-2.5 text-ink">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 md:max-w-6xl lg:max-w-7xl">
           <div className="flex items-center gap-2.5 text-sm">
             <Download className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
             <span className="font-medium text-ink">
@@ -33,7 +33,7 @@ export function PwaInstallBanner() {
         aria-label="Install app on iOS Safari"
         className="border-b border-line bg-ink px-4 py-3 text-white"
       >
-        <div className="mx-auto flex max-w-4xl items-start justify-between gap-3">
+        <div className="mx-auto flex max-w-4xl items-start justify-between gap-3 md:max-w-6xl lg:max-w-7xl">
           <div className="flex items-start gap-2.5 text-xs sm:text-sm">
             <Share className="mt-0.5 h-4 w-4 shrink-0 text-tint" aria-hidden="true" />
             <p className="leading-relaxed text-muted/40">

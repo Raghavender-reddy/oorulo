@@ -8,7 +8,7 @@ export interface LocNotifyScreenProps {
  */
 export function LocNotifyScreen({ onDone }: LocNotifyScreenProps) {
   return (
-    <div className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink">
+    <div className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink md:my-[max(2rem,calc(50dvh-250px))] md:min-h-[500px] md:max-w-lg md:rounded-[28px] md:border md:border-line md:shadow-xl">
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3.5 p-7 text-center">
         <span
           aria-hidden="true"

@@ -230,11 +230,12 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
         subtitle={`${addresses.length} saved`}
         onBack={() => navigate(backToCheckout ? `/t/${town.slug}/cart` : `/t/${town.slug}`)}
       />
-      <div className="space-y-3 px-4 py-4">
+      <div className="space-y-3 px-4 py-4 md:mt-4 md:space-y-5 md:px-0 md:py-0">
         {message ? <p role="status" className="m-0 rounded-[14px] border border-success/40 bg-success-bg px-3 py-2 text-[12px] font-bold text-success">{message}</p> : null}
 
+        <div className="space-y-3 md:grid md:grid-cols-2 md:gap-4 md:space-y-0">
         {addresses.map((a) => (
-          <div key={a.id} className="space-y-2 rounded-2xl border border-line bg-white p-3.5">
+          <div key={a.id} className="space-y-2 rounded-2xl border border-line bg-white p-3.5 md:p-4 md:shadow-2xs">
             <div className="flex items-start gap-2.5">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-cta" aria-hidden="true" />
               <div className="min-w-0 flex-1">
@@ -256,42 +257,47 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
             </div>
           </div>
         ))}
+        </div>
 
         {!showForm ? (
-          <button type="button" onClick={() => setAdding(true)} className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-brand/40 bg-white py-3 text-[13px] font-extrabold text-brand">
+          <button type="button" onClick={() => setAdding(true)} className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-brand/40 bg-white py-3 text-[13px] font-extrabold text-brand transition hover:bg-tint md:w-auto md:px-6">
             <Plus className="h-4 w-4" aria-hidden="true" />Add a new address
           </button>
         ) : (
-          <form onSubmit={(e) => void save(e)} className="space-y-2.5 rounded-2xl border border-line bg-white p-3.5">
-            <h2 className="m-0 text-[14px] font-extrabold text-ink">{editingId ? 'Edit address' : 'New address'}</h2>
-            {error ? <p role="alert" className="m-0 rounded-xl border border-error/40 bg-error-bg px-3 py-2 text-[12px] font-bold text-error">{error}</p> : null}
-            <div className="space-y-1">
-              <p className="m-0 text-[12px] font-bold text-muted">Pin the delivery place</p>
-              <LocationPickerMap lat={pin.lat} lng={pin.lng} onChange={(c) => setPin({ lat: c.lat, lng: c.lng })} />
-              <p className={`m-0 text-[12px] font-bold ${pinStatus === 'far' ? 'text-error' : 'text-muted'}`}>
-                {pinStatus === 'far' ? 'Outside our delivery area. Move the pin closer to the town.' : pinStatus === 'ok' ? 'We deliver here.' : pinStatus === 'checking' ? 'Checking…' : ' '}
-              </p>
-            </div>
-            <label className="flex items-center gap-2 text-[12px] font-bold text-ink">
-              <input type="checkbox" checked={forOther} onChange={(e) => { setForOther(e.target.checked); setName(e.target.checked ? '' : (profile?.full_name ?? '')); setPhone(e.target.checked ? '' : (profile?.phone ?? '')); }} />
-              This address is for someone else
-            </label>
-            {!forOther ? (
-              <div className="flex gap-2">
-                {LABELS.map((l) => (
-                  <button key={l} type="button" onClick={() => setLabel(l)} className={`rounded-full border px-3 py-1.5 text-[12px] font-bold ${label === l ? 'border-cta bg-tint text-brand' : 'border-line text-muted'}`}>{l}</button>
-                ))}
+          <form onSubmit={(e) => void save(e)} className="space-y-2.5 rounded-2xl border border-line bg-white p-3.5 md:grid md:grid-cols-2 md:items-start md:gap-6 md:space-y-0 md:p-6 md:shadow-2xs">
+            <div className="space-y-2">
+              <h2 className="m-0 text-[14px] font-extrabold text-ink md:text-base">{editingId ? 'Edit address' : 'New address'}</h2>
+              {error ? <p role="alert" className="m-0 rounded-xl border border-error/40 bg-error-bg px-3 py-2 text-[12px] font-bold text-error">{error}</p> : null}
+              <div className="space-y-1">
+                <p className="m-0 text-[12px] font-bold text-muted">Pin the delivery place</p>
+                <LocationPickerMap lat={pin.lat} lng={pin.lng} onChange={(c) => setPin({ lat: c.lat, lng: c.lng })} />
+                <p className={`m-0 text-[12px] font-bold ${pinStatus === 'far' ? 'text-error' : 'text-muted'}`}>
+                  {pinStatus === 'far' ? 'Outside our delivery area. Move the pin closer to the town.' : pinStatus === 'ok' ? 'We deliver here.' : pinStatus === 'checking' ? 'Checking…' : ' '}
+                </p>
               </div>
-            ) : null}
-            <input value={house} onChange={(e) => setHouse(e.target.value)} placeholder="House or flat number" aria-label="House or flat number" className={inputClass} />
-            <input value={street} onChange={(e) => setStreet(e.target.value)} placeholder="Street or colony" aria-label="Street or colony" className={inputClass} />
-            <input value={landmark} onChange={(e) => setLandmark(e.target.value)} placeholder="Landmark (optional)" aria-label="Landmark" className={inputClass} />
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={forOther ? 'Receiver name' : 'Your name'} aria-label={forOther ? 'Receiver name' : 'Your name'} className={inputClass} />
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder={forOther ? 'Receiver phone' : 'Your phone'} aria-label={forOther ? 'Receiver phone' : 'Your phone'} className={inputClass} />
-            <PrimaryButton type="submit" disabled={busy || pinStatus === 'far'}>{busy ? 'Saving…' : editingId ? 'Save changes' : 'Save address'}</PrimaryButton>
-            {addresses.length > 0 ? (
-              <button type="button" onClick={() => { setAdding(false); setEditingId(null); resetForm(); }} className="w-full py-2 text-[12px] font-bold text-muted">Cancel</button>
-            ) : null}
+            </div>
+            <div className="space-y-2.5 md:pt-7">
+              <label className="flex items-center gap-2 text-[12px] font-bold text-ink">
+                <input type="checkbox" checked={forOther} onChange={(e) => { setForOther(e.target.checked); setName(e.target.checked ? '' : (profile?.full_name ?? '')); setPhone(e.target.checked ? '' : (profile?.phone ?? '')); }} />
+                This address is for someone else
+              </label>
+              {!forOther ? (
+                <div className="flex gap-2">
+                  {LABELS.map((l) => (
+                    <button key={l} type="button" onClick={() => setLabel(l)} className={`rounded-full border px-3 py-1.5 text-[12px] font-bold ${label === l ? 'border-cta bg-tint text-brand' : 'border-line text-muted'}`}>{l}</button>
+                  ))}
+                </div>
+              ) : null}
+              <input value={house} onChange={(e) => setHouse(e.target.value)} placeholder="House or flat number" aria-label="House or flat number" className={inputClass} />
+              <input value={street} onChange={(e) => setStreet(e.target.value)} placeholder="Street or colony" aria-label="Street or colony" className={inputClass} />
+              <input value={landmark} onChange={(e) => setLandmark(e.target.value)} placeholder="Landmark (optional)" aria-label="Landmark" className={inputClass} />
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder={forOther ? 'Receiver name' : 'Your name'} aria-label={forOther ? 'Receiver name' : 'Your name'} className={inputClass} />
+              <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder={forOther ? 'Receiver phone' : 'Your phone'} aria-label={forOther ? 'Receiver phone' : 'Your phone'} className={inputClass} />
+              <PrimaryButton type="submit" disabled={busy || pinStatus === 'far'}>{busy ? 'Saving…' : editingId ? 'Save changes' : 'Save address'}</PrimaryButton>
+              {addresses.length > 0 ? (
+                <button type="button" onClick={() => { setAdding(false); setEditingId(null); resetForm(); }} className="w-full py-2 text-[12px] font-bold text-muted">Cancel</button>
+              ) : null}
+            </div>
           </form>
         )}
       </div>
