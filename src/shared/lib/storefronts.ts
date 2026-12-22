@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Town } from '@/entities/town';
 import { useTownContext } from '@/features/town-discovery';
 import { DEFAULT_PLATFORM_CONFIG } from './platformConfig';
@@ -20,6 +21,14 @@ export interface HubShopInput {
   readonly is_open: boolean;
 }
 
+export interface WarehouseInput {
+  readonly id: string;
+  readonly town_id: string | null;
+  readonly code: string;
+  readonly name: string;
+  readonly is_operational: boolean;
+}
+
 export interface StorefrontOption {
   readonly id: string;
   readonly name: string;
@@ -30,7 +39,29 @@ export interface StorefrontOption {
   readonly hubId: string | null;
   readonly hubName: string | null;
   readonly hubOpen: boolean | null;
+  readonly warehouseId: string | null;
+  readonly warehouseCode: string | null;
+  readonly warehouseName: string | null;
   readonly town: Town | null;
+}
+
+/**
+ * Resolves the single warehouse ID belonging to a given town.
+ */
+export async function resolveTownWarehouseId(
+  client: SupabaseClient,
+  townId: string | null | undefined,
+): Promise<string | null> {
+  if (!townId) return null;
+  const { data } = await client
+    .from('warehouses')
+    .select('id')
+    .eq('town_id', townId)
+    .order('is_operational', { ascending: false })
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  return (data as { id?: string } | null)?.id ?? null;
 }
 
 /**
@@ -41,6 +72,7 @@ export interface StorefrontOption {
 export function resolveStorefronts(params: {
   readonly dbTowns: readonly StorefrontTownInput[];
   readonly hubShops: readonly HubShopInput[];
+  readonly warehouses?: readonly WarehouseInput[];
   readonly launchedTowns: readonly Town[];
   readonly activeTown: Town | null;
   readonly pilotTownId?: string | null;
@@ -52,12 +84,21 @@ export function resolveStorefronts(params: {
   const pilotId = params.pilotTownId || DEFAULT_PLATFORM_CONFIG.pilotTownId;
   const launchedById = new Map(params.launchedTowns.map((t) => [t.id, t]));
   const hubByTownId = new Map(params.hubShops.map((h) => [h.town_id, h]));
+  const warehouseByTownId = new Map<string, WarehouseInput>();
+  for (const wh of params.warehouses ?? []) {
+    if (!wh.town_id) continue;
+    const prev = warehouseByTownId.get(wh.town_id);
+    if (!prev || (wh.is_operational && !prev.is_operational)) {
+      warehouseByTownId.set(wh.town_id, wh);
+    }
+  }
   const hasHubData = params.hubShops.length > 0;
 
   let options: StorefrontOption[];
   if (params.dbTowns.length > 0) {
     options = params.dbTowns.map((t) => {
       const hub = hubByTownId.get(t.id) ?? null;
+      const wh = warehouseByTownId.get(t.id) ?? null;
       const isOperating = t.is_launched && (hasHubData ? hub !== null : true);
       return {
         id: t.id,
@@ -69,6 +110,9 @@ export function resolveStorefronts(params: {
         hubId: hub?.id ?? null,
         hubName: hub?.name ?? null,
         hubOpen: hub ? hub.is_open : null,
+        warehouseId: wh?.id ?? null,
+        warehouseCode: wh?.code ?? null,
+        warehouseName: wh?.name ?? null,
         town: launchedById.get(t.id) ?? null,
       };
     });
@@ -81,6 +125,7 @@ export function resolveStorefronts(params: {
           : [];
     options = fallbackList.map((t) => {
       const hub = hubByTownId.get(t.id) ?? null;
+      const wh = warehouseByTownId.get(t.id) ?? null;
       return {
         id: t.id,
         name: t.name,
@@ -91,6 +136,9 @@ export function resolveStorefronts(params: {
         hubId: hub?.id ?? null,
         hubName: hub?.name ?? null,
         hubOpen: hub ? hub.is_open : null,
+        warehouseId: wh?.id ?? null,
+        warehouseCode: wh?.code ?? null,
+        warehouseName: wh?.name ?? null,
         town: t,
       };
     });
@@ -136,7 +184,7 @@ export function useOperatingStorefronts() {
     staleTime: 1000 * 60,
     queryFn: async () => {
       const client = getSupabaseClient();
-      const [townsRes, hubsRes, pilotRes] = await Promise.all([
+      const [townsRes, hubsRes, warehousesRes, pilotRes] = await Promise.all([
         client
           .from('towns')
           .select('id, name, slug, state, is_launched')
@@ -146,6 +194,9 @@ export function useOperatingStorefronts() {
           .select('id, town_id, name, is_open')
           .eq('is_hub', true)
           .is('deleted_at', null),
+        client
+          .from('warehouses')
+          .select('id, town_id, code, name, is_operational'),
         client
           .from('platform_settings')
           .select('value')
@@ -164,6 +215,7 @@ export function useOperatingStorefronts() {
       return {
         dbTowns: (townsRes.data ?? []) as StorefrontTownInput[],
         hubShops: (hubsRes.data ?? []) as HubShopInput[],
+        warehouses: (warehousesRes.data ?? []) as WarehouseInput[],
         pilotTownId,
       };
     },
@@ -174,6 +226,7 @@ export function useOperatingStorefronts() {
       resolveStorefronts({
         dbTowns: storefrontMetaQuery.data?.dbTowns ?? [],
         hubShops: storefrontMetaQuery.data?.hubShops ?? [],
+        warehouses: storefrontMetaQuery.data?.warehouses ?? [],
         launchedTowns,
         activeTown,
         pilotTownId: storefrontMetaQuery.data?.pilotTownId,
@@ -181,6 +234,7 @@ export function useOperatingStorefronts() {
     [
       storefrontMetaQuery.data?.dbTowns,
       storefrontMetaQuery.data?.hubShops,
+      storefrontMetaQuery.data?.warehouses,
       storefrontMetaQuery.data?.pilotTownId,
       launchedTowns,
       activeTown,

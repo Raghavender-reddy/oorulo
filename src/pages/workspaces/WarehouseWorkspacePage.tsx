@@ -10,14 +10,13 @@ import {
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { BarcodeScannerModal } from '@/features/barcode-scanner/ui/BarcodeScannerModal';
+import { resolveTownWarehouseId, useOperatingStorefronts } from '@/shared/lib/storefronts';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
 import { BTN_ACTION_GOLD, BTN_SUBMIT, BTN_WARN } from '@/shared/ui/buttonStyles';
 import { CardListSkeleton, LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { Spinner } from '@/shared/ui/Spinner';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
-
-const CENTRAL_WAREHOUSE_ID = 'e1000000-0000-4000-8000-000000000001';
 
 type WarehouseTab = 'queue' | 'receiving' | 'history';
 
@@ -96,6 +95,7 @@ function PickItemLine({ item }: { readonly item: PickItemRow }) {
 
 export function WarehouseWorkspacePage() {
   const { user, capabilities } = useAuth();
+  const { currentStorefront } = useOperatingStorefronts();
   const client = getSupabaseClient();
   const queryClient = useQueryClient();
 
@@ -241,9 +241,16 @@ export function WarehouseWorkspacePage() {
   const handleGoodsReceive = async (e: FormEvent) => {
     e.preventDefault();
     if (!receiveVariantId) return;
+    const warehouseId =
+      currentStorefront?.warehouseId ??
+      (await resolveTownWarehouseId(client, currentStorefront?.id));
+    if (!warehouseId) {
+      setFeedback('No warehouse is configured for this town yet.');
+      return;
+    }
     const qty = Math.max(1, Number.parseInt(receiveQty, 10) || 1);
     const { error } = await client.rpc('adjust_stock_atomic', {
-      p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+      p_warehouse_id: warehouseId,
       p_variant_id: receiveVariantId,
       p_movement_type: 'INWARD',
       p_qty_delta: qty,
@@ -251,7 +258,8 @@ export function WarehouseWorkspacePage() {
       p_batch_number: receiveBatch.trim() || null,
       p_expiry_date: receiveExpiry || null,
     });
-    setFeedback(error ? error.message : `Received +${qty} units into central warehouse.`);
+    const whLabel = currentStorefront?.warehouseName ?? currentStorefront?.name ?? 'town warehouse';
+    setFeedback(error ? error.message : `Received +${qty} units into ${whLabel}.`);
   };
 
   const tasks = tasksQuery.data ?? [];

@@ -40,7 +40,7 @@ import { formatPaiseToInr } from '@/shared/lib/format';
 import { AddStockPanel } from './AddStockPanel';
 import { stockDelta, type ExistingVariant, type ImportRow, type PlannedRow } from './importPlan';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
-import { useOperatingStorefronts } from '@/shared/lib/storefronts';
+import { resolveTownWarehouseId, useOperatingStorefronts } from '@/shared/lib/storefronts';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { CatalogProductEditor } from '@/shared/ui/CatalogProductEditor';
 import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
@@ -57,8 +57,6 @@ import { Spinner } from '@/shared/ui/Spinner';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 
 type InventoryTab = 'stock' | 'add' | 'movements' | 'counts' | 'bulk';
-
-const CENTRAL_WAREHOUSE_ID = 'e1000000-0000-4000-8000-000000000001';
 
 interface InventoryRow {
   readonly id: string;
@@ -207,14 +205,18 @@ export function InventoryWorkspacePage() {
   });
 
   const inventoryQuery = useQuery({
-    queryKey: ['inventory-ws', 'stock'],
+    queryKey: ['inventory-ws', 'stock', currentStorefront?.warehouseId ?? null],
     enabled: Boolean(user && capabilities.canAccessInventory),
     queryFn: async () => {
-      const { data, error } = await client
+      let query = client
         .from('inventory')
         .select(
           'id, variant_id, physical_qty, reserved_qty, damaged_qty, expired_qty, available_qty, min_stock_threshold, target_stock_level, variant:product_variants(id, sku, variant_name, package_size, unit_of_measure, mrp_paise, selling_price_paise, tax_bps, is_active, barcodes:product_barcodes(id, barcode, barcode_format), product:products(id, name, description, category_id, brand_id, is_active, legacy_listing_id, images:product_images(id, public_url, is_primary)))',
-        )
+        );
+      if (currentStorefront?.warehouseId) {
+        query = query.eq('warehouse_id', currentStorefront.warehouseId);
+      }
+      const { data, error } = await query
         .order('updated_at', { ascending: false })
         .limit(500);
       if (error) throw error;
@@ -265,12 +267,16 @@ export function InventoryWorkspacePage() {
   });
 
   const movementsQuery = useQuery({
-    queryKey: ['inventory-ws', 'movements'],
+    queryKey: ['inventory-ws', 'movements', currentStorefront?.warehouseId ?? null],
     enabled: Boolean(user && capabilities.canAccessInventory && tab === 'movements'),
     queryFn: async () => {
-      const { data, error } = await client
+      let query = client
         .from('stock_movements')
-        .select('id, movement_type, qty_delta, previous_qty, new_qty, reason, created_at')
+        .select('id, movement_type, qty_delta, previous_qty, new_qty, reason, created_at');
+      if (currentStorefront?.warehouseId) {
+        query = query.eq('warehouse_id', currentStorefront.warehouseId);
+      }
+      const { data, error } = await query
         .order('created_at', { ascending: false })
         .limit(60);
       if (error) throw error;
@@ -279,12 +285,16 @@ export function InventoryWorkspacePage() {
   });
 
   const stockCountsQuery = useQuery({
-    queryKey: ['inventory-ws', 'counts'],
+    queryKey: ['inventory-ws', 'counts', currentStorefront?.warehouseId ?? null],
     enabled: Boolean(user && capabilities.canAccessInventory && tab === 'counts'),
     queryFn: async () => {
-      const { data, error } = await client
+      let query = client
         .from('stock_counts')
-        .select('id, status, notes, created_at, posted_at')
+        .select('id, status, notes, created_at, posted_at');
+      if (currentStorefront?.warehouseId) {
+        query = query.eq('warehouse_id', currentStorefront.warehouseId);
+      }
+      const { data, error } = await query
         .order('created_at', { ascending: false })
         .limit(15);
       if (error) throw error;
@@ -438,6 +448,16 @@ export function InventoryWorkspacePage() {
   const targetStorefront =
     storefronts.find((sf) => sf.id === resolvedTownId) ?? currentStorefront;
   const resolvedHubId = targetStorefront?.hubId ?? currentStorefront?.hubId ?? null;
+  const resolvedWarehouseId =
+    targetStorefront?.warehouseId ?? currentStorefront?.warehouseId ?? null;
+
+  const getActiveWarehouseId = async (): Promise<string> => {
+    const id = resolvedWarehouseId ?? (await resolveTownWarehouseId(client, resolvedTownId));
+    if (!id) {
+      throw new Error('No warehouse is configured for this town yet.');
+    }
+    return id;
+  };
 
   const invalidateCatalogCaches = () => {
     void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'stock'] });
@@ -485,8 +505,15 @@ export function InventoryWorkspacePage() {
     reason: string,
   ) => {
     setFeedback(null);
+    let warehouseId: string;
+    try {
+      warehouseId = await getActiveWarehouseId();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'No warehouse configured for this town.');
+      return;
+    }
     const { error } = await client.rpc('adjust_stock_atomic', {
-      p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+      p_warehouse_id: warehouseId,
       p_variant_id: variantId,
       p_movement_type: movementType,
       p_qty_delta: delta,
@@ -609,17 +636,25 @@ export function InventoryWorkspacePage() {
     const qty = Number.parseInt(initialQty, 10) || 0;
     let stockErrMsg: string | null = null;
     if (qty > 0) {
-      const { error: stockErr } = await client.rpc('adjust_stock_atomic', {
-        p_warehouse_id: CENTRAL_WAREHOUSE_ID,
-        p_variant_id: variant.id,
-        p_movement_type: 'INWARD',
-        p_qty_delta: qty,
-        p_reason: 'Initial stock inward',
-        p_batch_number: batchNumber.trim() || null,
-        p_expiry_date: expiryDate || null,
-      });
-      if (stockErr) {
-        stockErrMsg = stockErr.message;
+      let warehouseId: string | null = null;
+      try {
+        warehouseId = await getActiveWarehouseId();
+      } catch (err) {
+        stockErrMsg = err instanceof Error ? err.message : 'No warehouse configured for this town.';
+      }
+      if (warehouseId) {
+        const { error: stockErr } = await client.rpc('adjust_stock_atomic', {
+          p_warehouse_id: warehouseId,
+          p_variant_id: variant.id,
+          p_movement_type: 'INWARD',
+          p_qty_delta: qty,
+          p_reason: 'Initial stock inward',
+          p_batch_number: batchNumber.trim() || null,
+          p_expiry_date: expiryDate || null,
+        });
+        if (stockErr) {
+          stockErrMsg = stockErr.message;
+        }
       }
     }
 
@@ -720,8 +755,9 @@ export function InventoryWorkspacePage() {
     }
     const qty = row.qty ?? 0;
     if (qty > 0) {
+      const warehouseId = await getActiveWarehouseId();
       await client.rpc('adjust_stock_atomic', {
-        p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+        p_warehouse_id: warehouseId,
         p_variant_id: variant.id,
         p_movement_type: 'INWARD',
         p_qty_delta: qty,
@@ -756,8 +792,9 @@ export function InventoryWorkspacePage() {
     if (error) return error.message;
     const delta = stockDelta(row, match);
     if (delta !== 0) {
+      const warehouseId = await getActiveWarehouseId();
       const { error: stockErr } = await client.rpc('adjust_stock_atomic', {
-        p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+        p_warehouse_id: warehouseId,
         p_variant_id: match.variantId,
         p_movement_type: 'ADJUSTMENT',
         p_qty_delta: delta,
@@ -986,8 +1023,15 @@ export function InventoryWorkspacePage() {
   };
 
   const writeOffExpiredStock = async () => {
+    let warehouseId: string;
+    try {
+      warehouseId = await getActiveWarehouseId();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'No warehouse configured for this town.');
+      return;
+    }
     const { data, error } = await client.rpc('write_off_expired_stock', {
-      p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+      p_warehouse_id: warehouseId,
     });
     setFeedback(
       error
@@ -999,8 +1043,15 @@ export function InventoryWorkspacePage() {
   };
 
   const startStockCount = async () => {
+    let warehouseId: string;
+    try {
+      warehouseId = await getActiveWarehouseId();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'No warehouse configured for this town.');
+      return;
+    }
     const { data, error } = await client.rpc('start_stock_count', {
-      p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+      p_warehouse_id: warehouseId,
       p_category_id: null,
     });
     if (error) {
@@ -1061,8 +1112,15 @@ export function InventoryWorkspacePage() {
     if (costRaw === null) {
       return;
     }
+    let warehouseId: string;
+    try {
+      warehouseId = await getActiveWarehouseId();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'No warehouse configured for this town.');
+      return;
+    }
     const { error } = await client.rpc('adjust_stock_atomic', {
-      p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+      p_warehouse_id: warehouseId,
       p_variant_id: variantId,
       p_movement_type: 'INWARD',
       p_qty_delta: qty,

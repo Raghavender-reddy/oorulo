@@ -19,7 +19,27 @@ import type {
   QaScenarioResult,
 } from './qaCatalog';
 
-const CENTRAL_WAREHOUSE_ID = 'e1000000-0000-4000-8000-000000000001';
+async function resolveQaWarehouseId(client: SupabaseClient): Promise<string> {
+  const { data } = await client
+    .from('warehouses')
+    .select('id, is_operational, hub_shop_id')
+    .order('is_operational', { ascending: false })
+    .order('created_at', { ascending: true })
+    .limit(5);
+  const rows = (data ?? []) as Array<{
+    id: string;
+    is_operational: boolean;
+    hub_shop_id: string | null;
+  }>;
+  const preferred =
+    rows.find((r) => r.is_operational && r.hub_shop_id !== null) ??
+    rows.find((r) => r.is_operational) ??
+    rows[0];
+  if (!preferred?.id) {
+    throw new Error('No warehouse configured in public.warehouses');
+  }
+  return preferred.id;
+}
 
 function buildResult(
   scenario: QaScenarioDefinition,
@@ -227,11 +247,12 @@ export async function runQaScenario(
 
       case 'QA-CAT-01':
       case 'QA-XROLE-01': {
+        const qaWarehouseId = await resolveQaWarehouseId(client);
         const created = await createQaProductAndVariant(client, userId, scenario.id === 'QA-CAT-01' ? 'CAT' : 'XROLE');
         logs.push(`Created product=${created.productId}, sku=${created.sku}, barcode=${created.barcode}`);
         try {
           const { error: invErr } = await client.rpc('adjust_stock_atomic', {
-            p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+            p_warehouse_id: qaWarehouseId,
             p_variant_id: created.variantId,
             p_movement_type: 'INWARD',
             p_qty_delta: 15,
@@ -260,7 +281,7 @@ export async function runQaScenario(
           assertCondition(listingRow.stock_qty === 15 && listingRow.is_available === true, `Expected stock 15 available, got ${String(listingRow.stock_qty)}`);
 
           const { data: resId, error: resErr } = await client.rpc('reserve_stock_atomic', {
-            p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+            p_warehouse_id: qaWarehouseId,
             p_variant_id: created.variantId,
             p_qty: 3,
           });
@@ -291,10 +312,11 @@ export async function runQaScenario(
       }
 
       case 'QA-INV-01': {
+        const qaWarehouseId = await resolveQaWarehouseId(client);
         const created = await createQaProductAndVariant(client, userId, 'INV');
         try {
           const { error: inErr } = await client.rpc('adjust_stock_atomic', {
-            p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+            p_warehouse_id: qaWarehouseId,
             p_variant_id: created.variantId,
             p_movement_type: 'INWARD',
             p_qty_delta: 20,
@@ -304,7 +326,7 @@ export async function runQaScenario(
           if (inErr) throw inErr;
 
           const { error: dmgErr } = await client.rpc('adjust_stock_atomic', {
-            p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+            p_warehouse_id: qaWarehouseId,
             p_variant_id: created.variantId,
             p_movement_type: 'DAMAGED',
             p_qty_delta: 2,
@@ -313,14 +335,14 @@ export async function runQaScenario(
           if (dmgErr) throw dmgErr;
 
           const { data: resId, error: resErr } = await client.rpc('reserve_stock_atomic', {
-            p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+            p_warehouse_id: qaWarehouseId,
             p_variant_id: created.variantId,
             p_qty: 5,
           });
           if (resErr) throw resErr;
 
           const { error: negErr } = await client.rpc('adjust_stock_atomic', {
-            p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+            p_warehouse_id: qaWarehouseId,
             p_variant_id: created.variantId,
             p_movement_type: 'REDUCTION',
             p_qty_delta: -50,
@@ -880,8 +902,9 @@ export async function runQaScenario(
         });
         const { data: anonQaRuns } = await anonClient.from('qa_test_runs').select('id').limit(5);
         const { data: anonJournals } = await anonClient.from('financial_journals').select('id').limit(5);
+        const qaWarehouseId = await resolveQaWarehouseId(client);
         const { error: anonAdjErr } = await anonClient.rpc('adjust_stock_atomic', {
-          p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+          p_warehouse_id: qaWarehouseId,
           p_variant_id: '00000000-0000-4000-8000-000000000001',
           p_movement_type: 'INWARD',
           p_qty_delta: 5,
@@ -936,10 +959,11 @@ export async function runQaScenario(
       }
 
       case 'QA-CONC-01': {
+        const qaWarehouseId = await resolveQaWarehouseId(client);
         const created = await createQaProductAndVariant(client, userId, 'CONC');
         try {
           const { error: inErr } = await client.rpc('adjust_stock_atomic', {
-            p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+            p_warehouse_id: qaWarehouseId,
             p_variant_id: created.variantId,
             p_movement_type: 'INWARD',
             p_qty_delta: 5,
@@ -949,12 +973,12 @@ export async function runQaScenario(
 
           const [r1, r2] = await Promise.all([
             client.rpc('reserve_stock_atomic', {
-              p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+              p_warehouse_id: qaWarehouseId,
               p_variant_id: created.variantId,
               p_qty: 4,
             }),
             client.rpc('reserve_stock_atomic', {
-              p_warehouse_id: CENTRAL_WAREHOUSE_ID,
+              p_warehouse_id: qaWarehouseId,
               p_variant_id: created.variantId,
               p_qty: 4,
             }),
