@@ -124,6 +124,9 @@ export function ProductScreen({
 
         <div className="divide-y divide-line rounded-2xl border border-line bg-white px-4">
           <InfoLine label="Pack" value={item.unit_label} />
+          {item.listing_type === 'PRODUCT' && item.stock_qty > 0 && item.stock_qty <= 5 ? (
+            <InfoLine label="Availability" value={`Only ${item.stock_qty} left`} />
+          ) : null}
           <InfoLine label="Delivery fee" value={`${formatPaiseToInr(store.deliveryFeePaise)} flat`} />
           <InfoLine label="Pay" value="Cash or UPI" />
         </div>

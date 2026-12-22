@@ -311,6 +311,11 @@ function CartLine({
         <p className="mt-0.5 text-[12px] font-extrabold text-ink">
           {formatPaiseToInr(item.pricePaise * item.qty)}
         </p>
+        {item.listingType === 'PRODUCT' && item.stockQty > 0 && item.stockQty <= 5 ? (
+          <p className="m-0 mt-0.5 text-[11px] font-extrabold text-warn-ink">
+            {item.qty >= item.stockQty ? `Max ${item.stockQty} available` : `Only ${item.stockQty} left`}
+          </p>
+        ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <div className="inline-flex h-9 items-center overflow-hidden rounded-[10px] border border-brand/30 bg-white text-brand">
