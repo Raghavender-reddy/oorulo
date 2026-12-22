@@ -119,14 +119,19 @@ export function ProductScreen({
               </span>
             ) : null}
           </div>
+          {item.listing_type === 'PRODUCT' && item.stock_qty > 0 && item.stock_qty <= 5 ? (
+            <p
+              role="status"
+              className="mt-3 mb-0 rounded-xl border border-warn-ink/30 bg-warn-bg px-3 py-2 text-[13px] font-extrabold text-warn-ink"
+            >
+              Hurry, only {item.stock_qty} left in stock
+            </p>
+          ) : null}
           {item.description ? <p className="mt-2 text-sm leading-6 text-muted">{item.description}</p> : null}
         </div>
 
         <div className="divide-y divide-line rounded-2xl border border-line bg-white px-4">
           <InfoLine label="Pack" value={item.unit_label} />
-          {item.listing_type === 'PRODUCT' && item.stock_qty > 0 && item.stock_qty <= 5 ? (
-            <InfoLine label="Availability" value={`Only ${item.stock_qty} left`} />
-          ) : null}
           <InfoLine label="Delivery fee" value={`${formatPaiseToInr(store.deliveryFeePaise)} flat`} />
           <InfoLine label="Pay" value="Cash or UPI" />
         </div>
