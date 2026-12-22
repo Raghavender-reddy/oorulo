@@ -1,7 +1,7 @@
+import type { User } from '@supabase/supabase-js';
 import { useState } from 'react';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { BTN_ACTION_GOLD } from '@/shared/ui/buttonStyles';
-import { useAuth } from '../model/AuthProvider';
 
 const PHONE_LOGIN_SUFFIX = '@staff.manaoori.app';
 
@@ -10,8 +10,7 @@ const PHONE_LOGIN_SUFFIX = '@staff.manaoori.app';
  * The person is already signed in (so we know the account is theirs) and proves the Google
  * account through Google itself, so no SMS is needed to link the two.
  */
-export function SignInMethodsCard() {
-  const { user } = useAuth();
+export function SignInMethodsCard({ user }: { readonly user: User | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

@@ -366,7 +366,7 @@ export function ProfilePage() {
             </button>
           </section>
 
-          <SignInMethodsCard />
+          <SignInMethodsCard user={user} />
         </>
       )}
 
