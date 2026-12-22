@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import {
