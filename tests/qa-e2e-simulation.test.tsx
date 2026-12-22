@@ -403,7 +403,7 @@ describe('Mana Oori Automated QA, Geo Accuracy & Cross-Role Wiring', () => {
     const onChange = vi.fn();
     render(<LocationPickerMap lat={18.61} lng={79.37} onChange={onChange} />);
 
-    fireEvent.change(screen.getByPlaceholderText(/Search street, landmark, or PIN code/i), {
+    fireEvent.change(screen.getByPlaceholderText(/Search street, landmark or PIN code/i), {
       target: { value: 'Main Market Peddapalli' },
     });
     fireEvent.click(screen.getByRole('button', { name: /^Find$/i }));
