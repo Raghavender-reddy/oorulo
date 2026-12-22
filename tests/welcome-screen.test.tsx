@@ -18,7 +18,7 @@ function renderSplash() {
     <MemoryRouter initialEntries={['/']}>
       <Routes>
         <Route path="/" element={<WelcomePage />} />
-        <Route path="/login" element={<p>Sign in screen</p>} />
+        <Route path="/location" element={<p>Sign in screen</p>} />
         <Route path="/home" element={<p>Home screen</p>} />
       </Routes>
     </MemoryRouter>,
@@ -42,7 +42,7 @@ describe('R_Splash — WelcomePage', () => {
     renderSplash();
 
     const link = screen.getByRole('link', { name: 'Open Mana Oori' });
-    expect(link).toHaveAttribute('href', '/login');
+    expect(link).toHaveAttribute('href', '/location');
     expect(screen.getByText('Mana Oori')).toBeInTheDocument();
     expect(screen.getByText('Grocery and food, delivered home')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Loading' })).toBeInTheDocument();

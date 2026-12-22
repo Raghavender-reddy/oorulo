@@ -20,7 +20,8 @@ function markWelcomeSeen() {
 export function WelcomePage() {
   const navigate = useNavigate();
   const { user, isLoading } = useAuth();
-  const destination = user ? '/home' : '/login';
+  // Guests go straight to the store. Sign in is asked only when they order.
+  const destination = user ? '/home' : '/location';
 
   useEffect(() => {
     if (isLoading) {

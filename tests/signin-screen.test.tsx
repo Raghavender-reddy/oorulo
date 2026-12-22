@@ -81,15 +81,15 @@ describe('R_SignIn — Mana Oori Google sign-in', () => {
     expect(screen.getByText('Cash / UPI')).toBeInTheDocument();
     expect(screen.getByText('7am–7pm')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Sign in or create account' }),
+      screen.getByRole('button', { name: 'Continue with Google' }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Continue with Google' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByText('Sign in with your phone number or email. We use it only for orders.'),
+      screen.getByRole('button', { name: 'Use phone or email instead' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Just browse/ })).toBeInTheDocument();
+    expect(
+      screen.getByText('We use your name and email only for orders.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Just browse' })).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Staff or admin? Sign in here' }),
     ).not.toBeInTheDocument();
@@ -233,7 +233,7 @@ describe('R_SignIn — Mana Oori Google sign-in', () => {
       screen.getByRole('dialog', { name: 'Sign in to Mana Oori' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Sign in or create account' }),
+      screen.getByRole('button', { name: 'Continue with Google' }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close sign in' }));
     expect(authState.closeAuthModal).toHaveBeenCalledTimes(1);
