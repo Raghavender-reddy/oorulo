@@ -5,6 +5,7 @@ import { formatServiceHoursRange, usePlatformConfig } from '@/shared/lib/platfor
 import { Spinner } from '@/shared/ui/Spinner';
 import { useAuth } from '../model/AuthProvider';
 import { SignInFailScreen } from './SignInFailScreen';
+import { CustomerAuthForm } from './CustomerAuthForm';
 import { CustomerSignInSheet } from './CustomerSignInSheet';
 import { StaffSignInSheet } from './StaffSignInSheet';
 
@@ -139,6 +140,65 @@ export function SignInScreen({
   if (step === 'fail') {
     return (
       <SignInFailScreen onTryAgain={() => setStep('idle')} onClose={onClose} />
+    );
+  }
+
+  if (variant === 'modal') {
+    return (
+      <div
+        data-variant={variant}
+        className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg px-5 pt-6 pb-8 font-medium text-ink"
+      >
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close sign in"
+            className="absolute top-4 right-4 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-tint text-brand"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        ) : null}
+
+        <h1 className="m-0 mt-8 text-[24px] leading-8 font-extrabold">Sign in to continue</h1>
+        <p className="m-0 mt-1 mb-5 text-[13px] text-muted">
+          Sign in to place your order and track it live.
+        </p>
+
+        {step === 'cancel' ? (
+          <div
+            role="status"
+            className="mb-3 flex-none rounded-[14px] bg-warn-bg px-3.5 py-3 text-[13px] leading-[18px] font-bold text-warn-ink"
+          >
+            Sign-in cancelled. Please sign in to order.
+          </div>
+        ) : null}
+
+        {showGoogle ? (
+          <button
+            type="button"
+            onClick={() => void startGoogleSignIn()}
+            disabled={step === 'busy'}
+            className="flex h-[52px] w-full flex-none items-center justify-center rounded-2xl border-2 border-ink bg-ink text-[15px] font-extrabold text-white disabled:opacity-60"
+          >
+            Continue with Google
+          </button>
+        ) : null}
+
+        <div className="my-4 flex items-center gap-3 text-[12px] font-bold text-muted">
+          <span className="h-px flex-1 bg-line" />
+          or use phone or email
+          <span className="h-px flex-1 bg-line" />
+        </div>
+
+        <CustomerAuthForm />
+
+        {step === 'busy' ? <BusySheet /> : null}
+        {step === 'ok' ? <SignedInSheet onContinue={continueAfterSignIn} /> : null}
+        {sheet === 'staff' ? (
+          <StaffSignInSheet initialMode={staffMode} onClose={() => setSheet(null)} />
+        ) : null}
+      </div>
     );
   }
 
