@@ -238,6 +238,7 @@ export function ProductRow({
   readonly onConflict?: (existingShopName: string) => void;
 }) {
   const outOfStock = item.listing_type === 'PRODUCT' && item.stock_qty <= 0;
+  const lowStock = item.listing_type === 'PRODUCT' && item.stock_qty > 0 && item.stock_qty <= 5;
   return (
     <article className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
       <button
@@ -265,6 +266,10 @@ export function ProductRow({
               <span className="rounded bg-error-bg px-1.5 py-0.5 text-[9px] font-extrabold text-error">
                 OUT OF STOCK
               </span>
+            ) : lowStock ? (
+              <span className="rounded bg-warn-bg px-1.5 py-0.5 text-[9px] font-extrabold text-warn-ink">
+                ONLY {item.stock_qty} LEFT
+              </span>
             ) : null}
           </div>
         </div>
@@ -285,6 +290,7 @@ export function ProductTile({
   readonly onConflict?: (existingShopName: string) => void;
 }) {
   const outOfStock = item.listing_type === 'PRODUCT' && item.stock_qty <= 0;
+  const lowStock = item.listing_type === 'PRODUCT' && item.stock_qty > 0 && item.stock_qty <= 5;
   const mrp = item.mrp_paise ?? 0;
   const hasDiscount = mrp > item.price_paise;
   const off = hasDiscount ? Math.round(((mrp - item.price_paise) / mrp) * 100) : 0;
@@ -320,6 +326,10 @@ export function ProductTile({
         {outOfStock ? (
           <span className="mt-1 inline-block rounded bg-error-bg px-1.5 py-0.5 text-[9px] font-extrabold text-error">
             OUT OF STOCK
+          </span>
+        ) : lowStock ? (
+          <span className="mt-1 inline-block rounded bg-warn-bg px-1.5 py-0.5 text-[9px] font-extrabold text-warn-ink">
+            ONLY {item.stock_qty} LEFT
           </span>
         ) : null}
       </button>
