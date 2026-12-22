@@ -34,8 +34,16 @@ export function ProfilePage() {
     refreshProfile,
     signOut,
   } = useAuth();
-  const { activeTown, setSwitcherOpen } = useTownContext();
+  const { activeTown } = useTownContext();
   const [editingProfile, setEditingProfile] = useState(false);
+  const [language, setLanguage] = useState<'en' | 'te' | 'hi'>(() => {
+    try {
+      const saved = localStorage.getItem('oorulo_lang');
+      return saved === 'te' || saved === 'hi' ? saved : 'en';
+    } catch {
+      return 'en';
+    }
+  });
   const [editName, setEditName] = useState(profile?.full_name ?? '');
   const [editPhone, setEditPhone] = useState(profile?.phone ?? '');
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
@@ -103,7 +111,7 @@ export function ProfilePage() {
           </span>
           <h1 className="mt-3 text-lg font-extrabold text-ink">Sign in to Mana Oori</h1>
           <p className="mt-1 text-xs text-muted">
-            Save delivery addresses, track orders live, or switch to Seller &amp; Admin views.
+            Save delivery addresses, track orders live, and reorder your favourites.
           </p>
           <KitPrimaryButton
             type="button"
@@ -389,8 +397,41 @@ export function ProfilePage() {
               {activeTown ? activeTown.name : 'Select'}
             </span>
           }
-          onClick={() => setSwitcherOpen(true)}
+          onClick={() =>
+            navigate(activeTown ? `/t/${activeTown.slug}/addresses` : '/location')
+          }
         />
+        <div className="flex items-center justify-between border-b border-line bg-white px-4 py-3">
+          <div>
+            <p className="text-xs font-extrabold text-ink">App Language</p>
+            <p className="text-[11px] text-muted">Choose your preferred display language</p>
+          </div>
+          <select
+            aria-label="App Language"
+            value={language}
+            onChange={(e) => {
+              const next = e.target.value as 'en' | 'te' | 'hi';
+              setLanguage(next);
+              try {
+                localStorage.setItem('oorulo_lang', next);
+              } catch {
+                // ignore storage errors
+              }
+              setProfileMsg(
+                next === 'te'
+                  ? 'Language preference saved (తెలుగు).'
+                  : next === 'hi'
+                    ? 'Language preference saved (हिन्दी).'
+                    : 'Language preference saved (English).',
+              );
+            }}
+            className="rounded-xl border border-line bg-tint px-2.5 py-1.5 text-xs font-bold text-ink"
+          >
+            <option value="en">English</option>
+            <option value="te">తెలుగు (Telugu)</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+          </select>
+        </div>
         <KitListRow
           icon={<Store className="h-5 w-5" aria-hidden="true" />}
           label="My restaurant"

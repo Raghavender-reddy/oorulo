@@ -60,6 +60,8 @@ export function OrdersPage() {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [trackedOrderId, setTrackedOrderId] = useState<string | null>(null);
+  const [receiptTarget, setReceiptTarget] = useState<{ order: Order; shopName: string } | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [cancelReason, setCancelReason] = useState('Ordered by mistake');
   const [cancelLate, setCancelLate] = useState<Order | null>(null);
@@ -427,7 +429,10 @@ export function OrdersPage() {
   const orders = ordersQuery.data ?? [];
   const reorderBaskets = reorderQuery.data ?? [];
   const latestActiveOrder =
-    orders.find((o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED') ?? orders[0] ?? null;
+    orders.find((o) => o.id === trackedOrderId) ??
+    orders.find((o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED') ??
+    orders[0] ??
+    null;
 
   const dateLabel = (iso: string) => {
     const d = new Date(iso);
@@ -472,7 +477,8 @@ export function OrdersPage() {
       <FeedbackBanner message={feedbackMsg} sticky onDismiss={() => setFeedbackMsg(null)} />
 
       {latestActiveOrder ? (
-        <LiveOrderTrackingCard
+        <div id="live-tracking-card">
+          <LiveOrderTrackingCard
           order={latestActiveOrder}
           townName={activeTown?.name ?? 'Makthal'}
           onRate={() => setReviewOrder(latestActiveOrder)}
@@ -485,6 +491,7 @@ export function OrdersPage() {
             });
           }}
         />
+        </div>
       ) : null}
 
       {(substitutionsQuery.data ?? []).length > 0 ? (
@@ -674,6 +681,12 @@ export function OrdersPage() {
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {legs.map((leg) => {
                         const eta = etaQuery.data?.[leg.id] ?? null;
+                        const legLabel =
+                          order.status === 'CANCELLED' &&
+                          leg.fulfillment_status !== 'DELIVERED' &&
+                          leg.fulfillment_status !== 'REJECTED'
+                            ? 'CANCELLED'
+                            : leg.fulfillment_status;
                         return (
                           <span
                             key={leg.id}
@@ -682,8 +695,8 @@ export function OrdersPage() {
                             {leg.leg_type === 'RESTAURANT_FOOD' || leg.service_slug === 'food'
                               ? 'Food'
                               : 'Grocery'}
-                            : {leg.fulfillment_status.replace(/_/g, ' ')}
-                            {eta ? ` · ${eta.window_text}` : ''}
+                            : {legLabel.replace(/_/g, ' ')}
+                            {eta && order.status !== 'CANCELLED' ? ` · ${eta.window_text}` : ''}
                           </span>
                         );
                       })}
@@ -703,7 +716,13 @@ export function OrdersPage() {
                           {item.title_snapshot}
                           {order.status === 'PENDING' ? null : ` × ${item.qty}`}
                         </span>
-                        {order.status === 'PENDING' && itemId ? (
+                        {order.status === 'PENDING' &&
+                        !orderLegs.some((l) =>
+                          ['CONFIRMED', 'PICKING', 'PACKED', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(
+                            l.fulfillment_status,
+                          ),
+                        ) &&
+                        itemId ? (
                           <span className="inline-flex shrink-0 items-center gap-1">
                             <button
                               type="button"
@@ -757,13 +776,12 @@ export function OrdersPage() {
                   {active ? (
                     <button
                       type="button"
-                      onClick={() =>
-                        setChatTarget({
-                          orderId: order.id,
-                          orderNumber: order.order_number,
-                          shopName,
-                        })
-                      }
+                      onClick={() => {
+                        setTrackedOrderId(order.id);
+                        document
+                          .getElementById('live-tracking-card')
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white"
                     >
                       <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
@@ -809,23 +827,19 @@ export function OrdersPage() {
 
                   <button
                     type="button"
-                    onClick={() => printOrderBill(order, shopName)}
+                    onClick={() => setReceiptTarget({ order, shopName })}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-xs font-extrabold text-ink"
                   >
                     <Printer className="h-3.5 w-3.5" aria-hidden="true" />
                     Bill
                   </button>
 
-                  {active ? (
+                  {canCancel(order.status) ? (
                     <button
                       type="button"
                       onClick={() => {
-                        if (canCancel(order.status)) {
-                          setCancelReason('Ordered by mistake');
-                          setCancelTarget(order);
-                        } else {
-                          setCancelLate(order);
-                        }
+                        setCancelReason('Ordered by mistake');
+                        setCancelTarget(order);
                       }}
                       className="inline-flex items-center gap-1 rounded-xl border border-error/30 bg-error-bg px-3 py-2 text-xs font-extrabold text-error"
                     >
@@ -836,7 +850,7 @@ export function OrdersPage() {
 
                   <button
                     type="button"
-                    onClick={() => navigate('/support')}
+                    onClick={() => navigate(`/support?order=${encodeURIComponent(order.order_number)}`)}
                     className="inline-flex items-center gap-1 rounded-xl border border-line px-3 py-2 text-xs font-extrabold text-ink"
                   >
                     Help
@@ -865,6 +879,70 @@ export function OrdersPage() {
         peerLabel={chatTarget?.shopName ?? ''}
         onClose={() => setChatTarget(null)}
       />
+
+      {receiptTarget ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Order bill receipt"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/50 p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-line bg-white p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-ink">
+                  Mana Oori · {receiptTarget.shopName}
+                </h3>
+                <p className="text-xs text-muted">
+                  Order #{receiptTarget.order.order_number} ·{' '}
+                  {new Date(receiptTarget.order.created_at).toLocaleString('en-IN')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReceiptTarget(null)}
+                className="rounded-lg border border-line px-2.5 py-1 text-xs font-bold text-ink"
+              >
+                Close
+              </button>
+            </div>
+            <ul className="mt-3 divide-y divide-line text-xs text-ink">
+              {receiptTarget.order.items.map((item) => (
+                <li key={`${item.listing_id}-${item.title_snapshot}`} className="flex justify-between py-2">
+                  <span>
+                    {item.title_snapshot} × {item.qty}
+                  </span>
+                  <span className="font-bold">{formatPaiseToInr(item.line_total_paise)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 space-y-1 border-t border-line pt-3 text-xs">
+              <div className="flex justify-between text-muted">
+                <span>Subtotal</span>
+                <span>{formatPaiseToInr(receiptTarget.order.subtotal_paise)}</span>
+              </div>
+              <div className="flex justify-between text-muted">
+                <span>Delivery fee</span>
+                <span>{formatPaiseToInr(receiptTarget.order.delivery_fee_paise)}</span>
+              </div>
+              <div className="flex justify-between text-sm font-extrabold text-ink">
+                <span>Total</span>
+                <span>{formatPaiseToInr(receiptTarget.order.total_paise)}</span>
+              </div>
+            </div>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => printOrderBill(receiptTarget.order, receiptTarget.shopName)}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand py-2.5 text-xs font-extrabold text-white"
+              >
+                <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                Print receipt
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {cancelTarget ? (
         <div

@@ -372,11 +372,11 @@ export function CartSummaryBar() {
   return (
     <>
       {/* Keeps the last rows of the page visible above the fixed bar. */}
-      <div aria-hidden="true" className="h-16 md:hidden" />
-      <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 mx-auto w-full max-w-4xl px-3 pb-2 md:inset-x-auto md:right-6 md:bottom-6 md:mx-0 md:w-auto md:min-w-[300px] md:max-w-sm md:px-0 md:pb-0">
+      <div aria-hidden="true" className="h-20 md:hidden" />
+      <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto w-full max-w-[430px] px-3 pb-2 md:inset-x-auto md:right-6 md:bottom-6 md:mx-0 md:w-auto md:min-w-[300px] md:max-w-sm md:px-0 md:pb-0">
         <Link
           to="/cart"
-          className="flex items-center justify-between gap-6 rounded-[18px] bg-cta px-4 py-3 text-[14px] font-extrabold text-white shadow-lg transition hover:opacity-95 md:px-5 md:py-3.5"
+          className="flex w-full items-center justify-between gap-4 rounded-[18px] bg-cta px-4 py-3 text-[14px] font-extrabold text-white shadow-lg transition hover:opacity-95 md:px-5 md:py-3.5"
         >
           <span>
             {totals.itemCount} {totals.itemCount === 1 ? 'item' : 'items'} added

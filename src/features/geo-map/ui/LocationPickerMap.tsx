@@ -59,7 +59,7 @@ export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps
   const handleSelectSuggestion = (s: AddressSuggestion) => {
     setSuggestions([]);
     setSearchQuery(s.displayName);
-    setGeoMessage(`Verified via ${s.provider}: ${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}`);
+    setGeoMessage(`Pinned: ${s.displayName}`);
     onChangeRef.current({
       lat: s.lat,
       lng: s.lng,

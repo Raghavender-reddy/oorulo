@@ -140,7 +140,9 @@ export function WorkspaceSwitcherModal() {
       admin: pages.admin || chosenMode === 'admin',
     };
     applyWorkspacePreferences(chosenMode, adjustedPages);
-    navigate(WORKSPACE_ROUTES[chosenMode] ?? '/');
+    if (chosenMode !== activeWorkspace || modeOverride !== undefined) {
+      navigate(WORKSPACE_ROUTES[chosenMode] ?? '/');
+    }
   };
 
   return (

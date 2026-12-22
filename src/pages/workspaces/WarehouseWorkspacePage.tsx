@@ -26,6 +26,7 @@ interface PickTaskRow {
   readonly status: 'PENDING' | 'PICKING' | 'VERIFIED' | 'PACKED' | 'HANDED_OVER';
   readonly notes: string | null;
   readonly created_at: string;
+  readonly order?: { readonly order_number?: string | null } | null;
 }
 
 interface VariantOption {
@@ -113,11 +114,11 @@ export function WarehouseWorkspacePage() {
     queryFn: async () => {
       const { data, error } = await client
         .from('order_pick_tasks')
-        .select('id, order_id, status, notes, created_at')
+        .select('id, order_id, status, notes, created_at, order:orders(order_number)')
         .order('created_at', { ascending: false })
         .limit(50);
       if (error) throw error;
-      return (data ?? []) as PickTaskRow[];
+      return (data ?? []) as unknown as PickTaskRow[];
     },
   });
 
@@ -222,7 +223,7 @@ export function WarehouseWorkspacePage() {
       p_alert_type: 'PICK_SHORTAGE',
       p_severity: 'HIGH',
       p_title: `Shortage: ${item.item_title}`,
-      p_message: `Picker reported a shortage of ${item.item_title} on order #${task.order_id.slice(0, 8).toUpperCase()}. The customer must be notified before dispatch.`,
+      p_message: `Picker reported a shortage of ${item.item_title} on order #${task.order?.order_number ?? task.order_id.slice(0, 8).toUpperCase()}. The customer must be notified before dispatch.`,
       p_order_id: task.order_id,
       p_fulfillment_id: null,
       p_shop_id: null,
@@ -324,7 +325,7 @@ export function WarehouseWorkspacePage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-extrabold text-ink">
-                      Order #{t.order_id.slice(0, 8).toUpperCase()}
+                      Order #{t.order?.order_number ?? t.order_id.slice(0, 8).toUpperCase()}
                     </p>
                     <p className="text-[11px] text-muted">
                       Created {new Date(t.created_at).toLocaleString('en-IN')}
@@ -484,7 +485,9 @@ export function WarehouseWorkspacePage() {
                 key={t.id}
                 className="flex items-center justify-between rounded-2xl border border-line bg-white p-3.5 text-xs"
               >
-                <span className="font-bold text-ink">Order #{t.order_id.slice(0, 8).toUpperCase()}</span>
+                <span className="font-bold text-ink">
+                  Order #{t.order?.order_number ?? t.order_id.slice(0, 8).toUpperCase()}
+                </span>
                 <span className="rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold text-brand">
                   HANDED_OVER
                 </span>

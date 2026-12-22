@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Town } from '@/entities/town';
 import { useCartStore, type ShopConflictPrompt } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { formatPaymentMethodsLabel } from '@/shared/lib/platformConfig';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { LoadingRegion, ProductRowSkeleton, Skeleton } from '@/shared/ui/Skeleton';
 import { useServiceHours } from '../model/useServiceHours';
@@ -135,7 +136,7 @@ export function ProductScreen({
             <div className="divide-y divide-line rounded-2xl border border-line bg-white px-4 md:bg-bg/60">
               <InfoLine label="Pack" value={item.unit_label} />
               <InfoLine label="Delivery fee" value={`${formatPaiseToInr(store.deliveryFeePaise)} flat`} />
-              <InfoLine label="Pay" value="Cash or UPI" />
+              <InfoLine label="Pay" value={formatPaymentMethodsLabel(hours.config)} />
             </div>
 
             <div className="hidden pt-1 md:block">

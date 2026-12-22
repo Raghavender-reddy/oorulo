@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   computeCartTotals,
   computeMultiCategoryCartSummary,
@@ -19,6 +20,7 @@ import { CheckoutModal } from '@/features/checkout';
 import { useTownContext } from '@/features/town-discovery';
 import { listingRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { usePlatformConfig } from '@/shared/lib/platformConfig';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
@@ -38,11 +40,18 @@ export function CartDrawer() {
     clearCart,
   } = useCartStore();
   const { activeTown } = useTownContext();
+  const location = useLocation();
+  const platformConfig = usePlatformConfig();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [promoInput, setPromoInput] = useState(couponCode ?? '');
   const [couponError, setCouponError] = useState<string | null>(null);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [recheckNotices, setRecheckNotices] = useState<string[]>([]);
+
+  useEffect(() => {
+    setDrawerOpen(false);
+    setCheckoutOpen(false);
+  }, [location.pathname, location.search, setDrawerOpen]);
   const [isRechecking, setRechecking] = useState(false);
 
   useEffect(() => {
@@ -69,23 +78,25 @@ export function CartDrawer() {
     };
   }, [isDrawerOpen, shop?.id, items.length, reconcileWithListings]);
 
-  const totals = computeCartTotals(items, shop);
+  const totals = computeCartTotals(items, shop, platformConfig);
   const multiSummary = computeMultiCategoryCartSummary(items, shop, couponDiscountPaise);
   const hasUnavailableItem = items.some((item) => item.unavailable);
-  const townName = activeTown?.name ?? 'Green Park Colony';
-  const handlingChargePaise = items.length > 0 ? 200 : 0;
-  const storeDiscountPaise = Math.round((totals.subtotalPaise * 0.14) / 100) * 100;
+  const townName = activeTown?.name ?? 'Makthal';
   const finalPayablePaise = Math.max(
     0,
-    multiSummary.totalPaise + handlingChargePaise,
+    totals.totalPaise - Math.min(couponDiscountPaise, totals.subtotalPaise),
   );
-  const freeDeliveryThreshold = shop?.freeDeliveryAbovePaise || 19900;
-  const freeDeliveryUnlocked = totals.deliveryFeePaise === 0;
-  const remainingForFreePaise = Math.max(0, freeDeliveryThreshold - totals.subtotalPaise);
+  const freeDeliveryThreshold = shop?.freeDeliveryAbovePaise ?? activeTown?.free_delivery_above_paise ?? 0;
+  const freeDeliveryUnlocked = freeDeliveryThreshold > 0 && totals.deliveryFeePaise === 0;
+  const remainingForFreePaise =
+    freeDeliveryThreshold > 0 ? Math.max(0, freeDeliveryThreshold - totals.subtotalPaise) : 0;
 
   const handleApplyCouponCode = async (rawCode: string) => {
     const code = rawCode.trim().toUpperCase();
-    if (!code) return;
+    if (!code) {
+      setCouponError('Enter a coupon code.');
+      return;
+    }
     setCouponError(null);
     setValidatingCoupon(true);
 
@@ -174,10 +185,10 @@ export function CartDrawer() {
             </header>
 
             {/* Mint Free Delivery Celebration Bar */}
-            {items.length > 0 ? (
+            {items.length > 0 && freeDeliveryThreshold > 0 ? (
               <div className="bg-tint px-4 py-2 text-center text-[11px] font-bold text-[var(--color-brand)]">
                 {freeDeliveryUnlocked
-                  ? `You unlocked FREE Delivery! • ${formatPaiseToInr(4200 + storeDiscountPaise)} saved on this order`
+                  ? 'You unlocked FREE Delivery on this order!'
                   : `Add ${formatPaiseToInr(remainingForFreePaise)} more to unlock FREE Delivery`}
               </div>
             ) : null}
@@ -351,26 +362,9 @@ export function CartDrawer() {
                       <div className="flex justify-between">
                         <span>Item Total</span>
                         <span className="font-semibold text-ink">
-                          <span className="mr-1.5 text-muted/60 line-through">
-                            {formatPaiseToInr(totals.subtotalPaise + storeDiscountPaise)}
-                          </span>
                           {formatPaiseToInr(totals.subtotalPaise)}
                         </span>
                       </div>
-                      <div className="flex justify-between">
-                        <span>Store Discount</span>
-                        <span className="font-bold text-[var(--color-cta)]">
-                          -{formatPaiseToInr(storeDiscountPaise)}
-                        </span>
-                      </div>
-                      {multiSummary.taxPaise > 0 ? (
-                        <div className="flex justify-between">
-                          <span>Estimated GST / Tax</span>
-                          <span className="font-semibold text-ink">
-                            {formatPaiseToInr(multiSummary.taxPaise)}
-                          </span>
-                        </div>
-                      ) : null}
                       {multiSummary.discountPaise > 0 ? (
                         <div className="flex justify-between">
                           <span>Coupon Discount</span>
@@ -382,19 +376,7 @@ export function CartDrawer() {
                       <div className="flex justify-between">
                         <span>Delivery Fee</span>
                         <span className="font-bold text-[var(--color-cta)]">
-                          {freeDeliveryUnlocked ? (
-                            <>
-                              <span className="mr-1 text-muted/60 line-through">₹42</span>FREE
-                            </>
-                          ) : (
-                            formatPaiseToInr(totals.deliveryFeePaise)
-                          )}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Handling Charge</span>
-                        <span className="font-semibold text-ink">
-                          {formatPaiseToInr(handlingChargePaise)}
+                          {freeDeliveryUnlocked ? 'FREE' : formatPaiseToInr(totals.deliveryFeePaise)}
                         </span>
                       </div>
                       <div className="flex justify-between border-t border-line pt-2.5 text-sm font-extrabold text-ink">

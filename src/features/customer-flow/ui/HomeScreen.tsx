@@ -8,6 +8,7 @@ import { useCartStore, type ShopConflictPrompt } from '@/features/cart';
 import { useTownContext } from '@/features/town-discovery';
 import { orderRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { formatPaymentMethodsLabel, usePlatformConfig } from '@/shared/lib/platformConfig';
 import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
 import { bannerOffers, useLiveOffers } from '@/features/offers';
 import { useStorefrontCategories } from '../model/useStorefrontCategories';
@@ -86,6 +87,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
   const { deliveryPin, areaChecked } = useTownContext();
   const { user } = useAuth();
   const store = useStorefront(town);
+  const platformConfig = usePlatformConfig();
   const [conflict, setConflict] = useState<ShopConflictPrompt | null>(null);
 
   const base = `/t/${town.slug}`;
@@ -94,7 +96,21 @@ export function HomeScreen({ town }: { readonly town: Town }) {
     return rows.slice(0, 4);
   }, [store.savings, store.listings]);
 
-  const riceOffer = store.listings.find((item) => /rice/i.test(item.title)) ?? store.listings[0] ?? null;
+  const inStockListings = useMemo(
+    () =>
+      store.listings.filter(
+        (item) => item.listing_type === 'SERVICE' || item.stock_qty > 0,
+      ),
+    [store.listings],
+  );
+  const riceOffer =
+    inStockListings.find((item) => /rice/i.test(item.title)) ?? inStockListings[0] ?? null;
+  const hasVegFruits = inStockListings.some((item) =>
+    /veg|fruit|tomato|onion|potato/i.test(`${item.category} ${item.title}`),
+  );
+  const hasFood = store.food.some(
+    (item) => item.listing_type === 'SERVICE' || item.stock_qty > 0,
+  );
 
   const newest = useMemo(() => {
     const savingsIds = new Set(savings.map((item) => item.id));
@@ -131,7 +147,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
 
       <div className="flex flex-col gap-[18px] p-4 md:gap-7 md:px-0 md:py-6">
         <InfoStrip>
-          {formatPaiseToInr(store.deliveryFeePaise)} delivery · Cash / UPI · Min order{' '}
+          {formatPaiseToInr(store.deliveryFeePaise)} delivery · {formatPaymentMethodsLabel(platformConfig)} · Min order{' '}
           {formatPaiseToInr(store.minOrderPaise)}
         </InfoStrip>
 
@@ -207,35 +223,49 @@ export function HomeScreen({ town }: { readonly town: Town }) {
 
             <button
               type="button"
-              onClick={() => navigate(`${base}?view=category&cat=veg-fruits`)}
+              onClick={() =>
+                navigate(`${base}?view=category&cat=${hasVegFruits ? 'veg-fruits' : 'all'}`)
+              }
               className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-[#00595B] p-4 text-left text-white transition hover:shadow-md md:h-[156px] md:w-full md:p-5"
             >
               <span>
                 <span className="block text-[11px] font-extrabold">FRESH TODAY</span>
                 <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
-                  Veggies
-                  <br />
-                  20% off
+                  {hasVegFruits ? (
+                    <>
+                      Veggies
+                      <br />
+                      20% off
+                    </>
+                  ) : (
+                    <>
+                      Daily
+                      <br />
+                      essentials
+                    </>
+                  )}
                 </span>
               </span>
               <FreshOfferArt />
             </button>
 
-            <button
-              type="button"
-              onClick={() => navigate(`${base}?view=menu`)}
-              className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-food p-4 text-left text-white transition hover:shadow-md md:h-[156px] md:w-full md:p-5"
-            >
-              <span>
-                <span className="block text-[11px] font-extrabold">LOCAL FOOD</span>
-                <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
-                  Hot
-                  <br />
-                  biryani
+            {hasFood ? (
+              <button
+                type="button"
+                onClick={() => navigate(`${base}?view=restaurants`)}
+                className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-food p-4 text-left text-white transition hover:shadow-md md:h-[156px] md:w-full md:p-5"
+              >
+                <span>
+                  <span className="block text-[11px] font-extrabold">LOCAL FOOD</span>
+                  <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
+                    Hot
+                    <br />
+                    biryani
+                  </span>
                 </span>
-              </span>
-              <BiryaniOfferArt />
-            </button>
+                <BiryaniOfferArt />
+              </button>
+            ) : null}
           </div>
         )}
 

@@ -1,4 +1,4 @@
-import { Loader2, X } from 'lucide-react';
+import { Eye, EyeOff, Loader2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { useAuth } from '../model/AuthProvider';
@@ -37,8 +37,33 @@ export function StaffSignInSheet({ initialMode, onClose }: StaffSignInSheetProps
   const [countdown, setCountdown] = useState(0);
 
   const [isSubmitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const handleForgotPassword = async () => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    const trimmed = email.trim();
+    if (!trimmed || !trimmed.includes('@')) {
+      setErrorMsg('Enter your email address above first to reset your password.');
+      return;
+    }
+    if (!isSupabaseConfigured()) {
+      setStatusMsg(`Password reset link sent to ${trimmed}.`);
+      return;
+    }
+    setSubmitting(true);
+    const { error } = await getSupabaseClient().auth.resetPasswordForEmail(trimmed, {
+      redirectTo: `${window.location.origin}/login`,
+    });
+    setSubmitting(false);
+    if (error) {
+      setErrorMsg(error.message);
+      return;
+    }
+    setStatusMsg(`Password reset link sent to ${trimmed}. Check your inbox.`);
+  };
 
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
 
@@ -266,7 +291,11 @@ export function StaffSignInSheet({ initialMode, onClose }: StaffSignInSheetProps
                 type={mode === 'signin' ? 'text' : 'email'}
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setErrorMsg(null);
+                  setStatusMsg(null);
+                }}
                 placeholder="Email address"
                 className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:outline-none"
               />
@@ -275,15 +304,44 @@ export function StaffSignInSheet({ initialMode, onClose }: StaffSignInSheetProps
                   Riders and restaurant partners: type your 10 digit phone number here and the password the admin gave you.
                 </p>
               ) : null}
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Password"
-                className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:outline-none"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setErrorMsg(null);
+                    setStatusMsg(null);
+                  }}
+                  placeholder="Password"
+                  className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 pr-10 text-sm text-ink focus:border-brand focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-lg p-1 text-muted hover:text-ink"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              {mode === 'signin' ? (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => void handleForgotPassword()}
+                    className="text-xs font-bold text-brand hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              ) : null}
               <button
                 type="submit"
                 disabled={isSubmitting}

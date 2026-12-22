@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Headphones, MessageSquarePlus, Send } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
@@ -26,11 +27,21 @@ interface SupportMessageRow {
 
 export function SupportPage() {
   const { user, openAuthModal } = useAuth();
+  const [searchParams] = useSearchParams();
+  const orderParam = searchParams.get('order')?.trim() ?? '';
   const client = getSupabaseClient();
   const queryClient = useQueryClient();
 
-  const [subject, setSubject] = useState('');
+  const [subject, setSubject] = useState(() =>
+    orderParam ? `Help with order ${orderParam}` : '',
+  );
   const [category, setCategory] = useState('ORDER_ISSUE');
+
+  useEffect(() => {
+    if (orderParam) {
+      setSubject((prev) => prev || `Help with order ${orderParam}`);
+    }
+  }, [orderParam]);
   const [firstMessage, setFirstMessage] = useState('');
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [replyText, setReplyText] = useState('');

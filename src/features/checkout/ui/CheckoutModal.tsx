@@ -552,6 +552,10 @@ export function CheckoutModal({
               <p className="m-0 text-xs font-extrabold text-ink">Deliver to</p>
               <Link
                 to={`/t/${activeTown?.slug ?? 'makthal'}/addresses?next=checkout`}
+                onClick={() => {
+                  setDrawerOpen(false);
+                  onClose();
+                }}
                 className="text-[11px] font-extrabold tracking-wide text-[var(--color-cta)] hover:underline"
               >
                 {savedAddresses.length === 0 ? 'ADD ADDRESS' : 'MANAGE'}

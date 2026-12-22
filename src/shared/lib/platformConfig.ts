@@ -153,6 +153,15 @@ export function formatServiceHoursRange(startTime24: string, endTime24: string):
   return `${formatTimeLabel(startTime24)}–${formatTimeLabel(endTime24)}`;
 }
 
+export function formatPaymentMethodsLabel(
+  config: Pick<PlatformConfig, 'codEnabled' | 'upiEnabled'>,
+): string {
+  if (config.codEnabled && config.upiEnabled) return 'Cash / UPI';
+  if (config.codEnabled) return 'Cash on Delivery';
+  if (config.upiEnabled) return 'UPI';
+  return 'Pay at door';
+}
+
 let cachedPlatformConfig: PlatformConfig | null = null;
 let cachedAtMs = 0;
 const PLATFORM_CONFIG_TTL_MS = 1000 * 60 * 5;

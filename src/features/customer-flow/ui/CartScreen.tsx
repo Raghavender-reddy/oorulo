@@ -31,6 +31,7 @@ export function CartScreen({ town }: { readonly town: Town }) {
   const liveOffers = useLiveOffers(town.id);
   const minOrderPaise = hours.config.minOrderPaise;
   const hubClosed = store.hub ? !store.hub.is_open : false;
+  const freeDeliveryThreshold = shop?.freeDeliveryAbovePaise ?? town.free_delivery_above_paise ?? 0;
 
   const summarise = (rows: CartItem[], kind: CartKind) => {
     const t = computeCartTotals(rows, shop, hours.config);
@@ -53,7 +54,11 @@ export function CartScreen({ town }: { readonly town: Town }) {
   };
 
   const suggestions = store.listings
-    .filter((item) => !items.some((row) => row.listingId === item.id))
+    .filter(
+      (item) =>
+        !items.some((row) => row.listingId === item.id) &&
+        (item.listing_type === 'SERVICE' || item.stock_qty > 0),
+    )
     .slice(0, 2);
 
   const goShopping = () => navigate(`/t/${town.slug}`);

@@ -12,18 +12,18 @@ export function SavedPage() {
 
   const handleAddAllToCart = () => {
     const first = savedItems[0];
-    if (!first || !activeTown) {
+    if (!first) {
       return;
     }
 
     const shopMeta = {
       id: first.shopId,
-      townId: activeTown.id,
+      townId: activeTown?.id ?? 'a1000000-0000-4000-8000-000000000004',
       name: first.shopName,
       slug: first.shopSlug,
       minOrderPaise: 0,
-      deliveryFeePaise: activeTown.default_delivery_fee_paise,
-      freeDeliveryAbovePaise: activeTown.free_delivery_above_paise,
+      deliveryFeePaise: activeTown?.default_delivery_fee_paise ?? 2000,
+      freeDeliveryAbovePaise: activeTown?.free_delivery_above_paise ?? 0,
       phoneWhatsapp: '',
       upiId: null,
     };

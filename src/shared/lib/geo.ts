@@ -129,7 +129,7 @@ export async function searchAddressSuggestions(
   }
 
   try {
-    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=${limit}`;
+    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=16.4978&lon=77.5108&limit=${limit}&lang=en`;
     const res = await fetch(photonUrl, { signal: AbortSignal.timeout(6000) });
     if (res.ok) {
       const json = (await res.json()) as {
@@ -142,6 +142,7 @@ export async function searchAddressSuggestions(
             town?: string;
             state?: string;
             postcode?: string;
+            countrycode?: string;
           };
         }>;
       };
@@ -153,6 +154,8 @@ export async function searchAddressSuggestions(
         const lat = Number(coords[1]);
         if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) continue;
         const p = f.properties ?? {};
+        if (p.countrycode && p.countrycode.toUpperCase() !== 'IN') continue;
+        if (lat < 6 || lat > 38 || lng < 68 || lng > 98) continue;
         const locality = p.city ?? p.town ?? p.state;
         const label = [p.name, p.street, locality, p.postcode].filter(Boolean).join(', ');
         if (!label) continue;

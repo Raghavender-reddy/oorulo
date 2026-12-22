@@ -328,14 +328,10 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       if (saved) {
         setActiveWorkspace(saved.mode);
         setVisibleNavPages(saved.pages);
-        // Every fresh sign in by a multi-role person asks which screen to open.
-        if (freshLogin && nextCaps.hasMultipleRoles) {
-          setWorkspaceModalOpen(true);
-        }
       } else {
         setActiveWorkspace('buyer');
         setVisibleNavPages(computeDefaultVisiblePages(nextCaps));
-        if (nextCaps.hasMultipleRoles) {
+        if (freshLogin && nextCaps.hasMultipleRoles) {
           setWorkspaceModalOpen(true);
         }
       }
@@ -364,10 +360,11 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       }
     });
 
-    const { data: sub } = client.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: sub } = client.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
       if (nextSession?.user) {
-        const freshLogin = knownUserRef.current !== nextSession.user.id;
+        const freshLogin =
+          event === 'SIGNED_IN' && knownUserRef.current !== nextSession.user.id;
         knownUserRef.current = nextSession.user.id;
         void fetchUserContext(nextSession.user.id, freshLogin);
       } else {

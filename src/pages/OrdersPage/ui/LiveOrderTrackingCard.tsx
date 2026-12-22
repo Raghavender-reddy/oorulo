@@ -124,6 +124,23 @@ export function LiveOrderTrackingCard({
   const [rider, setRider] = useState<RiderInfo | null>(null);
   const [lostAfter, setLostAfter] = useState(DEFAULT_LOST_AFTER_SECONDS);
   const [now, setNow] = useState(() => Date.now());
+  const [copiedShare, setCopiedShare] = useState(false);
+
+  const handleShare = async () => {
+    const num = order?.order_number ?? 'Order';
+    const summary = `Mana Oori Order #${num} · ${formatPaiseToInr(order?.total_paise ?? 0)}`;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title: `Order #${num}`, text: summary, url: window.location.href });
+        return;
+      }
+      await navigator.clipboard?.writeText(`${summary} — ${window.location.href}`);
+      setCopiedShare(true);
+      window.setTimeout(() => setCopiedShare(false), 2000);
+    } catch {
+      // Cancelled share or clipboard denied
+    }
+  };
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 15_000);
@@ -481,15 +498,15 @@ export function LiveOrderTrackingCard({
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            onClick={() => void navigator.clipboard?.writeText(window.location.href)}
+            onClick={() => void handleShare()}
             className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white py-2.5 text-xs font-extrabold text-ink"
           >
             <Share2 className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
-            Share
+            {copiedShare ? 'Copied!' : 'Share'}
           </button>
           <button
             type="button"
-            onClick={onOpenChat}
+            onClick={() => navigate(`/support?order=${encodeURIComponent(orderNumber)}`)}
             className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white py-2.5 text-xs font-extrabold text-ink"
           >
             <HelpCircle className="h-3.5 w-3.5 text-brand" aria-hidden="true" />

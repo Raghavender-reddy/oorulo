@@ -228,9 +228,9 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
       <ScreenHeader
         title="My addresses"
         subtitle={`${addresses.length} saved`}
-        onBack={() => navigate(backToCheckout ? `/t/${town.slug}/cart` : `/t/${town.slug}`)}
+        onBack={() => navigate(backToCheckout ? `/t/${town.slug}/cart` : '/profile')}
       />
-      <div className="space-y-3 px-4 py-4 md:mt-4 md:space-y-5 md:px-0 md:py-0">
+      <div className="space-y-3 px-4 py-4 pb-28 md:mt-4 md:space-y-5 md:px-0 md:py-0">
         {message ? <p role="status" className="m-0 rounded-[14px] border border-success/40 bg-success-bg px-3 py-2 text-[12px] font-bold text-success">{message}</p> : null}
 
         <div className="space-y-3 md:grid md:grid-cols-2 md:gap-4 md:space-y-0">
@@ -293,6 +293,7 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
               <input value={landmark} onChange={(e) => setLandmark(e.target.value)} placeholder="Landmark (optional)" aria-label="Landmark" className={inputClass} />
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder={forOther ? 'Receiver name' : 'Your name'} aria-label={forOther ? 'Receiver name' : 'Your name'} className={inputClass} />
               <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder={forOther ? 'Receiver phone' : 'Your phone'} aria-label={forOther ? 'Receiver phone' : 'Your phone'} className={inputClass} />
+              {error ? <p role="alert" className="m-0 rounded-xl border border-error/40 bg-error-bg px-3 py-2 text-[12px] font-bold text-error">{error}</p> : null}
               <PrimaryButton type="submit" disabled={busy || pinStatus === 'far'}>{busy ? 'Saving…' : editingId ? 'Save changes' : 'Save address'}</PrimaryButton>
               {addresses.length > 0 ? (
                 <button type="button" onClick={() => { setAdding(false); setEditingId(null); resetForm(); }} className="w-full py-2 text-[12px] font-bold text-muted">Cancel</button>

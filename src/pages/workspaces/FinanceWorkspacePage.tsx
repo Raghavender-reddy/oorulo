@@ -19,6 +19,7 @@ interface PaymentRow {
   readonly amount_paise: number;
   readonly status: string;
   readonly created_at: string;
+  readonly order?: { readonly order_number?: string | null } | null;
 }
 
 interface RefundRow {
@@ -67,11 +68,11 @@ export function FinanceWorkspacePage() {
     queryFn: async () => {
       const { data, error } = await client
         .from('payments')
-        .select('id, order_id, method, amount_paise, status, created_at')
+        .select('id, order_id, method, amount_paise, status, created_at, order:orders(order_number)')
         .order('created_at', { ascending: false })
         .limit(50);
       if (error) throw error;
-      return (data ?? []) as PaymentRow[];
+      return (data ?? []) as unknown as PaymentRow[];
     },
   });
 
@@ -306,7 +307,9 @@ export function FinanceWorkspacePage() {
                   <p className="font-extrabold text-ink">
                     {formatPaiseToInr(p.amount_paise)} • {p.method}
                   </p>
-                  <p className="text-[11px] text-muted">Order #{p.order_id.slice(0, 8)}</p>
+                  <p className="text-[11px] text-muted">
+                    Order #{p.order?.order_number ?? p.order_id.slice(0, 8)}
+                  </p>
                 </div>
                 <span className="rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold text-brand">
                   {p.status}

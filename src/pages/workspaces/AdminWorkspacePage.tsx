@@ -303,11 +303,12 @@ export function AdminWorkspacePage() {
   const [bannerImage, setBannerImage] = useState('');
   const [bannerLink, setBannerLink] = useState('');
   const [reportFrom, setReportFrom] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 30);
-    return d.toISOString().slice(0, 10);
+    const to = todayIst();
+    return new Date(new Date(`${to}T00:00:00Z`).getTime() - 29 * 86400000)
+      .toISOString()
+      .slice(0, 10);
   });
-  const [reportTo, setReportTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [reportTo, setReportTo] = useState(() => todayIst());
 
   const brandsQuery = useQuery({
     queryKey: ['admin-ws', 'brands'],
@@ -1150,12 +1151,15 @@ export function AdminWorkspacePage() {
 
   const saveRadiusConfig = async (e: FormEvent) => {
     e.preventDefault();
-    const radius = Math.max(1000, Number.parseInt(serviceRadiusMeters, 10) || 10000);
-    const { error } = await client.from('platform_settings').upsert({
-      key: 'default_serviceability_radius_meters',
-      value: radius,
-      updated_by: user.id,
-    });
+    const radius = Math.max(1000, Number.parseInt(serviceRadiusMeters, 10) || 5000);
+    const { error } = await client.from('platform_settings').upsert([
+      { key: 'default_serviceability_radius_meters', value: radius, updated_by: user.id },
+      { key: 'service_radius_meters', value: radius, updated_by: user.id },
+    ]);
+    if (!error) {
+      invalidatePlatformConfigCache();
+      void queryClient.invalidateQueries({ queryKey: ['admin-rules'] });
+    }
     setFeedback(error ? error.message : `Default PostGIS serviceability radius updated to ${radius}m.`);
   };
 
@@ -2601,6 +2605,8 @@ export function AdminWorkspacePage() {
                     const to = todayIst();
                     setReportTo(to);
                     setReportFrom(new Date(new Date(`${to}T00:00:00Z`).getTime() - back * 86400000).toISOString().slice(0, 10));
+                    void reportQuery.refetch();
+                    void dailyQuery.refetch();
                   }}
                   className="rounded-lg bg-tint px-3 py-1.5 text-[11px] font-bold text-brand"
                 >

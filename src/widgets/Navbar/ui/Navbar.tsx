@@ -49,9 +49,15 @@ export function Navbar({ discoveryMode = false }: NavbarProps = {}) {
 
   const isFood =
     location.pathname.startsWith('/restaurant/') || (onTownRoute && viewParam === 'food');
-  const isOrders = location.pathname.startsWith('/orders');
+  const isOrders = location.pathname === '/orders' || location.pathname.startsWith('/orders/');
   const isCart = location.pathname === '/cart';
-  const isHome = onTownRoute && !isFood;
+  const isProfile =
+    location.pathname === '/profile' || location.pathname.includes('/addresses');
+  const isHome =
+    onTownRoute &&
+    !isFood &&
+    !location.pathname.includes('/addresses') &&
+    !location.pathname.includes('/address');
   const isSeller =
     location.pathname.startsWith('/seller') || location.pathname.startsWith('/restaurant');
   const isAdmin = location.pathname.startsWith('/town-admin');
@@ -82,6 +88,7 @@ export function Navbar({ discoveryMode = false }: NavbarProps = {}) {
       badge: totals.itemCount > 0 ? totals.itemCount : undefined,
       to: '/cart',
     },
+    { key: 'profile', label: 'Profile', icon: User, active: isProfile, to: '/profile' },
     ...(showSellerTab
       ? [{ key: 'seller', label: 'Restaurant', icon: Store, active: isSeller, to: '/restaurant' }]
       : []),

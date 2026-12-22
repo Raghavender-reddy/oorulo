@@ -65,9 +65,15 @@ function BottomNavBar() {
   const isFood =
     location.pathname.startsWith('/restaurant/') ||
     (onTownRoute && viewParam === 'food');
-  const isOrders = location.pathname.startsWith('/orders');
+  const isOrders = location.pathname === '/orders' || location.pathname.startsWith('/orders/');
   const isCart = location.pathname === '/cart';
-  const isHome = onTownRoute && !isFood;
+  const isProfile =
+    location.pathname === '/profile' || location.pathname.includes('/addresses');
+  const isHome =
+    onTownRoute &&
+    !isFood &&
+    !location.pathname.includes('/addresses') &&
+    !location.pathname.includes('/address');
   const isSeller = location.pathname.startsWith('/seller') || location.pathname.startsWith('/restaurant');
   const isAdmin = location.pathname.startsWith('/town-admin');
 
@@ -96,13 +102,20 @@ function BottomNavBar() {
     {
       key: 'cart',
       label: 'Cart',
-      icon: <ShoppingBag className="h-5 w-5" aria-hidden="true" />,
+      icon: ShoppingBag,
       active: isCart,
       badge:
         totals.itemCount > 0
           ? `${totals.itemCount} ${totals.itemCount === 1 ? 'item' : 'items'}`
           : undefined,
       onClick: () => navigate('/cart'),
+    },
+    {
+      key: 'profile',
+      label: 'Profile',
+      icon: <User className="h-5 w-5" aria-hidden="true" />,
+      active: isProfile,
+      onClick: () => navigate('/profile'),
     },
   ];
 
@@ -214,8 +227,11 @@ export function AppRouter() {
             <Route path="/support-desk" element={<SupportDeskPage />} />
             <Route path="/finance" element={<FinanceWorkspacePage />} />
             <Route path="/support" element={<SupportPage />} />
+            <Route path="/help" element={<SupportPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/legal" element={<LegalPage />} />
+            <Route path="/privacy" element={<LegalPage />} />
+            <Route path="/terms" element={<LegalPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/welcome" element={<WelcomePage />} />
             <Route path="/login" element={<LoginPage />} />
@@ -224,7 +240,24 @@ export function AppRouter() {
               path="/ui-kit"
               element={import.meta.env.DEV || isSuperAdmin ? <UiKitPage /> : <Navigate to="/" replace />}
             />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route
+              path="*"
+              element={
+                <div className="mx-auto max-w-md space-y-4 px-4 py-16 text-center">
+                  <h1 className="text-2xl font-extrabold text-ink">Page not found</h1>
+                  <p className="text-sm text-muted">
+                    The page you are looking for does not exist or may have moved.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => window.location.assign('/')}
+                    className="inline-flex h-11 items-center justify-center rounded-xl bg-brand px-5 text-xs font-extrabold text-white"
+                  >
+                    Go to Home
+                  </button>
+                </div>
+              }
+            />
           </Routes>
         </SafeAreaShell>
       )}
