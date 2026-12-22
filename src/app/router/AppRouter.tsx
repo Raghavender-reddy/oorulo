@@ -5,6 +5,7 @@ import {
   ShoppingBag,
   Store,
   Truck,
+  User,
   UtensilsCrossed,
 } from 'lucide-react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -102,7 +103,7 @@ function BottomNavBar() {
     {
       key: 'cart',
       label: 'Cart',
-      icon: ShoppingBag,
+      icon: <ShoppingBag className="h-5 w-5" aria-hidden="true" />,
       active: isCart,
       badge:
         totals.itemCount > 0

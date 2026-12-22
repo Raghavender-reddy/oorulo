@@ -117,6 +117,14 @@ export function CartScreen({ town }: { readonly town: Town }) {
             </div>
           ) : null}
 
+          {freeDeliveryThreshold > 0 ? (
+            <div className="rounded-[14px] bg-tint px-3 py-2 text-center text-[12px] font-bold text-brand">
+              {totals.deliveryFeePaise === 0
+                ? 'You unlocked FREE Delivery on this order!'
+                : `Add ${formatPaiseToInr(Math.max(0, freeDeliveryThreshold - totals.subtotalPaise))} more to unlock FREE Delivery`}
+            </div>
+          ) : null}
+
           <div
             className={
               grocery.length > 0 && food.length > 0
