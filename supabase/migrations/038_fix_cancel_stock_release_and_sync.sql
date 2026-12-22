@@ -1,6 +1,40 @@
 -- 038: Atomically release reserved stock on order cancellation & keep order status
 -- synced across Customer (/orders), Admin (/admin), and Delivery (/delivery).
 
+-- 0. Ensure release_stock_reservation_atomic exists (self-contained).
+CREATE OR REPLACE FUNCTION public.release_stock_reservation_atomic(p_reservation_id UUID)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_res public.inventory_reservations%ROWTYPE;
+  v_inv public.inventory%ROWTYPE;
+BEGIN
+  SELECT * INTO v_res FROM public.inventory_reservations WHERE id = p_reservation_id FOR UPDATE;
+  IF NOT FOUND OR v_res.status <> 'ACTIVE' THEN RETURN; END IF;
+
+  SELECT * INTO v_inv
+  FROM public.inventory
+  WHERE warehouse_id = v_res.warehouse_id AND variant_id = v_res.variant_id
+  FOR UPDATE;
+
+  UPDATE public.inventory
+  SET reserved_qty = GREATEST(0, reserved_qty - v_res.qty), updated_at = now()
+  WHERE id = v_inv.id;
+
+  UPDATE public.inventory_reservations SET status = 'RELEASED' WHERE id = v_res.id;
+
+  INSERT INTO public.stock_movements (
+    warehouse_id, variant_id, movement_type, qty_delta, previous_qty, new_qty, reason, reference_id, updated_by
+  ) VALUES (
+    v_res.warehouse_id, v_res.variant_id, 'RELEASE', v_res.qty, v_inv.available_qty, v_inv.available_qty + v_res.qty,
+    'Reservation released', COALESCE(v_res.order_id::text, v_res.id::text), auth.uid()
+  );
+END;
+$$;
+
 -- 1. Trigger: when an order transitions to CANCELLED (via customer cancel,
 --    admin reject, or any RPC), release all ACTIVE inventory reservations
 --    and cancel any non-terminal fulfillment legs.
