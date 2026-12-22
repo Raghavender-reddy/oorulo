@@ -1,4 +1,5 @@
 import { LocateFixed, MapPin, Search } from 'lucide-react';
+import type { Map as LeafletMap } from 'leaflet';
 import { useEffect, useRef, useState } from 'react';
 import {
   reverseGeocodeCoords,
@@ -18,6 +19,9 @@ export interface LocationPickerMapProps {
 
 export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps) {
   const mapElRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<LeafletMap | null>(null);
+  const pinRef = useRef({ lat, lng });
+  pinRef.current = { lat, lng };
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -79,32 +83,32 @@ export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps
         return;
       }
 
-      const map = L.map(mapElRef.current).setView([lat, lng], 14);
+      // The pin stays fixed in the middle of the map; the customer drags the map under it.
+      const start = pinRef.current;
+      const map = L.map(mapElRef.current).setView([start.lat, start.lng], 17);
+      mapRef.current = map;
       map.attributionControl?.setPrefix(false);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OSM',
         maxZoom: 19,
       }).addTo(map);
 
-      const marker = L.circleMarker([lat, lng], {
-        radius: 10,
-        color: '#FFFFFF',
-        fillColor: '#006D6F',
-        fillOpacity: 1,
-        weight: 3,
-      }).addTo(map);
-
       // Ensure responsive resize recalculates tile bounds cleanly
       setTimeout(() => map.invalidateSize(), 150);
 
-      map.on('click', (ev: { latlng: { lat: number; lng: number } }) => {
-        const nextLat = Number(ev.latlng.lat.toFixed(6));
-        const nextLng = Number(ev.latlng.lng.toFixed(6));
-        marker.setLatLng([nextLat, nextLng]);
+      map.on('moveend', () => {
+        const c = map.getCenter();
+        const nextLat = Number(c.lat.toFixed(6));
+        const nextLng = Number(c.lng.toFixed(6));
+        const cur = pinRef.current;
+        if (Math.abs(nextLat - cur.lat) < 0.00001 && Math.abs(nextLng - cur.lng) < 0.00001) {
+          return;
+        }
         void reverseGeocode(nextLat, nextLng);
       });
 
       cleanup = () => {
+        mapRef.current = null;
         map.remove();
       };
     })();
@@ -113,6 +117,18 @@ export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps
       cancelled = true;
       cleanup?.();
     };
+  }, []);
+
+  // When search or GPS changes the pin from outside, move the map to it.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) {
+      return;
+    }
+    const c = map.getCenter();
+    if (Math.abs(c.lat - lat) > 0.00001 || Math.abs(c.lng - lng) > 0.00001) {
+      map.setView([lat, lng], Math.max(map.getZoom(), 17));
+    }
   }, [lat, lng]);
 
   const handleUseCurrentGps = () => {
@@ -151,13 +167,13 @@ export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps
               void handleAddressSearch();
             }
           }}
-          placeholder="Search street, landmark, or PIN code (Photon / OSM)"
-          className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-1.5 text-xs focus:border-brand focus:outline-none"
+          placeholder="Search street, landmark or PIN code"
+          className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2.5 text-sm focus:border-brand focus:outline-none"
         />
         <button
           type="button"
           onClick={() => void handleAddressSearch()}
-          className="inline-flex items-center gap-1 rounded-xl bg-ink px-3 py-1.5 text-xs font-bold text-white hover:bg-ink"
+          className="inline-flex items-center gap-1 rounded-xl bg-ink px-4 py-2.5 text-sm font-bold text-white"
         >
           <Search className="h-3.5 w-3.5" />
           Find
@@ -180,27 +196,30 @@ export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps
         </div>
       ) : null}
 
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-ink">
-          Pin Location ({lat.toFixed(4)}, {lng.toFixed(4)})
-        </span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[13px] font-bold text-ink">Drag the map to put the pin on your house</span>
         <button
           type="button"
           onClick={handleUseCurrentGps}
-          className="inline-flex items-center gap-1 rounded-lg border border-line bg-tint px-2.5 py-1 text-[11px] font-semibold text-brand hover:bg-tint"
+          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-brand bg-white px-2.5 py-1.5 text-[12px] font-bold text-brand"
         >
-          <LocateFixed className="h-3 w-3" />
-          Use Current GPS
+          <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
+          My location
         </button>
       </div>
-      <div
-        ref={mapElRef}
-        className="h-52 w-full overflow-hidden rounded-xl border border-line bg-tint"
-      />
-      <p className="text-[11px] text-muted">
+      <div className="relative isolate">
+        <div
+          ref={mapElRef}
+          className="h-[52vh] max-h-[480px] min-h-[320px] w-full overflow-hidden rounded-xl border border-line bg-tint"
+        />
+        <div className="pointer-events-none absolute top-1/2 left-1/2 z-[1000] -translate-x-1/2 -translate-y-full">
+          <MapPin className="h-10 w-10 fill-brand text-white drop-shadow-md" aria-hidden="true" />
+        </div>
+      </div>
+      <p className="text-[12px] text-muted">
         {isGeocoding
-          ? 'Looking up street address via OpenStreetMap / Photon...'
-          : geoMessage ?? 'Search above or tap anywhere on the map to set verified coordinates.'}
+          ? 'Finding the address...'
+          : geoMessage ?? 'Zoom in with + and drag the map until the pin is exactly on your house.'}
       </p>
     </div>
   );
