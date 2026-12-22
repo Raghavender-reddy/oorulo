@@ -38,7 +38,6 @@ import { InventoryWorkspacePage } from '@/pages/workspaces/InventoryWorkspacePag
 import { QaWorkspacePage } from '@/pages/workspaces/QaWorkspacePage';
 import { SupportDeskPage } from '@/pages/workspaces/SupportDeskPage';
 import { WarehouseWorkspacePage } from '@/pages/workspaces/WarehouseWorkspacePage';
-import { formatPaiseToInr } from '@/shared/lib/format';
 import { SafeAreaShell } from '@/shared/ui/SafeAreaShell';
 import { Toaster } from '@/shared/ui/Toaster';
 import { BottomNav, type BottomNavItem } from '@/shared/ui/manaOoriKit';
@@ -101,7 +100,7 @@ function BottomNavBar() {
       active: isCart,
       badge:
         totals.itemCount > 0
-          ? `${totals.itemCount} ${totals.itemCount === 1 ? 'item' : 'items'} · ${formatPaiseToInr(totals.subtotalPaise)}`
+          ? `${totals.itemCount} ${totals.itemCount === 1 ? 'item' : 'items'}`
           : undefined,
       onClick: () => navigate('/cart'),
     },

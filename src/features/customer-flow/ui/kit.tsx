@@ -347,18 +347,21 @@ export function CartSummaryBar() {
   }
 
   return (
-    <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 px-3 pb-2">
-      <Link
-        to="/cart"
-        className="flex items-center justify-between rounded-[18px] bg-cta px-4 py-2.5 text-[14px] font-extrabold text-white"
-      >
-        <span>
-          {totals.itemCount} {totals.itemCount === 1 ? 'item' : 'items'} ·{' '}
-          {formatPaiseToInr(totals.subtotalPaise)}
-        </span>
-        <span>View cart →</span>
-      </Link>
-    </div>
+    <>
+      {/* Keeps the last rows of the page visible above the fixed bar. */}
+      <div aria-hidden="true" className="h-16" />
+      <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 mx-auto w-full max-w-4xl px-3 pb-2">
+        <Link
+          to="/cart"
+          className="flex items-center justify-between rounded-[18px] bg-cta px-4 py-3 text-[14px] font-extrabold text-white shadow-lg"
+        >
+          <span>
+            {totals.itemCount} {totals.itemCount === 1 ? 'item' : 'items'} added
+          </span>
+          <span>View cart →</span>
+        </Link>
+      </div>
+    </>
   );
 }
 
