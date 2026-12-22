@@ -3,7 +3,10 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient } from '@/shared/lib/supabase';
-import { rpcProblem, rupeesToPaise } from './ops';
+import { BTN_CANCEL, BTN_DANGER, BTN_SECONDARY, BTN_SUBMIT } from '@/shared/ui/buttonStyles';
+import { confirmDialog } from '@/shared/ui/ConfirmDialog';
+import { passwordLooksValid, phoneLooksValid, rpcProblem, rupeesToPaise } from './ops';
+import { CredentialsCard, Notice, PasswordInput } from './StaffPanels';
 
 interface RestaurantRow {
   readonly id: string;
@@ -13,6 +16,7 @@ interface RestaurantRow {
   readonly is_open: boolean;
   readonly is_verified: boolean;
   readonly dish_count: number;
+  readonly owner_id: string;
 }
 
 interface DishRow {
@@ -29,6 +33,18 @@ export function RestaurantsPanel({ townId }: { readonly townId: string | null })
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [created, setCreated] = useState<{ phone: string; password: string } | null>(null);
+  const [panel, setPanel] = useState<{ id: string; mode: 'edit' | 'password' } | null>(null);
+  const [fName, setFName] = useState('');
+  const [fPhone, setFPhone] = useState('');
+  const [fAddress, setFAddress] = useState('');
+  const [fPassword, setFPassword] = useState('');
+  const [oName, setOName] = useState('');
+  const [oPhone, setOPhone] = useState('');
+  const [oPassword, setOPassword] = useState('');
+  const [rName, setRName] = useState('');
+  const [rAddress, setRAddress] = useState('');
 
   const listQuery = useQuery({
     queryKey: ['admin-restaurants', townId],
@@ -45,10 +61,89 @@ export function RestaurantsPanel({ townId }: { readonly townId: string | null })
     void queryClient.invalidateQueries({ queryKey: ['admin-restaurants'] });
   };
 
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ['admin-restaurants'] });
+
+  const createRestaurant = async (e: FormEvent) => {
+    e.preventDefault();
+    setMessage(null);
+    setCreated(null);
+    if (!townId) return void setError('Pick a town first.');
+    if (rName.trim().length < 2 || rAddress.trim().length < 3) return void setError('Enter the restaurant name and address.');
+    if (oName.trim().length < 2) return void setError('Enter the owner name.');
+    if (!phoneLooksValid(oPhone)) return void setError('Enter the owner 10 digit phone number.');
+    if (!passwordLooksValid(oPassword)) return void setError('Password must be at least 6 characters.');
+    const { error: err } = await client.rpc('admin_create_restaurant', {
+      p_owner_phone: oPhone,
+      p_owner_name: oName.trim(),
+      p_password: oPassword,
+      p_name: rName.trim(),
+      p_address: rAddress.trim(),
+      p_town_id: townId,
+    });
+    if (err) return void setError(rpcProblem(err));
+    setError(null);
+    setCreated({ phone: oPhone.replace(/\D/g, '').slice(-10), password: oPassword });
+    setRName('');
+    setRAddress('');
+    setOName('');
+    setOPhone('');
+    setOPassword('');
+    refresh();
+  };
+
+  const saveEdit = async (r: RestaurantRow) => {
+    const { error: err } = await client.rpc('admin_update_restaurant', {
+      p_shop: r.id,
+      p_name: fName,
+      p_phone: fPhone,
+      p_address: fAddress,
+    });
+    if (err) return void setError(rpcProblem(err));
+    setError(null);
+    setPanel(null);
+    setMessage('Restaurant updated.');
+    refresh();
+  };
+
+  const resetOwnerPassword = async (r: RestaurantRow) => {
+    if (!passwordLooksValid(fPassword)) return void setError('Password must be at least 6 characters.');
+    const { error: err } = await client.rpc('admin_reset_password', { p_user_id: r.owner_id, p_password: fPassword });
+    if (err) return void setError(rpcProblem(err));
+    setError(null);
+    setCreated({ phone: r.phone ?? '', password: fPassword });
+    setPanel(null);
+    setFPassword('');
+  };
+
+  const removeRestaurant = async (r: RestaurantRow) => {
+    const ok = await confirmDialog({
+      title: `Delete ${r.name}?`,
+      message: 'It disappears for customers. Past orders stay in the records.',
+      danger: true,
+    });
+    if (!ok) return;
+    const { error: err } = await client.rpc('admin_delete_restaurant', { p_shop: r.id });
+    if (err) return void setError(rpcProblem(err));
+    setError(null);
+    setMessage(`${r.name} deleted.`);
+    refresh();
+  };
+
   const rows = listQuery.data ?? [];
   return (
     <section aria-label="Restaurants" className="space-y-3 text-xs">
-      {error ? <p role="alert" className="m-0 rounded-xl bg-error-bg px-3 py-2 font-bold text-error">{error}</p> : null}
+      <Notice message={message} error={error} />
+      {created ? <CredentialsCard phone={created.phone} password={created.password} onClose={() => setCreated(null)} /> : null}
+      <form onSubmit={(e) => void createRestaurant(e)} className="space-y-2 rounded-2xl border border-line bg-white p-4">
+        <h2 className="m-0 text-sm font-extrabold text-ink">Add a restaurant</h2>
+        <p className="m-0 text-muted">Creates the owner login (phone and password) and the restaurant. The owner then manages the menu from the Restaurant tab.</p>
+        <input value={rName} onChange={(e) => setRName(e.target.value)} placeholder="Restaurant name" aria-label="Restaurant name" className="w-full rounded-xl border border-line px-3 py-2" />
+        <input value={rAddress} onChange={(e) => setRAddress(e.target.value)} placeholder="Restaurant address" aria-label="Restaurant address" className="w-full rounded-xl border border-line px-3 py-2" />
+        <input value={oName} onChange={(e) => setOName(e.target.value)} placeholder="Owner name" aria-label="Owner name" className="w-full rounded-xl border border-line px-3 py-2" />
+        <input value={oPhone} onChange={(e) => setOPhone(e.target.value)} inputMode="tel" placeholder="Owner phone number" aria-label="Owner phone" className="w-full rounded-xl border border-line px-3 py-2" />
+        <PasswordInput value={oPassword} onChange={setOPassword} label="Owner password" />
+        <button type="submit" className={`rounded-xl px-4 py-2 font-bold ${BTN_SUBMIT}`}>Create restaurant</button>
+      </form>
       {listQuery.error ? <p role="alert" className="m-0 font-bold text-error">Could not load restaurants.</p> : null}
       {rows.length === 0 && !listQuery.isLoading ? <p className="m-0 font-bold text-muted">No restaurants yet.</p> : null}
       {rows.map((r) => (
@@ -63,6 +158,9 @@ export function RestaurantsPanel({ townId }: { readonly townId: string | null })
             </button>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => { setPanel({ id: r.id, mode: 'edit' }); setFName(r.name); setFPhone(r.phone ?? ''); setFAddress(r.address_line ?? ''); }} className={`rounded-lg px-2.5 py-1 font-bold ${BTN_SECONDARY}`}>Edit</button>
+            <button type="button" onClick={() => { setPanel({ id: r.id, mode: 'password' }); setFPassword(''); }} className={`rounded-lg px-2.5 py-1 font-bold ${BTN_SECONDARY}`}>Reset password</button>
+            <button type="button" onClick={() => void removeRestaurant(r)} className={`rounded-lg px-2.5 py-1 font-bold ${BTN_DANGER}`}>Delete</button>
             <Link to={`/restaurant?shop=${r.id}`} className="rounded-lg bg-brand px-2.5 py-1 font-bold text-white">Manage as restaurant</Link>
             <button type="button" onClick={() => void setFlags(r, !r.is_open, r.is_verified)} className={`rounded-lg px-2.5 py-1 font-bold ${r.is_open ? 'bg-success-bg text-success border border-success/40' : 'bg-error-bg text-error border border-error/40'}`}>
               {r.is_open ? 'Open' : 'Closed'}
@@ -71,6 +169,25 @@ export function RestaurantsPanel({ townId }: { readonly townId: string | null })
               {r.is_verified ? 'Verified' : 'Not verified'}
             </button>
           </div>
+          {panel?.id === r.id ? (
+            <div className="space-y-1.5 rounded-lg bg-tint p-2.5">
+              {panel.mode === 'edit' ? (
+                <>
+                  <input value={fName} onChange={(e) => setFName(e.target.value)} aria-label="Restaurant name" className="w-full rounded-xl border border-line bg-white px-3 py-2" />
+                  <input value={fPhone} onChange={(e) => setFPhone(e.target.value)} aria-label="Restaurant phone" className="w-full rounded-xl border border-line bg-white px-3 py-2" />
+                  <input value={fAddress} onChange={(e) => setFAddress(e.target.value)} aria-label="Restaurant address" className="w-full rounded-xl border border-line bg-white px-3 py-2" />
+                </>
+              ) : (
+                <PasswordInput value={fPassword} onChange={setFPassword} label="New owner password" />
+              )}
+              <div className="flex gap-2">
+                <button type="button" onClick={() => void (panel.mode === 'edit' ? saveEdit(r) : resetOwnerPassword(r))} className={`rounded-lg px-3 py-1.5 font-bold ${BTN_SUBMIT}`}>
+                  {panel.mode === 'edit' ? 'Save' : 'Set password'}
+                </button>
+                <button type="button" onClick={() => setPanel(null)} className={`rounded-lg px-3 py-1.5 font-bold ${BTN_CANCEL}`}>Cancel</button>
+              </div>
+            </div>
+          ) : null}
           {selected === r.id ? <MenuEditor shopId={r.id} /> : null}
         </div>
       ))}

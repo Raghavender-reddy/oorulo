@@ -5,12 +5,10 @@ import { getSupabaseClient } from '@/shared/lib/supabase';
 import {
   cashTotals,
   checkRefund,
-  contactLooksValid,
   rpcProblem,
   rupeesToPaise,
   todayIst,
   type CashRow,
-  type RiderRow,
   type TicketRow,
 } from './ops';
 
@@ -20,149 +18,6 @@ function Notice({ message, error }: { readonly message: string | null; readonly 
       {message ? <p role="status" className="m-0 rounded-xl border border-success/40 bg-success-bg px-3 py-2 text-xs font-bold text-success">{message}</p> : null}
       {error ? <p role="alert" className="m-0 rounded-xl border border-error/40 bg-error-bg px-3 py-2 text-xs font-bold text-error">{error}</p> : null}
     </>
-  );
-}
-
-/** Rider list, add by email or phone, block with a reason. Blocking keeps all history. */
-export function RidersPanel({ townId }: { readonly townId: string | null }) {
-  const client = getSupabaseClient();
-  const queryClient = useQueryClient();
-  const [contact, setContact] = useState('');
-  const [vehicle, setVehicle] = useState('BIKE');
-  const [plate, setPlate] = useState('');
-  const [blocking, setBlocking] = useState<string | null>(null);
-  const [reason, setReason] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const ridersQuery = useQuery({
-    queryKey: ['admin-riders'],
-    queryFn: async () => {
-      const { data, error: err } = await client.rpc('admin_riders');
-      if (err) throw err;
-      return (data ?? []) as RiderRow[];
-    },
-  });
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: ['admin-riders'] });
-
-  const add = async (e: FormEvent) => {
-    e.preventDefault();
-    setMessage(null);
-    if (!contactLooksValid(contact)) {
-      setError('Enter a valid email or a 10 digit phone number.');
-      return;
-    }
-    const { data: riderId, error: err } = await client.rpc('admin_add_rider', {
-      p_contact: contact.trim(),
-      p_vehicle_type: vehicle,
-      p_vehicle_number: plate.trim() || null,
-      p_town_id: townId,
-    });
-    if (err) {
-      setError(rpcProblem(err));
-      return;
-    }
-    setError(null);
-    setMessage(
-      riderId
-        ? 'Rider added.'
-        : 'Invite saved. This person becomes a rider as soon as they sign in to the app with this email or phone.',
-    );
-    setContact('');
-    setPlate('');
-    refresh();
-    void queryClient.invalidateQueries({ queryKey: ['admin-rider-invites'] });
-  };
-
-  const setBlocked = async (r: RiderRow, blocked: boolean) => {
-    if (blocked && !reason.trim()) {
-      setError('Give a reason for blocking.');
-      return;
-    }
-    const { data: released, error: err } = await client.rpc('admin_set_rider_blocked', {
-      p_partner_id: r.id,
-      p_blocked: blocked,
-      p_reason: blocked ? reason.trim() : null,
-    });
-    if (err) {
-      setError(rpcProblem(err));
-      return;
-    }
-    setError(null);
-    setBlocking(null);
-    setReason('');
-    const n = typeof released === 'number' ? released : 0;
-    setMessage(
-      blocked
-        ? `${r.name} is blocked. ${n > 0 ? `${n} run(s) not yet started were taken back, so give those orders to another rider (see Problems/alerts). ` : ''}Past deliveries stay.`
-        : `${r.name} can get deliveries again.`,
-    );
-    refresh();
-  };
-
-  const invitesQuery = useQuery({
-    queryKey: ['admin-rider-invites'],
-    queryFn: async () => {
-      const { data, error: err } = await client.rpc('admin_rider_invites');
-      if (err) throw err;
-      return (data ?? []) as { id: string; contact: string; vehicle_type: string }[];
-    },
-  });
-  const invites = invitesQuery.data ?? [];
-  const riders = ridersQuery.data ?? [];
-  return (
-    <section aria-label="Riders" className="space-y-3 text-xs">
-      <Notice message={message} error={error ?? (ridersQuery.error ? 'Could not load riders.' : null)} />
-      <form onSubmit={(e) => void add(e)} className="space-y-2 rounded-2xl border border-line bg-white p-4">
-        <h2 className="m-0 text-sm font-extrabold text-ink">Add a rider</h2>
-        <p className="m-0 text-muted">If they have not signed in yet, an invite is saved and they become a rider on first sign in.</p>
-        <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Email or phone number" aria-label="Rider email or phone" className="w-full rounded-xl border border-line px-3 py-2" />
-        <div className="grid grid-cols-2 gap-2">
-          <select value={vehicle} onChange={(e) => setVehicle(e.target.value)} aria-label="Vehicle" className="rounded-xl border border-line px-3 py-2">
-            {['BIKE', 'SCOOTER', 'EV_VAN', 'CYCLE'].map((v) => <option key={v} value={v}>{v.replace('_', ' ')}</option>)}
-          </select>
-          <input value={plate} onChange={(e) => setPlate(e.target.value)} placeholder="Vehicle number" aria-label="Vehicle number" className="rounded-xl border border-line px-3 py-2" />
-        </div>
-        <button type="submit" className="rounded-xl bg-cta px-4 py-2 font-bold text-white">Add rider</button>
-      </form>
-
-      {invites.length > 0 ? (
-        <div className="rounded-xl border border-dashed border-line bg-white p-3">
-          <p className="m-0 font-extrabold text-ink">Waiting to sign in</p>
-          {invites.map((i) => (
-            <p key={i.id} className="m-0 mt-1 text-muted">{i.contact} · {i.vehicle_type.replace('_', ' ')}</p>
-          ))}
-        </div>
-      ) : null}
-      {riders.length === 0 && !ridersQuery.isLoading ? <p className="m-0 font-bold text-muted">No riders yet.</p> : null}
-      {riders.map((r) => (
-        <div key={r.id} className="space-y-2 rounded-xl border border-line bg-white p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className={`m-0 truncate font-extrabold ${r.is_active ? 'text-ink' : 'text-muted line-through'}`}>{r.name}</p>
-              <p className="m-0 text-[10px] text-muted">
-                {r.phone ?? 'no phone'} · {r.vehicle_type}{r.vehicle_number ? ` ${r.vehicle_number}` : ''} · {r.open_runs} open
-              </p>
-              {r.blocked_reason ? <p className="m-0 text-[10px] font-bold text-error">Blocked: {r.blocked_reason}</p> : null}
-            </div>
-            {r.is_active ? (
-              <button type="button" onClick={() => { setBlocking(r.id); setReason(''); }} className="rounded-lg bg-error-bg px-2.5 py-1 font-bold text-error">Block</button>
-            ) : (
-              <button type="button" onClick={() => void setBlocked(r, false)} className="rounded-lg bg-tint px-2.5 py-1 font-bold text-brand">Unblock</button>
-            )}
-          </div>
-          {blocking === r.id ? (
-            <div role="dialog" aria-label={`Block ${r.name}`} className="space-y-1.5 rounded-lg bg-error-bg p-2.5">
-              <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason" aria-label="Block reason" className="w-full rounded-lg border border-line bg-white px-3 py-2" />
-              <div className="flex gap-2">
-                <button type="button" onClick={() => void setBlocked(r, true)} className="rounded-lg bg-error px-3 py-1.5 font-bold text-white">Block rider</button>
-                <button type="button" onClick={() => setBlocking(null)} className="rounded-lg bg-white px-3 py-1.5 font-bold text-ink">Cancel</button>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      ))}
-    </section>
   );
 }
 

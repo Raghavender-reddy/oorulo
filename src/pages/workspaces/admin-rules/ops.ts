@@ -8,6 +8,7 @@ export interface RiderRow {
   readonly is_available: boolean;
   readonly blocked_reason: string | null;
   readonly open_runs: number;
+  readonly user_id: string;
 }
 
 export interface CashRow {
@@ -80,4 +81,20 @@ export function rpcProblem(e: { message: string; code?: string }): string {
   if (e.code === '42501') return 'You do not have permission to do this.';
   const m = /(RIDER_NOT_FOUND|RIDER_EXISTS|REFUND_TOO_HIGH):\s*(.*)$/.exec(e.message);
   return m?.[2] ? m[2] : e.message;
+}
+
+/** Password the admin hands over: easy to read out loud (no 0/O, 1/l/I). */
+export function generatePassword(length = 8): string {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = new Uint32Array(length);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (n) => chars[n % chars.length]).join('');
+}
+
+export function phoneLooksValid(value: string): boolean {
+  return value.replace(/\D/g, '').length >= 10;
+}
+
+export function passwordLooksValid(value: string): boolean {
+  return value.length >= 6;
 }

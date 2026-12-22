@@ -3,6 +3,14 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { useAuth } from '../model/AuthProvider';
 
+/** A 10 digit phone number maps to the login email the admin tool created for that person. */
+export function staffLoginId(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.includes('@')) return trimmed;
+  const digits = trimmed.replace(/\D/g, '');
+  return digits.length >= 10 ? `${digits.slice(-10)}@staff.manaoori.app` : trimmed;
+}
+
 interface StaffSignInSheetProps {
   readonly initialMode: 'signin' | 'signup';
   readonly onClose: () => void;
@@ -49,7 +57,7 @@ export function StaffSignInSheet({ initialMode, onClose }: StaffSignInSheetProps
     setSubmitting(true);
 
     if (mode === 'signin') {
-      const err = await signInWithPassword(email, password);
+      const err = await signInWithPassword(staffLoginId(email), password);
       setSubmitting(false);
       if (err) {
         setErrorMsg(err);
@@ -255,13 +263,18 @@ export function StaffSignInSheet({ initialMode, onClose }: StaffSignInSheetProps
               ) : null}
 
               <input
-                type="email"
+                type={mode === 'signin' ? 'text' : 'email'}
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Email address"
                 className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:outline-none"
               />
+              {mode === 'signin' ? (
+                <p className="m-0 text-[11px] text-muted">
+                  Riders and restaurant partners: type your 10 digit phone number here and the password the admin gave you.
+                </p>
+              ) : null}
               <input
                 type="password"
                 required

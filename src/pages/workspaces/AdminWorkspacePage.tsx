@@ -59,7 +59,8 @@ import {
 } from '@/shared/ui/Skeleton';
 import { WorkspaceHeader, WorkspaceUnauthorized } from '@/shared/ui/WorkspaceHeader';
 import { AdminOffersPanel } from '@/features/offers/AdminOffersPanel';
-import { IssuesPanel, MoneyPanel, RidersPanel } from './admin-rules/OpsPanels';
+import { IssuesPanel, MoneyPanel } from './admin-rules/OpsPanels';
+import { RidersPanel } from './admin-rules/StaffPanels';
 import { RestaurantsPanel } from './admin-rules/RestaurantPanels';
 import { todayIst } from './admin-rules/ops';
 import { RulesPanel } from './admin-rules/RulesPanel';
