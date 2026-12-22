@@ -1,6 +1,7 @@
-import { ChevronDown, ShoppingBag } from 'lucide-react';
+import { ChevronDown, ShoppingBag, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '@/features/auth';
 import type { NearbyListing } from '@/entities/listing';
 import type { Town } from '@/entities/town';
 import {
@@ -40,6 +41,23 @@ export interface StoreHeaderProps {
   readonly placeLabel?: string | null;
 }
 
+/** Guests see Sign in; signed-in people (customers, riders, restaurants, admins) open their account. */
+function AccountButton() {
+  const { user, openAuthModal } = useAuth();
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={() => (user ? navigate('/profile') : openAuthModal('signin'))}
+      aria-label={user ? 'My account' : 'Sign in'}
+      className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-white/20 px-2.5 text-xs font-extrabold text-white"
+    >
+      <UserRound className="h-4 w-4" aria-hidden="true" />
+      {user ? null : 'Sign in'}
+    </button>
+  );
+}
+
 export function StoreHeader({
   town,
   onLocationClick,
@@ -68,8 +86,11 @@ export function StoreHeader({
         </button>
       }
       rightAction={
-        <span className="shrink-0 rounded-full bg-gold px-3 py-2 text-xs font-extrabold text-ink">
-          {hoursLabel}
+        <span className="flex shrink-0 items-center gap-2">
+          <span className="rounded-full bg-gold px-3 py-2 text-xs font-extrabold text-ink">
+            {hoursLabel}
+          </span>
+          <AccountButton />
         </span>
       }
     >
