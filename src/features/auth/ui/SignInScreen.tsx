@@ -35,6 +35,10 @@ export interface SignInScreenProps {
   readonly variant?: 'page' | 'modal';
   readonly onClose?: () => void;
   readonly onContinue?: () => void;
+  /** When set, a "Just browse" button lets guests skip sign-in. */
+  readonly onBrowse?: () => void;
+  /** Staff sign-in link is hidden from customers unless this is true. */
+  readonly showStaffLink?: boolean;
   readonly initialStaffMode?: 'signin' | 'signup' | null;
 }
 
@@ -46,6 +50,8 @@ export function SignInScreen({
   variant = 'page',
   onClose,
   onContinue,
+  onBrowse,
+  showStaffLink = false,
   initialStaffMode = null,
 }: SignInScreenProps) {
   const { user, signInWithGoogle } = useAuth();
@@ -192,13 +198,25 @@ export function SignInScreen({
           We use your name and email only for orders.
         </span>
 
-        <button
-          type="button"
-          onClick={openStaffSheet}
-          className="flex min-h-11 flex-none items-center justify-center text-[12.5px] font-extrabold text-brand"
-        >
-          Staff or admin? Sign in here
-        </button>
+        {onBrowse ? (
+          <button
+            type="button"
+            onClick={onBrowse}
+            className="flex min-h-11 flex-none items-center justify-center text-[14px] font-extrabold text-brand"
+          >
+            Just browse
+          </button>
+        ) : null}
+
+        {showStaffLink ? (
+          <button
+            type="button"
+            onClick={openStaffSheet}
+            className="flex min-h-11 flex-none items-center justify-center text-[12.5px] font-extrabold text-muted"
+          >
+            Staff or admin? Sign in here
+          </button>
+        ) : null}
       </div>
 
       {step === 'busy' ? <BusySheet /> : null}

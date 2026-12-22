@@ -28,9 +28,9 @@ vi.mock('@/features/auth/model/AuthProvider', () => ({
   useAuth: () => authState,
 }));
 
-function renderLogin() {
+function renderLogin(entry = '/login') {
   return render(
-    <MemoryRouter initialEntries={['/login']}>
+    <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/location" element={<p>Location step</p>} />
@@ -86,9 +86,10 @@ describe('R_SignIn — Mana Oori Google sign-in', () => {
     expect(
       screen.getByText('We use your name and email only for orders.'),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Just browse' })).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Staff or admin? Sign in here' }),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: 'Staff or admin? Sign in here' }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(/Telugu/i)).not.toBeInTheDocument();
     expectEnglishOnly();
   });
@@ -194,7 +195,7 @@ describe('R_SignIn — Mana Oori Google sign-in', () => {
   });
 
   it('keeps staff email sign-in available behind the staff link', async () => {
-    renderLogin();
+    renderLogin('/login?staff=1');
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Staff or admin? Sign in here' }),
