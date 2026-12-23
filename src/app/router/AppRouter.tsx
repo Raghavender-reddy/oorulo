@@ -162,7 +162,7 @@ function BottomNavBar() {
 
 export function AppRouter() {
   const location = useLocation();
-  const { capabilities } = useAuth();
+  const { capabilities, user } = useAuth();
   const isSuperAdmin = capabilities.roles.includes('SUPER_ADMIN');
 
   const isOnboardingRoute =
@@ -216,7 +216,12 @@ export function AppRouter() {
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/seller" element={<Navigate to="/restaurant" replace />} />
             <Route path="/restaurant" element={<RestaurantOwnerPage />} />
-            <Route path="/town-admin" element={<TownAdminPage />} />
+            <Route
+              path="/town-admin"
+              element={
+                user && !capabilities.isAdmin ? <Navigate to="/home" replace /> : <TownAdminPage />
+              }
+            />
             <Route path="/admin" element={<AdminWorkspacePage />} />
             <Route
               path="/qa"
