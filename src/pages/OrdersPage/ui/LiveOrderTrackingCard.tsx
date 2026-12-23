@@ -397,7 +397,7 @@ export function LiveOrderTrackingCard({
               points.map((point) => [point.lat, point.lng] as [number, number]),
               { padding: [40, 40], maxZoom: 16 },
             );
-          } else {
+          } else if (points[0]) {
             map.setView([points[0].lat, points[0].lng], 15);
           }
         }
