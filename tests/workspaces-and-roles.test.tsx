@@ -283,9 +283,9 @@ describe('Mana Oori Screens — Role-Based Access & Functionality', () => {
     expect(screen.getByText(/Savings of ₹50/i)).toBeInTheDocument();
   });
 
-  it('shows honest GPS waiting state in LiveOrderTrackingCard when telemetry is unavailable', () => {
+  it('shows a clear waiting status in LiveOrderTrackingCard when there is no order data', () => {
     renderWithProviders(<LiveOrderTrackingCard townName="Anand" />);
-    expect(screen.getByText(/Waiting for live rider GPS signal/i)).toBeInTheDocument();
+    expect(screen.getByText(/Waiting for the shop to confirm/i)).toBeInTheDocument();
   });
 
   it('searches web product catalog and loads details into Inventory Add Product form', async () => {
