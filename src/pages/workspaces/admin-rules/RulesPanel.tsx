@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
+import { LocationPickerMap } from '@/features/geo-map/ui/LocationPickerMap';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { checkRules, DEFAULT_RULES, rulesFromSettings, type RulesForm } from './rules';
 
@@ -29,6 +30,8 @@ export function RulesPanel({ townId }: { readonly townId: string | null }) {
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [confirmClose, setConfirmClose] = useState(false);
+  const [editLocation, setEditLocation] = useState(false);
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
 
   const rulesQuery = useQuery({
     queryKey: ['admin-rules'],
@@ -93,6 +96,30 @@ export function RulesPanel({ townId }: { readonly townId: string | null }) {
     void queryClient.invalidateQueries({ queryKey: ['hub-shop'] });
   };
 
+  const openLocationEditor = async () => {
+    setMessage(null);
+    setError(null);
+    const { data } = await client.rpc('get_store_location', { p_town_id: townId });
+    const row = (Array.isArray(data) ? data[0] : data) as { lat: number | null; lng: number | null } | null;
+    setPin({ lat: row?.lat ?? 18.5436, lng: row?.lng ?? 77.5156 });
+    setEditLocation(true);
+  };
+
+  const saveLocation = async () => {
+    if (!pin) return;
+    const { error: err } = await client.rpc('set_store_location', {
+      p_town_id: townId,
+      p_lat: pin.lat,
+      p_lng: pin.lng,
+    });
+    if (err) {
+      setError(problem(err));
+      return;
+    }
+    setEditLocation(false);
+    setMessage('Store location saved. Customers see it on the order map.');
+  };
+
   const hub = hubQuery.data;
   const field = 'mt-1 w-full rounded-xl border border-line px-3 py-2';
 
@@ -143,6 +170,30 @@ export function RulesPanel({ townId }: { readonly townId: string | null }) {
           </button>
         ) : null}
       </div>
+
+      {hub ? (
+        <div className="space-y-2 rounded-2xl border border-line bg-white p-4">
+          <h2 className="m-0 text-sm font-extrabold text-ink">Store location</h2>
+          <p className="m-0 text-muted">The shop pin customers see on their order map.</p>
+          {editLocation && pin ? (
+            <div className="space-y-2">
+              <LocationPickerMap lat={pin.lat} lng={pin.lng} onChange={(c) => setPin({ lat: c.lat, lng: c.lng })} />
+              <div className="flex gap-2">
+                <button type="button" onClick={() => void saveLocation()} className="rounded-lg bg-cta px-3 py-1.5 font-bold text-white">
+                  Save location
+                </button>
+                <button type="button" onClick={() => setEditLocation(false)} className="rounded-lg bg-white px-3 py-1.5 font-bold text-ink">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" onClick={() => void openLocationEditor()} className="rounded-xl bg-tint px-4 py-2 font-bold text-brand">
+              Set store location
+            </button>
+          )}
+        </div>
+      ) : null}
 
       <form onSubmit={(e) => void save(e)} className="space-y-2.5 rounded-2xl border border-line bg-white p-4">
         <h2 className="m-0 text-sm font-extrabold text-ink">Rules</h2>
