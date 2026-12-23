@@ -1,7 +1,7 @@
 import { RiderTaskDesk } from './rider/RiderTaskDesk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ClipboardList, MapPin, Navigation, Power, Truck } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
@@ -50,6 +50,22 @@ export function DeliveryWorkspacePage() {
     capabilities.roles.includes('ADMIN') ||
     capabilities.roles.includes('DELIVERY_SUPERVISOR') ||
     capabilities.roles.includes('OPERATIONS_MANAGER');
+
+  const availabilityQuery = useQuery({
+    queryKey: ['delivery-ws', 'availability', user?.id],
+    enabled: Boolean(user && capabilities.canAccessDelivery),
+    queryFn: async () => {
+      const { data } = await client
+        .from('delivery_partners')
+        .select('is_available')
+        .eq('user_id', user?.id ?? '')
+        .maybeSingle();
+      return (data as { is_available: boolean } | null)?.is_available ?? null;
+    },
+  });
+  useEffect(() => {
+    if (typeof availabilityQuery.data === 'boolean') setIsAvailable(availabilityQuery.data);
+  }, [availabilityQuery.data]);
 
   const runsQuery = useQuery({
     queryKey: ['delivery-ws', 'runs', user?.id],
