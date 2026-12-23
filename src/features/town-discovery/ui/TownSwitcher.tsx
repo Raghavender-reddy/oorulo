@@ -113,7 +113,9 @@ export function TownSwitcher() {
                       hubOpen: null,
                       town: t,
                     }))
-                ).map((sf) => {
+                )
+                  .filter((sf) => sf.isLaunched && sf.isOperating)
+                  .map((sf) => {
                   const town = sf.town ?? launchedTowns.find((t) => t.id === sf.id) ?? null;
                   const isActive = activeTown?.id === sf.id;
                   const disabled = !sf.isOperating || !town;
