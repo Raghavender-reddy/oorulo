@@ -47,11 +47,29 @@ export function WorkspaceHeader({ title, subtitle, badgeText }: WorkspaceHeaderP
   }, [storefrontMenuOpen]);
 
   const navItems = [
-    { key: 'today', label: 'Today', path: '/admin', icon: BarChart3 },
-    { key: 'orders', label: 'Orders', path: '/warehouse', icon: ClipboardList },
-    { key: 'stock', label: 'Stock', path: '/inventory', icon: Package },
-    { key: 'more', label: 'More', path: '/finance', icon: MoreHorizontal },
-  ] as const;
+    { key: 'today', label: 'Today', path: '/admin', icon: BarChart3, allowed: capabilities.isAdmin },
+    {
+      key: 'orders',
+      label: 'Orders',
+      path: '/warehouse',
+      icon: ClipboardList,
+      allowed: capabilities.canAccessWarehouse,
+    },
+    {
+      key: 'stock',
+      label: 'Stock',
+      path: '/inventory',
+      icon: Package,
+      allowed: capabilities.canAccessInventory,
+    },
+    {
+      key: 'more',
+      label: 'More',
+      path: '/finance',
+      icon: MoreHorizontal,
+      allowed: capabilities.canAccessFinance,
+    },
+  ].filter((item) => item.allowed);
 
   return (
     <div className="space-y-3">
@@ -64,7 +82,7 @@ export function WorkspaceHeader({ title, subtitle, badgeText }: WorkspaceHeaderP
           <p className="text-xs text-white/75">{subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {storefronts.length > 0 ? (
+          {storefronts.length > 0 && capabilities.isAdmin ? (
             <div ref={menuRef} className="relative">
               <button
                 type="button"
@@ -161,9 +179,10 @@ export function WorkspaceHeader({ title, subtitle, badgeText }: WorkspaceHeaderP
       </div>
 
       {/* Unified Mobile Admin Nav: Today, Orders, Stock, More (L8) */}
+      {navItems.length > 0 ? (
       <nav
         aria-label="Admin workspace navigation"
-        className="grid grid-cols-4 gap-1.5 rounded-2xl border border-line bg-white p-1.5 shadow-2xs"
+        className="flex gap-1.5 rounded-2xl border border-line bg-white p-1.5 shadow-2xs"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -173,7 +192,7 @@ export function WorkspaceHeader({ title, subtitle, badgeText }: WorkspaceHeaderP
               key={item.key}
               type="button"
               onClick={() => navigate(item.path)}
-              className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition ${
+              className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition ${
                 active ? 'bg-ink text-white' : 'text-muted hover:bg-tint hover:text-ink'
               }`}
             >
@@ -183,6 +202,7 @@ export function WorkspaceHeader({ title, subtitle, badgeText }: WorkspaceHeaderP
           );
         })}
       </nav>
+      ) : null}
     </div>
   );
 }
