@@ -9,13 +9,13 @@ import { useTownContext } from '@/features/town-discovery';
 import { orderRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { formatPaymentMethodsLabel, usePlatformConfig } from '@/shared/lib/platformConfig';
+import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
 import { bannerOffers, useLiveOffers } from '@/features/offers';
 import { useStorefrontCategories } from '../model/useStorefrontCategories';
 import { useServiceHours } from '../model/useServiceHours';
 import { useStorefront } from '../model/useStorefront';
 import {
-  BestOfferArt,
   BiryaniOfferArt,
   DairyEggsArt,
   DrinksArt,
@@ -203,12 +203,12 @@ export function HomeScreen({ town }: { readonly town: Town }) {
             ))}
           </div>
         ) : (
-          <div className="no-scrollbar flex gap-3 overflow-x-auto md:grid md:grid-cols-3 md:gap-4 md:overflow-visible">
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto md:grid md:grid-cols-3 md:gap-4 md:overflow-visible">
             {riceOffer ? (
               <button
                 type="button"
                 onClick={() => navigate(`${base}?view=product&id=${riceOffer.id}`)}
-                className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-gold p-4 text-left text-ink transition hover:shadow-md md:h-[156px] md:w-full md:p-5"
+                className="flex h-[134px] w-[310px] shrink-0 snap-start items-center justify-between rounded-[24px] bg-gold p-4 text-left text-ink transition hover:shadow-md md:h-[156px] md:w-full md:p-5"
               >
                 <span className="min-w-0">
                   <span className="block text-[11px] font-extrabold">BEST OFFER</span>
@@ -217,7 +217,11 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                     {formatPaiseToInr(riceOffer.price_paise)}
                   </span>
                 </span>
-                <BestOfferArt />
+                <img
+                  src={resolveProductImageUrl(riceOffer.title, riceOffer.category, riceOffer.image_url)}
+                  alt=""
+                  className="h-[100px] w-[100px] shrink-0 rounded-2xl bg-white object-cover"
+                />
               </button>
             ) : null}
 
@@ -226,16 +230,16 @@ export function HomeScreen({ town }: { readonly town: Town }) {
               onClick={() =>
                 navigate(`${base}?view=category&cat=${hasVegFruits ? 'veg-fruits' : 'all'}`)
               }
-              className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-[#00595B] p-4 text-left text-white transition hover:shadow-md md:h-[156px] md:w-full md:p-5"
+              className="flex h-[134px] w-[310px] shrink-0 snap-start items-center justify-between rounded-[24px] bg-[#00595B] p-4 text-left text-white transition hover:shadow-md md:h-[156px] md:w-full md:p-5"
             >
               <span>
                 <span className="block text-[11px] font-extrabold">FRESH TODAY</span>
                 <span className="mt-1.5 block text-[23px] leading-7 font-extrabold">
                   {hasVegFruits ? (
                     <>
-                      Veggies
+                      Fresh veggies
                       <br />
-                      20% off
+                      and fruits
                     </>
                   ) : (
                     <>
@@ -253,7 +257,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
               <button
                 type="button"
                 onClick={() => navigate(`${base}?view=restaurants`)}
-                className="flex h-[134px] w-[310px] shrink-0 items-center justify-between rounded-[24px] bg-food p-4 text-left text-white transition hover:shadow-md md:h-[156px] md:w-full md:p-5"
+                className="flex h-[134px] w-[310px] shrink-0 snap-start items-center justify-between rounded-[24px] bg-food p-4 text-left text-white transition hover:shadow-md md:h-[156px] md:w-full md:p-5"
               >
                 <span>
                   <span className="block text-[11px] font-extrabold">LOCAL FOOD</span>

@@ -238,7 +238,7 @@ export function AddControl({
       }}
       className={
         variant === 'home'
-          ? 'inline-flex h-11 min-w-[68px] items-center justify-center rounded-xl border-2 border-cta bg-[#EDF9F7] px-3 text-[13px] font-extrabold text-cta disabled:border-line disabled:bg-disabled disabled:text-muted'
+          ? 'inline-flex h-11 min-w-[68px] items-center justify-center rounded-xl border-2 border-cta bg-[#EDF9F7] px-3 text-center text-[13px] leading-tight font-extrabold text-cta disabled:border-line disabled:bg-disabled disabled:px-2 disabled:text-[11px] disabled:text-muted'
           : `inline-flex items-center justify-center rounded-xl border bg-white font-extrabold disabled:border-line disabled:bg-disabled disabled:text-muted ${
               tone === 'food' ? 'border-food text-food' : 'border-brand text-brand'
             } ${
@@ -246,7 +246,7 @@ export function AddControl({
             }`
       }
     >
-      {outOfStock ? 'OUT' : closed ? (disabledLabel ?? 'CLOSED') : 'ADD'}
+      {outOfStock ? 'Out of stock' : closed ? (disabledLabel ?? 'CLOSED') : 'ADD'}
     </button>
   );
 }

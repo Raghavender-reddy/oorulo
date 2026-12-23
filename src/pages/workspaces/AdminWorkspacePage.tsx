@@ -271,6 +271,8 @@ export function AdminWorkspacePage() {
   const [newCategoryParent, setNewCategoryParent] = useState('');
   const [moveFrom, setMoveFrom] = useState<{ id: string; name: string; count: number } | null>(null);
   const [moveTo, setMoveTo] = useState('');
+  const [uploadingCatImg, setUploadingCatImg] = useState(false);
+  const [svcEdit, setSvcEdit] = useState<{ id: string; name: string; description: string } | null>(null);
   const [catEdit, setCatEdit] = useState<{
     id: string;
     name: string;
@@ -584,6 +586,21 @@ export function AdminWorkspacePage() {
   if (!user || !capabilities.isAdmin) {
     return <WorkspaceUnauthorized workspaceName="Mana Oori Admin Workspace" />;
   }
+
+  const saveServiceEdit = async () => {
+    if (!svcEdit || !svcEdit.name.trim()) return;
+    const { error } = await client
+      .from('services')
+      .update({ name: svcEdit.name.trim(), description: svcEdit.description.trim() || null })
+      .eq('id', svcEdit.id);
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setSvcEdit(null);
+    setFeedback('Service updated.');
+    await queryClient.invalidateQueries({ queryKey: ['admin-ws', 'services'] });
+  };
 
   const toggleService = async (service: ServiceRow) => {
     setFeedback(null);
@@ -1037,6 +1054,19 @@ export function AdminWorkspacePage() {
     const { error } = await client.from('listings').update({ is_available: next }).eq('id', listingId);
     setFeedback(error ? error.message : `Storefront item ${next ? 'enabled' : 'disabled'}.`);
     invalidateAdminCatalog();
+  };
+
+  const handleCategoryImageFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCatImg(true);
+    const res = await storageProvider.uploadCompressedImage(file, 'catalog');
+    setUploadingCatImg(false);
+    if (!res.ok) {
+      setFeedback(res.error.message);
+      return;
+    }
+    setCatEdit((current) => (current ? { ...current, image_url: res.value.publicUrl } : current));
   };
 
   const handleListingImageFile = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -1501,24 +1531,70 @@ export function AdminWorkspacePage() {
           {servicesQuery.isLoading ? (
             <CardListSkeleton label="Loading services…" count={3} compact />
           ) : null}
+          <p className="m-0 text-[11px] text-muted">
+            Services are the fixed business lines of the app (grocery, food and so on). You can rename
+            them, change the description, or switch them on and off. New services need a code change.
+          </p>
           {services.map((s) => (
-            <div
-              key={s.id}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white p-3.5"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-extrabold text-ink">{s.name}</p>
-                <p className="text-[11px] text-muted">{s.description}</p>
+            <div key={s.id} className="space-y-2 rounded-2xl border border-line bg-white p-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold text-ink">{s.name}</p>
+                  <p className="text-[11px] text-muted">{s.description}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSvcEdit({ id: s.id, name: s.name, description: s.description ?? '' })
+                    }
+                    className="rounded-xl border border-line px-3 py-1.5 text-xs font-bold text-ink"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void toggleService(s)}
+                    className={`rounded-xl px-3 py-1.5 text-xs transition ${toggleStatusButtonClass(
+                      s.is_enabled_globally,
+                    )}`}
+                  >
+                    {s.is_enabled_globally ? 'Enabled' : 'Disabled'}
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => void toggleService(s)}
-                className={`shrink-0 rounded-xl px-3 py-1.5 text-xs transition ${toggleStatusButtonClass(
-                  s.is_enabled_globally,
-                )}`}
-              >
-                {s.is_enabled_globally ? 'Enabled' : 'Disabled'}
-              </button>
+              {svcEdit?.id === s.id ? (
+                <div className="space-y-1.5">
+                  <input
+                    value={svcEdit.name}
+                    onChange={(e) => setSvcEdit({ ...svcEdit, name: e.target.value })}
+                    aria-label="Service name"
+                    className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    value={svcEdit.description}
+                    onChange={(e) => setSvcEdit({ ...svcEdit, description: e.target.value })}
+                    aria-label="Service description"
+                    className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void saveServiceEdit()}
+                      className="rounded-lg bg-cta px-3 py-1.5 text-xs font-bold text-white"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSvcEdit(null)}
+                      className="rounded-lg border border-line px-3 py-1.5 text-xs font-bold text-ink"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           ))}
         </div>
@@ -1663,13 +1739,38 @@ export function AdminWorkspacePage() {
                           placeholder="Name"
                           className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
                         />
-                        <input
-                          value={catEdit.image_url}
-                          onChange={(e) => setCatEdit({ ...catEdit, image_url: e.target.value })}
-                          aria-label="Category image URL"
-                          placeholder="Image URL (optional)"
-                          className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
-                        />
+                        <div className="flex items-center gap-2">
+                          {catEdit.image_url ? (
+                            <img
+                              src={catEdit.image_url}
+                              alt=""
+                              className="h-12 w-12 shrink-0 rounded-lg border border-line bg-white object-cover"
+                            />
+                          ) : (
+                            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-dashed border-line text-[10px] text-muted">
+                              No photo
+                            </span>
+                          )}
+                          <label className="cursor-pointer rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-bold text-brand">
+                            {uploadingCatImg ? 'Uploading...' : 'Upload photo'}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              aria-label="Category photo"
+                              className="hidden"
+                              onChange={(e) => void handleCategoryImageFile(e)}
+                            />
+                          </label>
+                          {catEdit.image_url ? (
+                            <button
+                              type="button"
+                              onClick={() => setCatEdit({ ...catEdit, image_url: '' })}
+                              className="rounded-lg px-2 py-1.5 text-xs font-bold text-error"
+                            >
+                              Remove
+                            </button>
+                          ) : null}
+                        </div>
                         <input
                           value={catEdit.sort_order}
                           onChange={(e) => setCatEdit({ ...catEdit, sort_order: e.target.value })}
