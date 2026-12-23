@@ -21,6 +21,7 @@ interface OrderMapInfo {
   readonly shop_name: string | null;
   readonly shop_lat: number | null;
   readonly shop_lng: number | null;
+  readonly distance_m?: number | null;
 }
 
 function statusCopy(
@@ -466,6 +467,13 @@ export function LiveOrderTrackingCard({
             <p className="m-0 mt-0.5 text-[12px] text-muted">{copy.detail}</p>
             <p className="m-0 mt-1 text-[11px] text-muted">
               {shopName} · Order #{orderNumber}
+              {typeof mapInfo?.distance_m === 'number'
+                ? ` · ${
+                    mapInfo.distance_m < 1000
+                      ? `${Math.round(mapInfo.distance_m)} m`
+                      : `${(mapInfo.distance_m / 1000).toFixed(1)} km`
+                  } from shop`
+                : ''}
             </p>
           </div>
           {order?.status !== 'CANCELLED' ? <StepBar steps={STEPS} active={activeStep} /> : null}
