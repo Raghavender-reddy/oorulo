@@ -2,11 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   Clock,
-  MessageCircle,
   MessageSquare,
-  Minus,
   Package,
-  Plus,
   Printer,
   RotateCcw,
   Star,
@@ -19,7 +16,7 @@ import { useAuth } from '@/features/auth';
 import { useCartStore } from '@/features/cart';
 import { OrderChatDrawer } from '@/features/order-chat';
 import { useTownContext } from '@/features/town-discovery';
-import { orderRepository, paymentGateway } from '@/shared/config/container';
+import { orderRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
@@ -314,36 +311,6 @@ export function OrdersPage() {
     void queryClient.invalidateQueries({ queryKey: ['orders'] });
   };
 
-  const updateOrderItemQty = async (
-    orderId: string,
-    itemId: string,
-    nextQty: number,
-  ) => {
-    if (nextQty < 1) {
-      const { error } = await getSupabaseClient().rpc('customer_remove_order_item', {
-        p_order_id: orderId,
-        p_item_id: itemId,
-      });
-      if (error) {
-        setFeedbackMsg(error.message);
-        return;
-      }
-      setFeedbackMsg('Item removed and totals recalculated.');
-    } else {
-      const { error } = await getSupabaseClient().rpc('customer_update_order_item', {
-        p_order_id: orderId,
-        p_item_id: itemId,
-        p_qty: nextQty,
-      });
-      if (error) {
-        setFeedbackMsg(error.message);
-        return;
-      }
-      setFeedbackMsg('Order updated. Totals recalculated.');
-    }
-    void queryClient.invalidateQueries({ queryKey: ['orders', 'buyer', user.id] });
-  };
-
   const printOrderBill = (order: Order, shopName: string) => {
     const win = window.open('', '_blank', 'width=420,height=700');
     if (!win) {
@@ -589,7 +556,6 @@ export function OrdersPage() {
         ) : (
           orders.map((order) => {
             const shopName = order.shop?.name ?? 'Mana Oori Hub';
-            const shopWhatsapp = order.shop?.phone_whatsapp ?? '';
             const food = orderHasFood(order);
             const active = isActiveStatus(order.status);
             const phase = orderPhase(order.status);
@@ -714,35 +680,8 @@ export function OrdersPage() {
                       >
                         <span className="min-w-0 flex-1 truncate">
                           {item.title_snapshot}
-                          {order.status === 'PENDING' ? null : ` × ${item.qty}`}
+                          {` × ${item.qty}`}
                         </span>
-                        {order.status === 'PENDING' &&
-                        !orderLegs.some((l) =>
-                          ['CONFIRMED', 'PICKING', 'PACKED', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(
-                            l.fulfillment_status,
-                          ),
-                        ) &&
-                        itemId ? (
-                          <span className="inline-flex shrink-0 items-center gap-1">
-                            <button
-                              type="button"
-                              aria-label={`Reduce ${item.title_snapshot}`}
-                              onClick={() => void updateOrderItemQty(order.id, itemId, item.qty - 1)}
-                              className="rounded-md border border-line p-0.5 text-ink"
-                            >
-                              <Minus className="h-3 w-3" aria-hidden="true" />
-                            </button>
-                            <span className="w-4 text-center font-extrabold">{item.qty}</span>
-                            <button
-                              type="button"
-                              aria-label={`Add one more ${item.title_snapshot}`}
-                              onClick={() => void updateOrderItemQty(order.id, itemId, item.qty + 1)}
-                              className="rounded-md border border-line p-0.5 text-ink"
-                            >
-                              <Plus className="h-3 w-3" aria-hidden="true" />
-                            </button>
-                          </span>
-                        ) : null}
                         <span className="shrink-0 font-extrabold">
                           {formatPaiseToInr(item.line_total_paise)}
                         </span>
@@ -798,33 +737,7 @@ export function OrdersPage() {
                     </button>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setChatTarget({
-                        orderId: order.id,
-                        orderNumber: order.order_number,
-                        shopName,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-xs font-extrabold text-ink"
-                  >
-                    <MessageSquare className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
-                    Message
-                  </button>
-
-                  {shopWhatsapp ? (
-                    <a
-                      href={paymentGateway.buildWhatsAppOrderSlipUrl(order, shopWhatsapp, shopName)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-brand/25 bg-tint px-3 py-2 text-xs font-extrabold text-brand"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                      WhatsApp slip
-                    </a>
-                  ) : null}
-
+                  {order.status === 'DELIVERED' ? (
                   <button
                     type="button"
                     onClick={() => setReceiptTarget({ order, shopName })}
@@ -833,6 +746,7 @@ export function OrdersPage() {
                     <Printer className="h-3.5 w-3.5" aria-hidden="true" />
                     Bill
                   </button>
+                  ) : null}
 
                   {canCancel(order.status) ? (
                     <button
