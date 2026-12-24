@@ -103,6 +103,32 @@ export function OrdersPage() {
     },
   });
 
+  const reviewsQuery = useQuery({
+    queryKey: ['orders', 'reviews', user?.id],
+    enabled: user !== null,
+    queryFn: async () => {
+      if (!user) {
+        return [] as Array<{ order_id: string; rating: number; comment: string | null }>;
+      }
+      const { data, error } = await getSupabaseClient()
+        .from('reviews')
+        .select('order_id, rating, comment')
+        .eq('buyer_id', user.id);
+      if (error) {
+        return [] as Array<{ order_id: string; rating: number; comment: string | null }>;
+      }
+      return (data ?? []) as Array<{ order_id: string; rating: number; comment: string | null }>;
+    },
+  });
+
+  const reviewsByOrderId = useMemo(() => {
+    const map = new Map<string, { rating: number; comment: string | null }>();
+    for (const row of reviewsQuery.data ?? []) {
+      map.set(row.order_id, { rating: row.rating, comment: row.comment });
+    }
+    return map;
+  }, [reviewsQuery.data]);
+
   const orderIds = (ordersQuery.data ?? []).map((o) => o.id);
   const fulfillmentsQuery = useQuery({
     queryKey: ['orders', 'fulfillments', user?.id, orderIds.join(',')],
@@ -370,32 +396,6 @@ export function OrdersPage() {
     win.focus();
     win.print();
   };
-
-  const reviewsQuery = useQuery({
-    queryKey: ['orders', 'reviews', user?.id],
-    enabled: user !== null,
-    queryFn: async () => {
-      if (!user) {
-        return [] as Array<{ order_id: string; rating: number; comment: string | null }>;
-      }
-      const { data, error } = await getSupabaseClient()
-        .from('reviews')
-        .select('order_id, rating, comment')
-        .eq('buyer_id', user.id);
-      if (error) {
-        return [] as Array<{ order_id: string; rating: number; comment: string | null }>;
-      }
-      return (data ?? []) as Array<{ order_id: string; rating: number; comment: string | null }>;
-    },
-  });
-
-  const reviewsByOrderId = useMemo(() => {
-    const map = new Map<string, { rating: number; comment: string | null }>();
-    for (const row of reviewsQuery.data ?? []) {
-      map.set(row.order_id, { rating: row.rating, comment: row.comment });
-    }
-    return map;
-  }, [reviewsQuery.data]);
 
   const openReviewModal = (order: Order) => {
     const existing = reviewsByOrderId.get(order.id);
