@@ -10,6 +10,7 @@ import { orderRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { formatPaymentMethodsLabel, usePlatformConfig } from '@/shared/lib/platformConfig';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
 import { bannerOffers, useLiveOffers } from '@/features/offers';
 import { useStorefrontCategories } from '../model/useStorefrontCategories';
@@ -108,6 +109,21 @@ export function HomeScreen({ town }: { readonly town: Town }) {
   const hasVegFruits = inStockListings.some((item) =>
     /veg|fruit|tomato|onion|potato/i.test(`${item.category} ${item.title}`),
   );
+  const servicesQuery = useQuery({
+    queryKey: ['home', 'services-enabled'],
+    enabled: isSupabaseConfigured(),
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data } = await getSupabaseClient().from('services').select('slug, is_enabled_globally');
+      return (data ?? []) as Array<{ slug: string; is_enabled_globally: boolean }>;
+    },
+  });
+  const serviceOn = (slug: string): boolean => {
+    const row = servicesQuery.data?.find((svc) => svc.slug === slug);
+    return row ? row.is_enabled_globally : true;
+  };
+  const groceryOn = serviceOn('grocery');
+  const foodOn = serviceOn('food');
   const hasFood = store.food.some(
     (item) => item.listing_type === 'SERVICE' || item.stock_qty > 0,
   );
@@ -158,6 +174,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
         ) : null}
 
         <div className="grid grid-cols-2 gap-2.5 md:gap-5">
+          {groceryOn ? (
           <button
             type="button"
             onClick={() => navigate(`${base}?view=category&cat=all`)}
@@ -171,6 +188,8 @@ export function HomeScreen({ town }: { readonly town: Town }) {
               <GroceryTileArt />
             </span>
           </button>
+          ) : null}
+          {foodOn ? (
           <button
             type="button"
             onClick={() => navigate(`${base}?view=food`)}
@@ -184,6 +203,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
               <FoodTileArt />
             </span>
           </button>
+          ) : null}
         </div>
 
         {banners.length > 0 ? (
@@ -253,7 +273,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
               <FreshOfferArt />
             </button>
 
-            {hasFood ? (
+            {hasFood && foodOn ? (
               <button
                 type="button"
                 onClick={() => navigate(`${base}?view=restaurants`)}
