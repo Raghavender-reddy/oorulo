@@ -17,6 +17,7 @@ interface RestaurantRow {
   readonly is_verified: boolean;
   readonly dish_count: number;
   readonly owner_id: string;
+  readonly category?: string | null;
 }
 
 interface DishRow {
@@ -27,8 +28,16 @@ interface DishRow {
   readonly is_available: boolean;
 }
 
+const PARTNER_SERVICES = [
+  { slug: 'food', label: 'Restaurant (Food)' },
+  { slug: 'pharmacy', label: 'Pharmacy' },
+  { slug: 'electronics', label: 'Electronics' },
+  { slug: 'home_services', label: 'Home Services' },
+] as const;
+
 /** Admin: every restaurant, open/verified switches, and its menu. */
 export function RestaurantsPanel({ townId }: { readonly townId: string | null }) {
+  const [service, setService] = useState<string>('food');
   const client = getSupabaseClient();
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
@@ -72,7 +81,8 @@ export function RestaurantsPanel({ townId }: { readonly townId: string | null })
     if (oName.trim().length < 2) return void setError('Enter the owner name.');
     if (!phoneLooksValid(oPhone)) return void setError('Enter the owner 10 digit phone number.');
     if (!passwordLooksValid(oPassword)) return void setError('Password must be at least 6 characters.');
-    const { error: err } = await client.rpc('admin_create_restaurant', {
+    const { error: err } = await client.rpc('admin_create_partner', {
+      p_service: service,
       p_owner_phone: oPhone,
       p_owner_name: oName.trim(),
       p_password: oPassword,
@@ -135,22 +145,30 @@ export function RestaurantsPanel({ townId }: { readonly townId: string | null })
       <Notice message={message} error={error} />
       {created ? <CredentialsCard phone={created.phone} password={created.password} onClose={() => setCreated(null)} /> : null}
       <form onSubmit={(e) => void createRestaurant(e)} className="space-y-2 rounded-2xl border border-line bg-white p-4">
-        <h2 className="m-0 text-sm font-extrabold text-ink">Add a restaurant</h2>
-        <p className="m-0 text-muted">Creates the owner login (phone and password) and the restaurant. The owner then manages the menu from the Restaurant tab.</p>
-        <input value={rName} onChange={(e) => setRName(e.target.value)} placeholder="Restaurant name" aria-label="Restaurant name" className="w-full rounded-xl border border-line px-3 py-2" />
-        <input value={rAddress} onChange={(e) => setRAddress(e.target.value)} placeholder="Restaurant address" aria-label="Restaurant address" className="w-full rounded-xl border border-line px-3 py-2" />
+        <h2 className="m-0 text-sm font-extrabold text-ink">Add a partner shop</h2>
+        <p className="m-0 text-muted">Creates the owner login (phone and password) and the shop. The owner then manages items from the My shop tab.</p>
+        <select value={service} onChange={(e) => setService(e.target.value)} aria-label="Service" className="w-full rounded-xl border border-line bg-white px-3 py-2">
+          {PARTNER_SERVICES.map((svc) => (
+            <option key={svc.slug} value={svc.slug}>{svc.label}</option>
+          ))}
+        </select>
+        <input value={rName} onChange={(e) => setRName(e.target.value)} placeholder="Shop name" aria-label="Restaurant name" className="w-full rounded-xl border border-line px-3 py-2" />
+        <input value={rAddress} onChange={(e) => setRAddress(e.target.value)} placeholder="Shop address" aria-label="Restaurant address" className="w-full rounded-xl border border-line px-3 py-2" />
         <input value={oName} onChange={(e) => setOName(e.target.value)} placeholder="Owner name" aria-label="Owner name" className="w-full rounded-xl border border-line px-3 py-2" />
         <input value={oPhone} onChange={(e) => setOPhone(e.target.value)} inputMode="tel" placeholder="Owner phone number" aria-label="Owner phone" className="w-full rounded-xl border border-line px-3 py-2" />
         <PasswordInput value={oPassword} onChange={setOPassword} label="Owner password" />
-        <button type="submit" className={`rounded-xl px-4 py-2 font-bold ${BTN_SUBMIT}`}>Create restaurant</button>
+        <button type="submit" className={`rounded-xl px-4 py-2 font-bold ${BTN_SUBMIT}`}>Create partner shop</button>
       </form>
       {listQuery.error ? <p role="alert" className="m-0 font-bold text-error">Could not load restaurants.</p> : null}
-      {rows.length === 0 && !listQuery.isLoading ? <p className="m-0 font-bold text-muted">No restaurants yet.</p> : null}
+      {rows.length === 0 && !listQuery.isLoading ? <p className="m-0 font-bold text-muted">No partner shops yet.</p> : null}
       {rows.map((r) => (
         <div key={r.id} className="space-y-2 rounded-xl border border-line bg-white p-3">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="m-0 truncate font-extrabold text-ink">{r.name}</p>
+              <p className="m-0 truncate font-extrabold text-ink">
+                {r.name}
+                {r.category ? <span className="ml-1.5 rounded-full bg-tint px-2 py-0.5 text-[10px] font-bold text-brand">{r.category}</span> : null}
+              </p>
               <p className="m-0 text-[10px] text-muted">{r.address_line ?? 'no address'} · {r.dish_count} dishes</p>
             </div>
             <button type="button" onClick={() => setSelected(selected === r.id ? null : r.id)} className="rounded-lg bg-tint px-2.5 py-1 font-bold text-brand">

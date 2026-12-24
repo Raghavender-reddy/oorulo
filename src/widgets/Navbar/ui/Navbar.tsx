@@ -90,7 +90,7 @@ export function Navbar({ discoveryMode = false }: NavbarProps = {}) {
     },
     { key: 'profile', label: 'Profile', icon: User, active: isProfile, to: '/profile' },
     ...(showSellerTab
-      ? [{ key: 'seller', label: 'Restaurant', icon: Store, active: isSeller, to: '/restaurant' }]
+      ? [{ key: 'seller', label: 'My shop', icon: Store, active: isSeller, to: '/restaurant' }]
       : []),
     ...(showDeliveryTab
       ? [

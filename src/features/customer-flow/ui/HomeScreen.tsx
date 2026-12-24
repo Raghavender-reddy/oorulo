@@ -15,6 +15,7 @@ import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
 import { bannerOffers, useLiveOffers } from '@/features/offers';
 import { useStorefrontCategories } from '../model/useStorefrontCategories';
 import { useServiceHours } from '../model/useServiceHours';
+import { PARTNER_LABEL, useFoodCatalog, type PartnerService } from '../model/useFoodCatalog';
 import { useStorefront } from '../model/useStorefront';
 import {
   BiryaniOfferArt,
@@ -122,6 +123,11 @@ export function HomeScreen({ town }: { readonly town: Town }) {
     const row = servicesQuery.data?.find((svc) => svc.slug === slug);
     return row ? row.is_enabled_globally : true;
   };
+  const partnerCatalog = useFoodCatalog(town);
+  const partnerServices = (['pharmacy', 'electronics', 'home_services'] as const).filter(
+    (svc: PartnerService) =>
+      serviceOn(svc) && partnerCatalog.partners.some((entry) => entry.service === svc),
+  );
   const groceryOn = serviceOn('grocery');
   const foodOn = serviceOn('food');
   const hasFood = store.food.some(
@@ -205,6 +211,24 @@ export function HomeScreen({ town }: { readonly town: Town }) {
           </button>
           ) : null}
         </div>
+        {partnerServices.length > 0 ? (
+          <div className="grid grid-cols-2 gap-3">
+            {partnerServices.map((svc) => (
+              <button
+                key={svc}
+                type="button"
+                onClick={() => navigate(`${base}?view=partners&service=${svc}`)}
+                className="flex h-[72px] min-w-0 flex-col justify-center rounded-[18px] bg-tint p-3 text-left text-ink transition hover:shadow-md"
+              >
+                <b className="block text-[15px] font-bold">{PARTNER_LABEL[svc]}</b>
+                <span className="text-[11px] text-muted">
+                  {partnerCatalog.partners.filter((entry) => entry.service === svc).length} shops
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+
 
         {banners.length > 0 ? (
           <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-3" aria-label="Offers">

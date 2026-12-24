@@ -131,7 +131,7 @@ function BottomNavBar() {
   if (showSellerTab) {
     tabs.push({
       key: 'seller',
-      label: 'Restaurant',
+      label: 'My shop',
       icon: <Store className="h-5 w-5" aria-hidden="true" />,
       active: isSeller,
       onClick: () => navigate('/restaurant'),

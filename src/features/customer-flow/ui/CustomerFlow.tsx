@@ -3,6 +3,7 @@ import type { Town } from '@/entities/town';
 import { CategoryScreen } from './CategoryScreen';
 import { FoodMenuScreen, RestaurantsScreen } from './FoodScreens';
 import { HomeScreen } from './HomeScreen';
+import { PartnersScreen } from './PartnerScreens';
 import { ProductScreen } from './ProductScreen';
 import { SearchScreen } from './SearchScreen';
 
@@ -12,6 +13,7 @@ export type CustomerView =
   | 'search'
   | 'product'
   | 'food'
+  | 'partners'
   | 'menu';
 
 /**
@@ -31,6 +33,8 @@ export function CustomerFlow({ town }: { readonly town: Town }) {
       return <ProductScreen town={town} listingId={params.get('id') ?? ''} />;
     case 'food':
       return <RestaurantsScreen town={town} />;
+    case 'partners':
+      return <PartnersScreen town={town} service={params.get('service') ?? 'pharmacy'} />;
     case 'menu':
       return <FoodMenuScreen town={town} />;
     case 'home':

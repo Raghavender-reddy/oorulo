@@ -182,8 +182,10 @@ export function FoodMenuScreen({
   const [diet, setDiet] = useState<DietFilter>('all');
 
   const restaurant =
-    catalog.restaurants.find((r) => r.shop.slug === restaurantSlug) ??
+    catalog.all.find((r) => r.shop.slug === restaurantSlug) ??
     (restaurantSlug ? null : (catalog.restaurants[0] ?? null));
+  const isFood = (restaurant?.service ?? 'food') === 'food';
+  const backView = isFood ? 'view=food' : `view=partners&service=${restaurant?.service ?? 'food'}`;
 
   const dishes = useMemo(() => {
     const all = restaurant?.dishes ?? [];
@@ -197,9 +199,9 @@ export function FoodMenuScreen({
   return (
     <CustomerScreen>
       <ScreenHeader
-        title={restaurant?.shop.name ?? 'Restaurant'}
+        title={restaurant?.shop.name ?? 'Shop'}
         subtitle={restaurant?.shop.description || restaurant?.shop.category || 'Freshly prepared'}
-        onBack={() => navigate(`/t/${town.slug}?view=food`)}
+        onBack={() => navigate(`/t/${town.slug}?${backView}`)}
       />
 
       <div className="space-y-4 px-4 py-3 md:space-y-6 md:px-0 md:py-5">
@@ -212,6 +214,7 @@ export function FoodMenuScreen({
           </div>
         ) : null}
 
+        {isFood ? (
         <div className="flex items-center gap-2 overflow-x-auto">
           {(
             [
@@ -232,13 +235,14 @@ export function FoodMenuScreen({
             </button>
           ))}
         </div>
+        ) : null}
 
         {catalog.isLoading ? (
           <ProductRowSkeleton label="Loading menu…" imageClassName="h-20 w-20" />
         ) : !restaurant ? (
           <EmptyState
-            title="Restaurant not found"
-            body="This restaurant is not available in your town."
+            title="Shop not found"
+            body="This shop is not available in your town."
             action={
               <button
                 type="button"
@@ -273,7 +277,7 @@ export function FoodMenuScreen({
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <VegMark nonVeg={isNonVegDish(item)} />
+                        {isFood ? <VegMark nonVeg={isNonVegDish(item)} /> : null}
                         <p className="text-[13px] font-extrabold text-ink md:text-sm">{item.title}</p>
                       </div>
                       {item.description ? (

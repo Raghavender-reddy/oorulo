@@ -12,7 +12,26 @@ export type RestaurantShop = Shop & {
   readonly closes_at?: string | null;
 };
 
+export type PartnerService = 'food' | 'pharmacy' | 'electronics' | 'home_services';
+
+export const PARTNER_LABEL: Record<PartnerService, string> = {
+  food: 'Restaurants',
+  pharmacy: 'Pharmacy',
+  electronics: 'Electronics',
+  home_services: 'Home Services',
+};
+
+/** Which service a partner shop belongs to, read from its category. */
+export function partnerServiceOf(shop: Pick<Shop, 'category'>): PartnerService {
+  const category = (shop.category ?? '').toLowerCase();
+  if (category.includes('pharmacy')) return 'pharmacy';
+  if (category.includes('electronic')) return 'electronics';
+  if (category.includes('home service')) return 'home_services';
+  return 'food';
+}
+
 export interface FoodRestaurant {
+  readonly service: PartnerService;
   readonly shop: RestaurantShop;
   readonly dishes: readonly NearbyListing[];
   readonly open: boolean;
@@ -85,7 +104,9 @@ export function useFoodCatalog(town: Town) {
         .eq('town_id', town.id)
         .eq('is_hub', false)
         .is('deleted_at', null)
-        .or('category.ilike.%restaurant%,category.ilike.%food%,category.ilike.%kitchen%')
+        .or(
+          'category.ilike.%restaurant%,category.ilike.%food%,category.ilike.%kitchen%,category.ilike.%pharmacy%,category.ilike.%electronic%,category.ilike.%home service%',
+        )
         .order('name', { ascending: true });
       if (error) {
         throw error;
@@ -145,22 +166,28 @@ export function useFoodCatalog(town: Town) {
   }, [configured, queryClient, town.id]);
 
   const allDishes = dishesQuery.data ?? [];
-  const restaurants: FoodRestaurant[] = shops.map((shop) => ({
+  const everyShop: FoodRestaurant[] = shops.map((shop) => ({
+    service: partnerServiceOf(shop),
     shop,
     dishes: allDishes.filter((dish) => dish.shop_id === shop.id),
     ...restaurantStatus(shop),
   }));
 
+  const restaurants = everyShop.filter((entry) => entry.service === 'food');
+  const partners = everyShop.filter((entry) => entry.service !== 'food');
+
   // No partner restaurant yet: the hub's own kitchen is the one restaurant.
   if (restaurants.length === 0 && store.hub && store.food.length > 0) {
     const hubShop = store.hub as RestaurantShop;
-    restaurants.push({ shop: hubShop, dishes: store.food, ...restaurantStatus(hubShop) });
+    restaurants.push({ service: 'food', shop: hubShop, dishes: store.food, ...restaurantStatus(hubShop) });
   }
 
   restaurants.sort((a, b) => Number(b.open) - Number(a.open) || a.shop.name.localeCompare(b.shop.name));
 
   return {
     restaurants,
+    partners,
+    all: [...restaurants, ...partners],
     isLoading: configured && (shopsQuery.isLoading || dishesQuery.isLoading || store.isLoading),
     error: shopsQuery.error instanceof Error ? shopsQuery.error.message : null,
   };
