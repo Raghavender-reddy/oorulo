@@ -97,7 +97,8 @@ export function RidersPanel({ townId }: { readonly townId: string | null }) {
     queryFn: async () => {
       const { data, error: err } = await client.rpc('admin_riders');
       if (err) throw err;
-      return (data ?? []) as RiderRow[];
+      const rows = (data ?? []) as RiderRow[];
+      return rows.filter((row, i) => rows.findIndex((x) => x.id === row.id) === i);
     },
   });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['admin-riders'] });
