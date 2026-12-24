@@ -49,6 +49,7 @@ export function ProfilePage() {
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
 
   const [loyaltyPoints, setLoyaltyPoints] = useState<number | null>(null);
+  const [pointsPer100, setPointsPer100] = useState<number | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -62,7 +63,14 @@ export function ProfilePage() {
         .select('points')
         .eq('user_id', user.id)
         .maybeSingle();
+      const { data: rule } = await getSupabaseClient()
+        .from('platform_settings')
+        .select('value')
+        .eq('key', 'loyalty_points_per_100_rupees')
+        .maybeSingle();
       if (active) {
+        const rate = Number(rule?.value);
+        setPointsPer100(Number.isFinite(rate) && rate > 0 ? rate : null);
         setLoyaltyPoints(typeof data?.points === 'number' ? data.points : 0);
       }
     })();
@@ -348,7 +356,9 @@ export function ProfilePage() {
               <div>
                 <h2 className="text-sm font-extrabold text-ink">Mana Oori Rewards</h2>
                 <p className="text-[11px] text-muted">
-                  1 point per ₹100 delivered • 1 point = ₹1 off your next order
+                  {pointsPer100
+                    ? `${pointsPer100} point${pointsPer100 === 1 ? '' : 's'} per ₹100 delivered • 1 point = ₹1 off your next order`
+                    : 'Earn points on every delivered order and use them at checkout.'}
                 </p>
               </div>
               <span className="rounded-full bg-white px-3 py-1 text-sm font-extrabold text-brand">
