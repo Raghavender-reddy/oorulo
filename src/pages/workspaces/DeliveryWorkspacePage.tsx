@@ -513,11 +513,15 @@ export function DeliveryWorkspacePage() {
                                 p_notes: collectionNotes || null,
                               });
                             }
-                            await client.rpc('complete_delivery_run_atomic', {
+                            const { error: completeErr } = await client.rpc('complete_delivery_run_atomic', {
                               p_run_id: run.id,
-                              p_status: 'COMPLETED',
-                              p_failure_reason: collectionNotes || null,
+                              p_pod_note:
+                                collectionNotes || `Delivered (${collectionMethod} ₹${(amountPaise / 100).toFixed(0)})`,
                             });
+                            if (completeErr) {
+                              setFeedback(completeErr.message);
+                              return;
+                            }
                             setCollectionRunId(null);
                             setCollectionAmountInr('');
                             setFeedback(`Run ${run.run_number} delivered (${collectionMethod} confirmed).`);

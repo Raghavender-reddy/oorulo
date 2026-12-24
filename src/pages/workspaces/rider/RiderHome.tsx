@@ -108,7 +108,11 @@ export function RiderHome({ userId }: { readonly userId: string }) {
     return () => window.clearInterval(timer);
   }, [inTransit, current, client]);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['delivery-ws', 'runs', userId] });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['delivery-ws', 'runs', userId] }),
+      queryClient.invalidateQueries({ queryKey: ['rider-tasks'] }),
+    ]);
 
   const toggleAvailable = async () => {
     const next = !available;
@@ -161,8 +165,7 @@ export function RiderHome({ userId }: { readonly userId: string }) {
     }
     const { error } = await client.rpc('complete_delivery_run_atomic', {
       p_run_id: runId,
-      p_status: 'COMPLETED',
-      p_failure_reason: null,
+      p_pod_note: note || `Delivered (${method} ₹${(amountPaise / 100).toFixed(0)})`,
     });
     setBusy(false);
     if (error) {
