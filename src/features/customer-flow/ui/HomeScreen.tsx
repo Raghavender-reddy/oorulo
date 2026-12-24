@@ -315,7 +315,15 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                 <span
                   className={`flex h-20 w-full items-center justify-center rounded-[22px] ${visual.bg} md:h-24`}
                 >
-                  <Art />
+                  {cat.imageUrl ? (
+                    <img
+                      src={cat.imageUrl}
+                      alt=""
+                      className="h-full w-full rounded-[22px] object-cover"
+                    />
+                  ) : (
+                    <Art />
+                  )}
                 </span>
                 <span className="min-h-7 text-center text-[11px] leading-[14px] font-extrabold text-ink md:text-xs">
                   {cat.label}
