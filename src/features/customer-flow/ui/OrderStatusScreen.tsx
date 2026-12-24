@@ -179,7 +179,6 @@ export function OrderStatusScreen({
               order={order}
               hasFood={hasFood}
               navigate={navigate}
-              orderId={orderIdResolved}
             />
           )}
           {stageDerived === 'tracking' && order && (
@@ -314,12 +313,10 @@ function ConfirmedState({
   order,
   hasFood,
   navigate,
-  orderId,
 }: {
   readonly order: Order;
   readonly hasFood: boolean;
   readonly navigate: (to: string) => void;
-  readonly orderId: string;
 }) {
   const groceryDone = order.status === 'CONFIRMED';
   return (
