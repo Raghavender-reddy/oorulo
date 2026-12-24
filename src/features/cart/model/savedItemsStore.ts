@@ -42,3 +42,9 @@ export const useSavedItemsStore = create<SavedItemsState>()(
     },
   ),
 );
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('manaoori:signout', () => {
+    useSavedItemsStore.setState({ savedItems: [] });
+  });
+}

@@ -80,7 +80,13 @@ export function RestaurantKitchenDesk({ shopId }: { readonly shopId: string }) {
   };
 
   const tasks = tasksQuery.data ?? [];
-  if (tasks.length === 0 && !message) return null;
+  if (tasks.length === 0 && !message) {
+    return (
+      <section aria-label="Kitchen" className="rounded-2xl border border-line bg-white p-6 text-center text-sm text-muted">
+        {tasksQuery.isLoading ? 'Loading kitchen orders…' : 'No kitchen orders right now.'}
+      </section>
+    );
+  }
 
   return (
     <section aria-label="Kitchen" className="space-y-2.5">

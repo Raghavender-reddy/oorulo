@@ -384,3 +384,15 @@ export const useCartStore = create<CartStoreState>()(
     },
   ),
 );
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('manaoori:signout', () => {
+    useCartStore.setState({
+      shop: null,
+      items: [],
+      couponCode: null,
+      couponDiscountPaise: 0,
+      isDrawerOpen: false,
+    });
+  });
+}

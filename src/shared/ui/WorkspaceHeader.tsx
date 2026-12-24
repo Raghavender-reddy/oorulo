@@ -186,7 +186,11 @@ export function WorkspaceHeader({ title, subtitle, badgeText }: WorkspaceHeaderP
       >
         {navItems.map((item) => {
           const Icon = item.icon;
-          const active = location.pathname.startsWith(item.path);
+          const active =
+            item.key === 'more'
+              ? location.pathname.startsWith('/finance') ||
+                location.pathname.startsWith('/support-desk')
+              : location.pathname.startsWith(item.path);
           return (
             <button
               key={item.key}
@@ -208,7 +212,15 @@ export function WorkspaceHeader({ title, subtitle, badgeText }: WorkspaceHeaderP
 }
 
 export function WorkspaceUnauthorized({ workspaceName }: { readonly workspaceName: string }) {
-  const { user, openAuthModal } = useAuth();
+  const { user, isLoading, openAuthModal } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="rounded-[20px] border border-line bg-white p-8 text-center shadow-xs">
+        <p className="text-sm font-bold text-muted">Checking workspace access…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-[20px] border border-line bg-white p-8 text-center shadow-xs">

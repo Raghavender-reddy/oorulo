@@ -321,7 +321,8 @@ export function AdminOrderDesk() {
         </div>
       ) : null}
 
-      {(open ? [open] : shown).map((o) => {
+      {shown.map((o) => {
+        const isOpen = openId === o.id;
         const live = liveItems(o.items);
         const set = ticked[o.id] ?? new Set<string>();
         const step = nextStep(o.status);
@@ -330,7 +331,7 @@ export function AdminOrderDesk() {
           <article key={o.id} className="space-y-2.5 rounded-2xl border border-line bg-white p-3.5 text-xs">
             <button
               type="button"
-              onClick={() => setOpenId(open ? null : o.id)}
+              onClick={() => setOpenId(isOpen ? null : o.id)}
               className="flex w-full items-start justify-between gap-2 text-left"
             >
               <div>
@@ -347,7 +348,7 @@ export function AdminOrderDesk() {
               </span>
             </button>
 
-            {open ? (
+            {isOpen ? (
               <>
                 <p className="m-0 text-[11px] text-muted">
                   {o.delivery_address} · {o.buyer_phone}
@@ -391,7 +392,7 @@ export function AdminOrderDesk() {
               </>
             ) : null}
 
-            {open ? (
+            {isOpen ? (
               <div className="flex flex-wrap gap-1.5">
                 {step === 'confirm' ? (
                   <button
@@ -423,13 +424,23 @@ export function AdminOrderDesk() {
                     {packed ? 'Assign rider' : 'Tick every item to assign'}
                   </button>
                 ) : null}
-                {canReject(o.status) ? (
+                {o.status === 'OUT_FOR_DELIVERY' ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void move(o.id, 'DELIVERED', 'Marked delivered from the order desk')}
+                    className="rounded-lg bg-cta px-3 py-1.5 text-[11px] font-bold text-white"
+                  >
+                    Mark delivered
+                  </button>
+                ) : null}
+                {canReject(o.status) || o.status === 'OUT_FOR_DELIVERY' ? (
                   <button
                     type="button"
                     onClick={() => setRejecting(o.id)}
                     className="rounded-lg bg-error-bg px-3 py-1.5 text-[11px] font-bold text-error"
                   >
-                    Reject
+                    {o.status === 'OUT_FOR_DELIVERY' ? 'Cancel order' : 'Reject'}
                   </button>
                 ) : null}
               </div>

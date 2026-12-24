@@ -480,12 +480,23 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    await client.auth.signOut();
+    knownUserRef.current = null;
+    setSession(null);
     setProfile(null);
     setCapabilities(DEFAULT_CAPABILITIES);
     setActiveWorkspace('buyer');
     setVisibleNavPages(DEFAULT_VISIBLE_PAGES);
     setWorkspaceModalOpen(false);
+    try {
+      localStorage.removeItem('oorulo-cart-storage');
+      localStorage.removeItem('oorulo-saved-items');
+    } catch {
+      // ignore storage errors
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('manaoori:signout'));
+    }
+    await client.auth.signOut();
   }, [client]);
 
   const refreshProfile = useCallback(async () => {

@@ -487,10 +487,17 @@ export function AdminWorkspacePage() {
       const { data, error } = await client
         .from('platform_settings')
         .select('key, value')
-        .in('key', ['service_start_ist', 'service_end_ist']);
+        .in('key', [
+          'service_start_ist',
+          'service_end_ist',
+          'service_radius_meters',
+          'default_serviceability_radius_meters',
+        ]);
       if (error) throw error;
       let start = DEFAULT_PLATFORM_CONFIG.serviceStartIst;
       let end = DEFAULT_PLATFORM_CONFIG.serviceEndIst;
+      let radius: number | null = null;
+      let fallbackRadius: number | null = null;
       for (const row of (data ?? []) as Array<{ key: string; value: unknown }>) {
         if (row.key === 'service_start_ist' && typeof row.value === 'string' && row.value.trim()) {
           start = row.value.trim().slice(0, 5);
@@ -498,8 +505,20 @@ export function AdminWorkspacePage() {
         if (row.key === 'service_end_ist' && typeof row.value === 'string' && row.value.trim()) {
           end = row.value.trim().slice(0, 5);
         }
+        if (row.key === 'service_radius_meters') {
+          const n = Number(row.value);
+          if (Number.isFinite(n) && n > 0) radius = n;
+        }
+        if (row.key === 'default_serviceability_radius_meters') {
+          const n = Number(row.value);
+          if (Number.isFinite(n) && n > 0) fallbackRadius = n;
+        }
       }
-      return { start, end };
+      return {
+        start,
+        end,
+        radius: radius ?? fallbackRadius ?? DEFAULT_PLATFORM_CONFIG.serviceRadiusMeters,
+      };
     },
   });
 
@@ -507,6 +526,7 @@ export function AdminWorkspacePage() {
     if (serviceHoursQuery.data) {
       setServiceStartIst(serviceHoursQuery.data.start);
       setServiceEndIst(serviceHoursQuery.data.end);
+      setServiceRadiusMeters(String(serviceHoursQuery.data.radius));
     }
   }, [serviceHoursQuery.data]);
 
@@ -604,21 +624,27 @@ export function AdminWorkspacePage() {
 
   const toggleService = async (service: ServiceRow) => {
     setFeedback(null);
+    const nextEnabled = !service.is_enabled_globally;
     const { error } = await client
       .from('services')
-      .update({ is_enabled_globally: !service.is_enabled_globally })
+      .update({ is_enabled_globally: nextEnabled })
       .eq('id', service.id);
     if (error) {
       setFeedback(error.message);
       return;
     }
+    queryClient.setQueryData<ServiceRow[]>(['admin-ws', 'services'], (prev) =>
+      (prev ?? []).map((s) =>
+        s.id === service.id ? { ...s, is_enabled_globally: nextEnabled } : s,
+      ),
+    );
     await client.rpc('log_audit_event', {
-      p_action: service.is_enabled_globally ? 'DISABLE_SERVICE' : 'ENABLE_SERVICE',
+      p_action: nextEnabled ? 'ENABLE_SERVICE' : 'DISABLE_SERVICE',
       p_entity_type: 'service',
       p_entity_id: service.slug,
       p_town_id: activeTown?.id ?? null,
     });
-    setFeedback(`${service.name} ${service.is_enabled_globally ? 'disabled' : 'enabled'}.`);
+    setFeedback(`${service.name} ${nextEnabled ? 'enabled' : 'disabled'}.`);
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'services'] });
   };
 
@@ -2588,6 +2614,11 @@ export function AdminWorkspacePage() {
           <div className="space-y-1.5">
             {(assignmentsQuery.data ?? []).map((a) => {
               const roleObj = Array.isArray(a.role) ? a.role[0] : a.role;
+              const matchedUser = (usersQuery.data ?? []).find((u) => u.id === a.user_id);
+              const userLabel =
+                matchedUser?.full_name ||
+                matchedUser?.phone ||
+                `User #${a.user_id.slice(0, 8)}`;
               return (
                 <div
                   key={a.id}
@@ -2595,7 +2626,7 @@ export function AdminWorkspacePage() {
                 >
                   <div>
                     <p className="font-bold text-ink">{roleObj?.code ?? 'ROLE'}</p>
-                    <p className="text-[11px] text-muted">User #{a.user_id.slice(0, 8)}</p>
+                    <p className="text-[11px] text-muted">{userLabel}</p>
                   </div>
                   <button
                     type="button"

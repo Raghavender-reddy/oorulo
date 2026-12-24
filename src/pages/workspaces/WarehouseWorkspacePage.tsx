@@ -26,7 +26,7 @@ interface PickTaskRow {
   readonly status: 'PENDING' | 'PICKING' | 'VERIFIED' | 'PACKED' | 'HANDED_OVER';
   readonly notes: string | null;
   readonly created_at: string;
-  readonly order?: { readonly order_number?: string | null } | null;
+  readonly order?: { readonly order_number?: string | null; readonly status?: string | null } | null;
 }
 
 interface VariantOption {
@@ -114,7 +114,7 @@ export function WarehouseWorkspacePage() {
     queryFn: async () => {
       const { data, error } = await client
         .from('order_pick_tasks')
-        .select('id, order_id, status, notes, created_at, order:orders(order_number)')
+        .select('id, order_id, status, notes, created_at, order:orders(order_number, status)')
         .order('created_at', { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -241,7 +241,10 @@ export function WarehouseWorkspacePage() {
 
   const handleGoodsReceive = async (e: FormEvent) => {
     e.preventDefault();
-    if (!receiveVariantId) return;
+    if (!receiveVariantId) {
+      setFeedback('Select a product variant before confirming goods receipt.');
+      return;
+    }
     const warehouseId =
       currentStorefront?.warehouseId ??
       (await resolveTownWarehouseId(client, currentStorefront?.id));
@@ -264,7 +267,9 @@ export function WarehouseWorkspacePage() {
   };
 
   const tasks = tasksQuery.data ?? [];
-  const activeTasks = tasks.filter((t) => t.status !== 'HANDED_OVER');
+  const activeTasks = tasks.filter(
+    (t) => t.status !== 'HANDED_OVER' && t.order?.status !== 'CANCELLED',
+  );
   const handedOverTasks = tasks.filter((t) => t.status === 'HANDED_OVER');
 
   return (

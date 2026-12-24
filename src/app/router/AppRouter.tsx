@@ -162,14 +162,33 @@ function BottomNavBar() {
 }
 
 /** Signed-in users without access never see a staff page. Guests still get the sign-in prompt. */
-function staffOnly(allowed: boolean, signedIn: boolean, page: ReactElement): ReactElement {
+function staffOnly(
+  allowed: boolean,
+  signedIn: boolean,
+  loading: boolean,
+  page: ReactElement,
+): ReactElement {
+  if (loading) {
+    return <p className="p-8 text-center text-sm font-bold text-muted">Loading workspace…</p>;
+  }
   return signedIn && !allowed ? <Navigate to="/home" replace /> : page;
 }
 
 export function AppRouter() {
   const location = useLocation();
-  const { capabilities, user } = useAuth();
+  const { capabilities, user, isLoading } = useAuth();
   const isSuperAdmin = capabilities.roles.includes('SUPER_ADMIN');
+
+  const isStaffRoute =
+    location.pathname.startsWith('/admin') ||
+    location.pathname.startsWith('/town-admin') ||
+    location.pathname.startsWith('/warehouse') ||
+    location.pathname.startsWith('/inventory') ||
+    location.pathname.startsWith('/finance') ||
+    location.pathname.startsWith('/support-desk') ||
+    location.pathname.startsWith('/delivery') ||
+    location.pathname.startsWith('/restaurant') ||
+    location.pathname.startsWith('/qa');
 
   const isOnboardingRoute =
     location.pathname === '/' ||
@@ -204,7 +223,7 @@ export function AppRouter() {
           topBanner={<PwaInstallBanner />}
           bottomBar={
             <>
-              {isStoreDiscoveryRoute ? null : <StickyBasketBar />}
+              {isStoreDiscoveryRoute || isStaffRoute ? null : <StickyBasketBar />}
               <BottomNavBar />
             </>
           }
@@ -221,23 +240,31 @@ export function AppRouter() {
             <Route path="/saved" element={<SavedPage />} />
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/seller" element={<Navigate to="/restaurant" replace />} />
-            <Route path="/restaurant" element={staffOnly(capabilities.isSeller, Boolean(user), <RestaurantOwnerPage />)} />
+            <Route path="/restaurant" element={staffOnly(capabilities.isSeller, Boolean(user), isLoading, <RestaurantOwnerPage />)} />
             <Route
               path="/town-admin"
               element={
-                user && !capabilities.isAdmin ? <Navigate to="/home" replace /> : <TownAdminPage />
+                staffOnly(capabilities.isAdmin, Boolean(user), isLoading, <TownAdminPage />)
               }
             />
-            <Route path="/admin" element={staffOnly(capabilities.isAdmin, Boolean(user), <AdminWorkspacePage />)} />
+            <Route path="/admin" element={staffOnly(capabilities.isAdmin, Boolean(user), isLoading, <AdminWorkspacePage />)} />
             <Route
               path="/qa"
-              element={isSuperAdmin ? <QaWorkspacePage /> : <Navigate to="/" replace />}
+              element={
+                isLoading ? (
+                  <p className="p-8 text-center text-sm font-bold text-muted">Loading workspace…</p>
+                ) : isSuperAdmin ? (
+                  <QaWorkspacePage />
+                ) : (
+                  <Navigate to="/" replace />
+                )
+              }
             />
-            <Route path="/inventory" element={staffOnly(capabilities.canAccessInventory, Boolean(user), <InventoryWorkspacePage />)} />
-            <Route path="/warehouse" element={staffOnly(capabilities.canAccessWarehouse, Boolean(user), <WarehouseWorkspacePage />)} />
-            <Route path="/delivery" element={staffOnly(capabilities.canAccessDelivery, Boolean(user), <DeliveryWorkspacePage />)} />
-            <Route path="/support-desk" element={staffOnly(capabilities.canAccessSupport, Boolean(user), <SupportDeskPage />)} />
-            <Route path="/finance" element={staffOnly(capabilities.canAccessFinance, Boolean(user), <FinanceWorkspacePage />)} />
+            <Route path="/inventory" element={staffOnly(capabilities.canAccessInventory, Boolean(user), isLoading, <InventoryWorkspacePage />)} />
+            <Route path="/warehouse" element={staffOnly(capabilities.canAccessWarehouse, Boolean(user), isLoading, <WarehouseWorkspacePage />)} />
+            <Route path="/delivery" element={staffOnly(capabilities.canAccessDelivery, Boolean(user), isLoading, <DeliveryWorkspacePage />)} />
+            <Route path="/support-desk" element={staffOnly(capabilities.canAccessSupport, Boolean(user), isLoading, <SupportDeskPage />)} />
+            <Route path="/finance" element={staffOnly(capabilities.canAccessFinance, Boolean(user), isLoading, <FinanceWorkspacePage />)} />
             <Route path="/support" element={<SupportPage />} />
             <Route path="/help" element={<SupportPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />

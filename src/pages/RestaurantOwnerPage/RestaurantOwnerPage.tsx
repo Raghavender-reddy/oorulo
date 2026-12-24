@@ -22,6 +22,7 @@ interface DishRow {
 
 interface ShopRow {
   readonly id: string;
+  readonly town_id: string;
   readonly name: string;
   readonly phone_whatsapp: string;
   readonly address_line: string;
@@ -54,7 +55,7 @@ export function RestaurantOwnerPage() {
       // Admin can act as any restaurant; an owner sees only their own.
       let q = client
         .from('shops')
-        .select('id, name, phone_whatsapp, address_line, is_open, is_verified, opens_at, closes_at, is_hub');
+        .select('id, town_id, name, phone_whatsapp, address_line, is_open, is_verified, opens_at, closes_at, is_hub');
       if (!isAdmin) q = q.eq('owner_id', user?.id ?? '');
       const { data, error } = await q
         .eq('is_hub', false)
@@ -130,7 +131,7 @@ export function RestaurantOwnerPage() {
       </header>
 
       {tab === 'orders' ? <RestaurantKitchenDesk shopId={shop.id} /> : null}
-      {tab === 'menu' ? <MenuTab shopId={shop.id} townId={(activeTown ?? launchedTowns[0])?.id ?? ''} /> : null}
+      {tab === 'menu' ? <MenuTab shopId={shop.id} townId={shop.town_id} /> : null}
       {tab === 'profile' ? <ProfileTab shop={shop} onSaved={refreshShops} /> : null}
     </div>
   );
@@ -202,6 +203,7 @@ function ProfileTab({ shop, onSaved }: { readonly shop: ShopRow; readonly onSave
   const [closes, setCloses] = useState((shop.closes_at ?? '').slice(0, 5));
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [toggling, setToggling] = useState(false);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -230,17 +232,23 @@ function ProfileTab({ shop, onSaved }: { readonly shop: ShopRow; readonly onSave
   };
 
   const toggleOpen = async () => {
-    const { error: err } = await client.from('shops').update({ is_open: !shop.is_open }).eq('id', shop.id);
-    setError(err ? describe(err) : null);
-    onSaved();
+    setToggling(true);
+    try {
+      const { error: err } = await client.from('shops').update({ is_open: !shop.is_open }).eq('id', shop.id);
+      setError(err ? describe(err) : null);
+      if (!err) setMessage(shop.is_open ? 'Restaurant closed.' : 'Restaurant opened.');
+      onSaved();
+    } finally {
+      setToggling(false);
+    }
   };
 
   return (
     <section aria-label="Restaurant profile" className="space-y-3 rounded-2xl border border-line bg-white p-4 text-sm">
       {message ? <p role="status" className="m-0 rounded-xl border border-success/40 bg-success-bg px-3 py-2 text-xs font-bold text-success">{message}</p> : null}
       {error ? <p role="alert" className="m-0 rounded-xl border border-error/40 bg-error-bg px-3 py-2 text-xs font-bold text-error">{error}</p> : null}
-      <button type="button" onClick={() => void toggleOpen()} className={`w-full rounded-xl px-4 py-2.5 font-extrabold ${shop.is_open ? 'bg-success-bg text-success border border-success/40' : 'bg-error-bg text-error border border-error/40'}`}>
-        {shop.is_open ? 'Open for orders. Tap to close' : 'Closed. Tap to open'}
+      <button type="button" disabled={toggling} onClick={() => void toggleOpen()} className={`w-full rounded-xl px-4 py-2.5 font-extrabold disabled:opacity-60 ${shop.is_open ? 'bg-success-bg text-success border border-success/40' : 'bg-error-bg text-error border border-error/40'}`}>
+        {toggling ? 'Updating…' : shop.is_open ? 'Open for orders. Tap to close' : 'Closed. Tap to open'}
       </button>
       <form onSubmit={(e) => void save(e)} className="space-y-2">
         <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Restaurant name" className="w-full rounded-xl border border-line px-3 py-2" />

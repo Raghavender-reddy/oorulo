@@ -227,7 +227,8 @@ export function CartDrawer() {
                   {/* Cart Items Card */}
                   <div className="divide-y divide-line rounded-2xl border border-line bg-white px-3.5">
                     {items.map((item) => {
-                      const approxMrp = Math.round(item.pricePaise * 1.25);
+                      const atStockLimit =
+                        item.listingType === 'PRODUCT' && item.qty >= item.stockQty;
                       return (
                         <div key={item.listingId} className="flex items-center gap-3 py-3.5">
                           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-line bg-white p-1">
@@ -259,9 +260,6 @@ export function CartDrawer() {
                               <span className="text-sm font-extrabold text-ink">
                                 {formatPaiseToInr(item.pricePaise * item.qty)}
                               </span>
-                              <span className="text-[11px] text-muted/60 line-through">
-                                {formatPaiseToInr(approxMrp * item.qty)}
-                              </span>
                             </div>
 
                             <div className="inline-flex h-8 items-center rounded-lg bg-[var(--color-brand)] px-1 text-white shadow-2xs">
@@ -282,9 +280,10 @@ export function CartDrawer() {
                               </span>
                               <button
                                 type="button"
+                                disabled={atStockLimit}
                                 onClick={() => updateQty(item.listingId, item.qty + 1)}
                                 aria-label={`Increase ${item.title}`}
-                                className="flex h-7 w-7 items-center justify-center rounded hover:bg-white/15"
+                                className="flex h-7 w-7 items-center justify-center rounded hover:bg-white/15 disabled:opacity-40"
                               >
                                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
@@ -387,7 +386,9 @@ export function CartDrawer() {
 
                   {!totals.minOrderMet && shop ? (
                     <p className="rounded-xl bg-warn-bg px-3 py-2 text-[11px] font-medium text-warn-ink">
-                      Minimum order for {shop.name} is {formatPaiseToInr(shop.minOrderPaise)}.
+                      Minimum order is {formatPaiseToInr(platformConfig.minOrderPaise)}. Add{' '}
+                      {formatPaiseToInr(Math.max(0, platformConfig.minOrderPaise - totals.subtotalPaise))}{' '}
+                      more to continue.
                     </p>
                   ) : null}
 

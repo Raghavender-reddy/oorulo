@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   useAuth,
   type VisibleNavPages,
@@ -109,6 +109,7 @@ const WORKSPACE_CARDS: ReadonlyArray<{
  */
 export function WorkspaceSwitcherModal() {
   const navigate = useNavigate();
+  const location = useLocation();
   const {
     user,
     profile,
@@ -140,8 +141,15 @@ export function WorkspaceSwitcherModal() {
       admin: pages.admin || chosenMode === 'admin',
     };
     applyWorkspacePreferences(chosenMode, adjustedPages);
-    if (chosenMode !== activeWorkspace || modeOverride !== undefined) {
-      navigate(WORKSPACE_ROUTES[chosenMode] ?? '/');
+    const targetRoute = WORKSPACE_ROUTES[chosenMode] ?? '/';
+    if (chosenMode !== activeWorkspace || modeOverride !== undefined || location.pathname !== targetRoute) {
+      if (chosenMode === 'admin' && location.pathname === '/town-admin') {
+        navigate('/admin');
+      } else if (chosenMode !== 'buyer' && location.pathname !== targetRoute) {
+        navigate(targetRoute);
+      } else if (modeOverride !== undefined || chosenMode !== activeWorkspace) {
+        navigate(targetRoute);
+      }
     }
   };
 

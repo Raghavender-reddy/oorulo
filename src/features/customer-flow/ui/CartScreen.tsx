@@ -1,10 +1,12 @@
 import { Minus, Plus, Trash2 } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Town } from '@/entities/town';
 import { cartDiscountPaise, useLiveOffers } from '@/features/offers';
 import { computeCartTotals, useCartStore, type CartItem, type CartKind } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { isFoodLine, useCartCheck, type LineCheck } from '../model/useCartCheck';
 import { useServiceHours } from '../model/useServiceHours';
@@ -20,7 +22,21 @@ import {
 export function CartScreen({ town }: { readonly town: Town }) {
   const navigate = useNavigate();
   const store = useStorefront(town);
-  const { shop, items, updateQty, removeItem, syncLine, setCheckoutKind } = useCartStore();
+  const {
+    shop,
+    items,
+    couponCode,
+    couponDiscountPaise,
+    applyCoupon,
+    clearCoupon,
+    updateQty,
+    removeItem,
+    syncLine,
+    setCheckoutKind,
+  } = useCartStore();
+  const [promoInput, setPromoInput] = useState(couponCode ?? '');
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
   const hours = useServiceHours();
   const { checks } = useCartCheck(items);
 
@@ -51,6 +67,40 @@ export function CartScreen({ town }: { readonly town: Town }) {
   const checkout = (kind: CartKind) => {
     setCheckoutKind(kind);
     navigate(`/t/${town.slug}/address`);
+  };
+
+  const handleApplyCoupon = async (e: FormEvent) => {
+    e.preventDefault();
+    const code = promoInput.trim().toUpperCase();
+    if (!code) {
+      setCouponError('Enter a coupon code.');
+      return;
+    }
+    setCouponError(null);
+    setValidatingCoupon(true);
+    try {
+      if (isSupabaseConfigured()) {
+        const { data, error } = await getSupabaseClient().rpc('validate_coupon_atomic', {
+          p_code: code,
+          p_subtotal_paise: totals.subtotalPaise,
+        });
+        if (!error && data && typeof data === 'object') {
+          const res = data as { valid?: boolean; reason?: string; discount_paise?: number };
+          if (res.valid && typeof res.discount_paise === 'number') {
+            applyCoupon(code, res.discount_paise);
+            setPromoInput(code);
+            return;
+          }
+          if (res.valid === false) {
+            setCouponError(res.reason ?? 'Coupon not applicable');
+            return;
+          }
+        }
+      }
+      setCouponError('Coupon not found or inactive');
+    } finally {
+      setValidatingCoupon(false);
+    }
   };
 
   const suggestions = store.listings
@@ -124,6 +174,52 @@ export function CartScreen({ town }: { readonly town: Town }) {
                 : `Add ${formatPaiseToInr(Math.max(0, freeDeliveryThreshold - totals.subtotalPaise))} more to unlock FREE Delivery`}
             </div>
           ) : null}
+
+          <div className="rounded-2xl border border-dashed border-line bg-white px-3.5 py-3">
+            {couponCode && couponDiscountPaise > 0 ? (
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <p className="m-0 font-extrabold text-ink">
+                  {couponCode} applied ·{' '}
+                  <span className="text-cta">-{formatPaiseToInr(couponDiscountPaise)}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={clearCoupon}
+                  className="font-bold text-error hover:underline"
+                >
+                  Remove
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={(e) => void handleApplyCoupon(e)} className="space-y-2">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={promoInput}
+                    onChange={(e) => {
+                      setPromoInput(e.target.value);
+                      setCouponError(null);
+                    }}
+                    placeholder="Coupon code"
+                    aria-label="Coupon code"
+                    className="min-w-0 flex-1 rounded-xl border border-line px-3 py-1.5 text-xs uppercase text-ink focus:border-brand focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={validatingCoupon}
+                    className="rounded-xl bg-brand px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                  >
+                    {validatingCoupon ? '...' : 'Apply'}
+                  </button>
+                </div>
+                {couponError ? (
+                  <p role="alert" className="m-0 text-[11px] font-medium text-error">
+                    {couponError}
+                  </p>
+                ) : null}
+              </form>
+            )}
+          </div>
 
           <div
             className={
