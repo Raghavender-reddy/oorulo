@@ -45,6 +45,7 @@ export function RiderHome({ userId }: { readonly userId: string }) {
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showTasks, setShowTasks] = useState(false);
 
   const availabilityQuery = useQuery({
     queryKey: ['rider-home', 'availability', userId],
@@ -420,12 +421,20 @@ export function RiderHome({ userId }: { readonly userId: string }) {
         </p>
       ) : null}
 
-      <details className="rounded-2xl border border-line bg-white p-3">
-        <summary className="cursor-pointer text-sm font-extrabold text-ink">My other tasks</summary>
-        <div className="mt-2">
-          <RiderTaskDesk />
-        </div>
-      </details>
+      <div className="rounded-2xl border border-line bg-white p-3">
+        <button
+          type="button"
+          onClick={() => setShowTasks((open) => !open)}
+          className="w-full text-left text-sm font-extrabold text-ink"
+        >
+          {showTasks ? 'Hide other tasks' : 'My other tasks'}
+        </button>
+        {showTasks ? (
+          <div className="mt-2">
+            <RiderTaskDesk />
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
