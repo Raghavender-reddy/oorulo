@@ -159,9 +159,11 @@ export function PayAtDoorPanel({
 export function DeliveredPanel({
   order,
   onRate,
+  existingRating,
 }: {
   readonly order: Order;
   readonly onRate?: () => void;
+  readonly existingRating?: number | null;
 }) {
   const [issueOpen, setIssueOpen] = useState(false);
   const [kind, setKind] = useState<IssueKind>('MISSING_ITEM');
@@ -231,8 +233,11 @@ export function DeliveredPanel({
             onClick={onRate}
             className="inline-flex h-10 items-center justify-center gap-1 rounded-xl bg-gold text-xs font-extrabold text-ink"
           >
-            <Star className="h-3.5 w-3.5" aria-hidden="true" />
-            Rate delivery
+            <Star
+              className={`h-3.5 w-3.5 ${existingRating ? 'fill-ink text-ink' : ''}`}
+              aria-hidden="true"
+            />
+            {existingRating ? `Rated ${existingRating}/5` : 'Rate delivery'}
           </button>
         ) : null}
         <button

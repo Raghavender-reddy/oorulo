@@ -12,6 +12,8 @@ interface StopRow {
   readonly stop_type: 'PICKUP' | 'DROP';
   readonly label: string;
   readonly address: string;
+  readonly lat: number | null;
+  readonly lng: number | null;
   readonly status: 'PENDING' | 'ARRIVED' | 'COMPLETED' | 'SKIPPED';
 }
 
@@ -19,6 +21,9 @@ interface RunRow {
   readonly id: string;
   readonly run_number: string;
   readonly status: string;
+  readonly created_at: string;
+  readonly completed_at: string | null;
+  readonly failure_reason: string | null;
   readonly stops: readonly StopRow[];
 }
 
@@ -30,8 +35,42 @@ const METHOD_LABEL: Record<Method, string> = {
   PREPAID: 'Already paid',
 };
 
-function mapsLink(address: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+function hasCoords(stop: { readonly lat?: number | null; readonly lng?: number | null }): stop is {
+  readonly lat: number;
+  readonly lng: number;
+} {
+  return (
+    typeof stop.lat === 'number' &&
+    Number.isFinite(stop.lat) &&
+    typeof stop.lng === 'number' &&
+    Number.isFinite(stop.lng)
+  );
+}
+
+function mapsLink(stop: {
+  readonly address: string;
+  readonly lat?: number | null;
+  readonly lng?: number | null;
+}): string {
+  if (hasCoords(stop)) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`;
+  }
+  const query =
+    stop.address.trim().toLowerCase() === 'hub'
+      ? 'Mana Oori Hub, Makthal, Telangana'
+      : stop.address;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+function formatRunDate(iso: string | null): string {
+  if (!iso) return '';
+  return new Date(iso).toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Kolkata',
+  });
 }
 
 /** The simple screen a delivery partner sees: one job, one next step, one button. */
@@ -69,7 +108,7 @@ export function RiderHome({ userId }: { readonly userId: string }) {
       const { data, error } = await client
         .from('delivery_runs')
         .select(
-          'id, run_number, status, stops:delivery_stops(id, stop_sequence, stop_type, label, address, status)',
+          'id, run_number, status, created_at, completed_at, failure_reason, stops:delivery_stops(id, stop_sequence, stop_type, label, address, lat, lng, status)',
         )
         .order('created_at', { ascending: false })
         .limit(30);
@@ -80,6 +119,9 @@ export function RiderHome({ userId }: { readonly userId: string }) {
 
   const activeRuns = (runsQuery.data ?? []).filter(
     (run) => !['COMPLETED', 'CANCELLED', 'FAILED'].includes(run.status),
+  );
+  const pastRuns = (runsQuery.data ?? []).filter((run) =>
+    ['COMPLETED', 'CANCELLED', 'FAILED'].includes(run.status),
   );
   const current = activeRuns[0] ?? null;
   const inTransit = current?.status === 'IN_TRANSIT';
@@ -247,11 +289,34 @@ export function RiderHome({ userId }: { readonly userId: string }) {
           {current.status === 'ASSIGNED' ? (
             <>
               <p className="m-0 text-base font-extrabold text-ink">New delivery for you</p>
-              {stops.map((stop) => (
-                <p key={stop.id} className="m-0 text-xs text-muted">
-                  {stop.stop_type === 'PICKUP' ? 'Pick up' : 'Deliver'}: {stop.label}, {stop.address}
-                </p>
-              ))}
+              <div className="space-y-2 rounded-xl border border-line bg-bg p-3">
+                {stops.map((stop) => (
+                  <div key={stop.id} className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="m-0 text-[11px] font-extrabold uppercase text-muted">
+                        {stop.stop_type === 'PICKUP' ? 'Pick up' : 'Deliver to'} · {stop.label}
+                      </p>
+                      <p className="m-0 mt-0.5 flex items-start gap-1 text-xs font-semibold text-ink">
+                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
+                        <span>
+                          {stop.address.trim().toLowerCase() === 'hub'
+                            ? 'Mana Oori Hub, Makthal, Telangana'
+                            : stop.address}
+                        </span>
+                      </p>
+                    </div>
+                    <a
+                      href={mapsLink(stop)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-brand"
+                    >
+                      <Navigation className="h-3 w-3" aria-hidden="true" />
+                      Map
+                    </a>
+                  </div>
+                ))}
+              </div>
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -272,14 +337,44 @@ export function RiderHome({ userId }: { readonly userId: string }) {
               </div>
             </>
           ) : current.status === 'ACCEPTED' ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void setRunStatus(current.id, 'IN_TRANSIT')}
-              className="min-h-[48px] w-full rounded-xl bg-cta text-sm font-extrabold text-white"
-            >
-              Start delivery
-            </button>
+            <>
+              <div className="space-y-2 rounded-xl border border-line bg-bg p-3">
+                {stops.map((stop) => (
+                  <div key={stop.id} className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="m-0 text-[11px] font-extrabold uppercase text-muted">
+                        {stop.stop_type === 'PICKUP' ? 'Pick up' : 'Deliver to'} · {stop.label}
+                      </p>
+                      <p className="m-0 mt-0.5 flex items-start gap-1 text-xs font-semibold text-ink">
+                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
+                        <span>
+                          {stop.address.trim().toLowerCase() === 'hub'
+                            ? 'Mana Oori Hub, Makthal, Telangana'
+                            : stop.address}
+                        </span>
+                      </p>
+                    </div>
+                    <a
+                      href={mapsLink(stop)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-brand"
+                    >
+                      <Navigation className="h-3 w-3" aria-hidden="true" />
+                      Map
+                    </a>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void setRunStatus(current.id, 'IN_TRANSIT')}
+                className="min-h-[48px] w-full rounded-xl bg-cta text-sm font-extrabold text-white"
+              >
+                Start delivery
+              </button>
+            </>
           ) : (
             <>
               {nextStop?.stop_type === 'PICKUP' ? (
@@ -290,12 +385,17 @@ export function RiderHome({ userId }: { readonly userId: string }) {
                   <p className="m-0 text-base font-extrabold text-ink">Pick up the order</p>
                   <p className="m-0 text-sm text-ink">{nextStop.label}</p>
                   <p className="m-0 flex items-start gap-1 text-xs text-muted">
-                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    {nextStop.address}
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
+                    <span>
+                      {nextStop.address.trim().toLowerCase() === 'hub'
+                        ? 'Mana Oori Hub, Makthal, Telangana'
+                        : nextStop.address}
+                      {hasCoords(nextStop) ? ' · GPS pin ready' : ''}
+                    </span>
                   </p>
                   <div className="flex gap-2">
                     <a
-                      href={mapsLink(nextStop.address)}
+                      href={mapsLink(nextStop)}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-line px-4 text-sm font-extrabold text-brand"
@@ -323,8 +423,11 @@ export function RiderHome({ userId }: { readonly userId: string }) {
                     <>
                       <p className="m-0 text-sm text-ink">{nextStop.label}</p>
                       <p className="m-0 flex items-start gap-1 text-xs text-muted">
-                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        {nextStop.address}
+                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
+                        <span>
+                          {nextStop.address}
+                          {hasCoords(nextStop) ? ' · GPS pin ready' : ''}
+                        </span>
                       </p>
                     </>
                   ) : null}
@@ -385,7 +488,7 @@ export function RiderHome({ userId }: { readonly userId: string }) {
                     <div className="flex gap-2">
                       {nextStop ? (
                         <a
-                          href={mapsLink(nextStop.address)}
+                          href={mapsLink(nextStop)}
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-line px-4 text-sm font-extrabold text-brand"
@@ -438,6 +541,78 @@ export function RiderHome({ userId }: { readonly userId: string }) {
           </div>
         ) : null}
       </div>
+
+      <section className="space-y-2.5 rounded-2xl border border-line bg-white p-4" aria-label="Past deliveries">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="m-0 text-sm font-extrabold text-ink">
+            Past deliveries ({pastRuns.length})
+          </h2>
+        </div>
+        {pastRuns.length === 0 ? (
+          <p className="m-0 text-xs text-muted">
+            Completed deliveries will appear here.
+          </p>
+        ) : (
+          <ul className="m-0 list-none space-y-2 p-0">
+            {pastRuns.map((run) => {
+              const dropStop =
+                run.stops.find((s) => s.stop_type === 'DROP') ?? run.stops[run.stops.length - 1] ?? null;
+              const statusTone =
+                run.status === 'COMPLETED'
+                  ? 'bg-tint text-brand'
+                  : run.status === 'FAILED'
+                    ? 'bg-error-bg text-error'
+                    : 'bg-bg text-muted';
+              const statusLabel =
+                run.status === 'COMPLETED'
+                  ? 'Delivered'
+                  : run.status === 'FAILED'
+                    ? 'Failed'
+                    : 'Cancelled';
+              return (
+                <li
+                  key={run.id}
+                  className="rounded-xl border border-line bg-bg/60 p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-ink">
+                      {dropStop?.label ?? run.run_number}
+                    </span>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${statusTone}`}>
+                      {statusLabel}
+                    </span>
+                  </div>
+                  <p className="m-0 mt-0.5 text-[11px] text-muted">
+                    Job {run.run_number} · {formatRunDate(run.completed_at ?? run.created_at)}
+                  </p>
+                  {dropStop ? (
+                    <div className="mt-1.5 flex items-start justify-between gap-2">
+                      <p className="m-0 flex items-start gap-1 text-xs text-ink">
+                        <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-muted" aria-hidden="true" />
+                        <span>{dropStop.address}</span>
+                      </p>
+                      <a
+                        href={mapsLink(dropStop)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-white px-2 py-1 text-[10px] font-bold text-brand"
+                      >
+                        <Navigation className="h-3 w-3" aria-hidden="true" />
+                        Map
+                      </a>
+                    </div>
+                  ) : null}
+                  {run.failure_reason ? (
+                    <p className="m-0 mt-1 text-[11px] font-semibold text-error">
+                      Reason: {run.failure_reason}
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

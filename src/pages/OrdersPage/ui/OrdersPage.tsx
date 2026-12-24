@@ -9,7 +9,7 @@ import {
   Star,
   XCircle,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Order, ReorderBasket } from '@/entities/order';
 import { useAuth } from '@/features/auth';
@@ -56,6 +56,8 @@ export function OrdersPage() {
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [trackedOrderId, setTrackedOrderId] = useState<string | null>(null);
   const [receiptTarget, setReceiptTarget] = useState<{ order: Order; shopName: string } | null>(null);
@@ -369,10 +371,46 @@ export function OrdersPage() {
     win.print();
   };
 
+  const reviewsQuery = useQuery({
+    queryKey: ['orders', 'reviews', user?.id],
+    enabled: user !== null,
+    queryFn: async () => {
+      if (!user) {
+        return [] as Array<{ order_id: string; rating: number; comment: string | null }>;
+      }
+      const { data, error } = await getSupabaseClient()
+        .from('reviews')
+        .select('order_id, rating, comment')
+        .eq('buyer_id', user.id);
+      if (error) {
+        return [] as Array<{ order_id: string; rating: number; comment: string | null }>;
+      }
+      return (data ?? []) as Array<{ order_id: string; rating: number; comment: string | null }>;
+    },
+  });
+
+  const reviewsByOrderId = useMemo(() => {
+    const map = new Map<string, { rating: number; comment: string | null }>();
+    for (const row of reviewsQuery.data ?? []) {
+      map.set(row.order_id, { rating: row.rating, comment: row.comment });
+    }
+    return map;
+  }, [reviewsQuery.data]);
+
+  const openReviewModal = (order: Order) => {
+    const existing = reviewsByOrderId.get(order.id);
+    setRating(existing?.rating ?? 5);
+    setComment(existing?.comment ?? '');
+    setReviewError(null);
+    setReviewOrder(order);
+  };
+
   const handleSubmitReview = async () => {
-    if (!reviewOrder) {
+    if (!reviewOrder || reviewSubmitting) {
       return;
     }
+    setReviewSubmitting(true);
+    setReviewError(null);
     const res = await orderRepository.submitReview({
       orderId: reviewOrder.id,
       shopId: reviewOrder.shop_id,
@@ -388,14 +426,19 @@ export function OrdersPage() {
         p_item_ratings: [],
         p_comment: comment.trim() || null,
       });
+      await queryClient.invalidateQueries({ queryKey: ['orders', 'reviews', user.id] });
       setFeedbackMsg(
         ratingError && !ratingError.message.toLowerCase().includes('already')
-          ? `Review saved. ${ratingError.message}`
-          : 'Thank you! Your review and delivery rating have been saved.',
+          ? `Review saved (${rating}/5). ${ratingError.message}`
+          : `Thank you! Your ${rating}/5 rating has been saved.`,
       );
+      setReviewSubmitting(false);
       setReviewOrder(null);
       setComment('');
+      setReviewError(null);
     } else {
+      setReviewSubmitting(false);
+      setReviewError(res.error.message);
       setFeedbackMsg(res.error.message);
     }
   };
@@ -457,7 +500,8 @@ export function OrdersPage() {
           <LiveOrderTrackingCard
           order={latestActiveOrder}
           townName={activeTown?.name ?? 'Makthal'}
-          onRate={() => setReviewOrder(latestActiveOrder)}
+          onRate={() => openReviewModal(latestActiveOrder)}
+          existingRating={reviewsByOrderId.get(latestActiveOrder.id)?.rating ?? null}
           onOrderChanged={() => void queryClient.invalidateQueries({ queryKey: ['orders'] })}
           onOpenChat={() => {
             setChatTarget({
@@ -786,11 +830,16 @@ export function OrdersPage() {
                   {order.status === 'DELIVERED' ? (
                     <button
                       type="button"
-                      onClick={() => setReviewOrder(order)}
+                      onClick={() => openReviewModal(order)}
                       className="inline-flex items-center gap-1 rounded-xl bg-gold px-3 py-2 text-xs font-extrabold text-ink"
                     >
-                      <Star className="h-3.5 w-3.5" aria-hidden="true" />
-                      Rate
+                      <Star
+                        className={`h-3.5 w-3.5 ${reviewsByOrderId.has(order.id) ? 'fill-ink text-ink' : ''}`}
+                        aria-hidden="true"
+                      />
+                      {reviewsByOrderId.has(order.id)
+                        ? `Rated ${reviewsByOrderId.get(order.id)?.rating}/5`
+                        : 'Rate'}
                     </button>
                   ) : null}
                 </div>
@@ -1020,20 +1069,37 @@ export function OrdersPage() {
               placeholder="How was product freshness or service quality?"
               className="mt-3 w-full rounded-xl border border-line bg-bg p-3 text-sm text-ink focus:border-brand focus:outline-none"
             />
+            {reviewError ? (
+              <p
+                role="alert"
+                className="mt-2 rounded-xl bg-error-bg px-3 py-2 text-xs font-bold text-error"
+              >
+                {reviewError}
+              </p>
+            ) : null}
             <div className="mt-4 flex gap-2">
               <button
                 type="button"
-                onClick={() => setReviewOrder(null)}
-                className="h-11 flex-1 rounded-xl border border-line text-xs font-extrabold text-ink"
+                disabled={reviewSubmitting}
+                onClick={() => {
+                  setReviewOrder(null);
+                  setReviewError(null);
+                }}
+                className="h-11 flex-1 rounded-xl border border-line text-xs font-extrabold text-ink disabled:opacity-60"
               >
                 Cancel
               </button>
               <button
                 type="button"
+                disabled={reviewSubmitting}
                 onClick={() => void handleSubmitReview()}
-                className="h-11 flex-1 rounded-xl bg-brand text-xs font-extrabold text-white"
+                className="h-11 flex-1 rounded-xl bg-brand text-xs font-extrabold text-white disabled:opacity-60"
               >
-                Submit review
+                {reviewSubmitting
+                  ? 'Saving…'
+                  : reviewsByOrderId.has(reviewOrder.id)
+                    ? 'Update review'
+                    : 'Submit review'}
               </button>
             </div>
           </div>

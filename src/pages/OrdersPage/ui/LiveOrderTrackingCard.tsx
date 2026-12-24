@@ -55,6 +55,7 @@ export interface LiveOrderTrackingCardProps {
   readonly townName: string;
   readonly onOpenChat?: () => void;
   readonly onRate?: () => void;
+  readonly existingRating?: number | null;
   readonly onOrderChanged?: () => void;
 }
 
@@ -141,6 +142,7 @@ export function LiveOrderTrackingCard({
   townName,
   onOpenChat,
   onRate,
+  existingRating,
   onOrderChanged,
 }: LiveOrderTrackingCardProps) {
   const navigate = useNavigate();
@@ -530,7 +532,7 @@ export function LiveOrderTrackingCard({
         ) : null}
 
         {order && order.status === 'DELIVERED' ? (
-          <DeliveredPanel order={order} onRate={onRate} />
+          <DeliveredPanel order={order} onRate={onRate} existingRating={existingRating} />
         ) : null}
 
         <section className="rounded-2xl border border-line bg-white p-3">
