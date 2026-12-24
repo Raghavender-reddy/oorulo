@@ -75,6 +75,8 @@ export function OrdersPage() {
   const ordersQuery = useQuery({
     queryKey: ['orders', 'buyer', user?.id],
     enabled: user !== null,
+    refetchInterval: 10000,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       if (!user) {
         return [];
