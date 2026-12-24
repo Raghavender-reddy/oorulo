@@ -6,14 +6,12 @@ import {
   CalendarClock,
   Check,
   CheckCircle2,
-  ChevronDown,
   DoorOpen,
   Hand,
   Loader2,
   Lock,
   MessageCircle,
   Phone,
-  ShieldCheck,
   Wallet,
   X,
   Zap,
@@ -531,7 +529,7 @@ export function CheckoutModal({
             <div>
               <h2 className="text-base font-extrabold text-ink">Delivery &amp; payment</h2>
               <p className="text-[11px] font-medium text-muted">
-                {totals.itemCount} {totals.itemCount === 1 ? 'Item' : 'Items'} • 100% hub delivery
+                {totals.itemCount} {totals.itemCount === 1 ? 'item' : 'items'} from your local shop
               </p>
             </div>
           </div>
@@ -558,7 +556,7 @@ export function CheckoutModal({
                 }}
                 className="text-[11px] font-extrabold tracking-wide text-[var(--color-cta)] hover:underline"
               >
-                {savedAddresses.length === 0 ? 'ADD ADDRESS' : 'MANAGE'}
+                {savedAddresses.length === 0 ? 'Add address' : 'Change'}
               </Link>
             </div>
             {!addressesLoaded && user ? (
@@ -566,7 +564,7 @@ export function CheckoutModal({
             ) : null}
             {addressesLoaded && savedAddresses.length === 0 ? (
               <p className="m-0 text-[12px] font-bold text-muted">
-                No delivery address yet. Tap ADD ADDRESS to add one.
+                Add your delivery address to place the order.
               </p>
             ) : null}
             {savedAddresses.map((addr) => (
@@ -595,7 +593,7 @@ export function CheckoutModal({
             ))}
           </section>
 
-          {/* Express vs Schedule Later Cards */}
+          {/* Express vs Deliver later Cards */}
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
@@ -613,9 +611,9 @@ export function CheckoutModal({
               ) : null}
               <p className="flex items-center gap-1 text-xs font-extrabold text-ink">
                 <Zap className="h-3.5 w-3.5 fill-gold text-gold" aria-hidden="true" />
-                Express Delivery
+                Deliver now
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-muted">In 15 MINS</p>
+              <p className="mt-0.5 text-[11px] font-medium text-muted">As soon as your order is packed</p>
               <p className="mt-1 text-[10px] font-bold text-[var(--color-cta)]">
                 {totals.deliveryFeePaise === 0
                   ? 'FREE delivery'
@@ -636,7 +634,7 @@ export function CheckoutModal({
                 <CalendarClock className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
                 Schedule Later
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-muted">Choose time slot</p>
+              <p className="mt-0.5 text-[11px] font-medium text-muted">Pick a time</p>
             </button>
           </div>
 
@@ -655,7 +653,7 @@ export function CheckoutModal({
             </select>
           ) : null}
 
-          {/* Delivery Instructions */}
+          {/* Note for the delivery partner */}
           <div>
             <p className="mb-2 text-xs font-extrabold text-ink">Delivery Instructions</p>
             <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
@@ -745,13 +743,13 @@ export function CheckoutModal({
           <div className="rounded-2xl border border-line bg-white p-3.5 text-xs text-muted shadow-2xs">
             <div className="space-y-1.5">
               <div className="flex justify-between">
-                <span>Item Subtotal</span>
+                <span>Items</span>
                 <span className="font-semibold text-ink">
                   {formatPaiseToInr(totals.subtotalPaise)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span>Delivery Fee (Flat)</span>
+                <span>Delivery fee</span>
                 <span className="font-bold text-[var(--color-cta)]">
                   {formatPaiseToInr(totals.deliveryFeePaise)}
                 </span>
@@ -773,7 +771,7 @@ export function CheckoutModal({
                 </div>
               ) : null}
               <div className="flex justify-between border-t border-dashed border-line pt-2 text-sm font-extrabold text-ink">
-                <span>Grand Total</span>
+                <span>Total to pay</span>
                 <span>{formatPaiseToInr(grandTotalPaise)}</span>
               </div>
             </div>
@@ -834,14 +832,18 @@ export function CheckoutModal({
         </form>
 
         {/* Sticky Bottom Pay Bar */}
+        {!selectedAddress || !totals.minOrderMet ? (
+          <p className="m-0 border-t border-line bg-warn-bg px-4 py-2 text-[11px] font-bold text-warn-ink">
+            {!selectedAddress
+              ? 'Add a delivery address to place your order.'
+              : `Add ${formatPaiseToInr(platformConfig.minOrderPaise - totals.subtotalPaise)} more to reach the minimum order of ${formatPaiseToInr(platformConfig.minOrderPaise)}.`}
+          </p>
+        ) : null}
         <div className="flex items-center justify-between gap-3 border-t border-line bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <div>
-            <p className="text-[11px] font-medium text-muted">To Pay</p>
+            <p className="text-[11px] font-medium text-muted">Total</p>
             <p className="text-lg font-extrabold leading-tight text-ink">
               {formatPaiseToInr(grandTotalPaise)}
-            </p>
-            <p className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--color-cta)]">
-              View detailed bill <ChevronDown className="h-3 w-3" aria-hidden="true" />
             </p>
           </div>
 
@@ -858,7 +860,7 @@ export function CheckoutModal({
             </span>
             <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-wide text-white/80">
               <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-              PAY AT THE DOOR • <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
+              Pay when it arrives
             </span>
           </button>
         </div>
