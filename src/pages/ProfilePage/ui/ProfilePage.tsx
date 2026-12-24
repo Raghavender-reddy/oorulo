@@ -1,6 +1,7 @@
 import {
   Bell,
   Check,
+  Heart,
   HelpCircle,
   LayoutGrid,
   LogIn,
@@ -469,7 +470,7 @@ export function ProfilePage() {
           onClick={() => navigate('/support')}
         />
         <KitListRow
-          icon={<Bell className="h-5 w-5" aria-hidden="true" />}
+          icon={<Heart className="h-5 w-5" aria-hidden="true" />}
           label="Saved Items"
           subtitle="Favourites & instant basket"
           onClick={() => navigate('/saved')}

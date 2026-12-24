@@ -68,7 +68,9 @@ export function OrdersPage() {
   // Keep delay banners honest without a reload.
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(t);
+    const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
+
+  return () => window.clearInterval(t);
   }, []);
 
   const ordersQuery = useQuery({
@@ -108,7 +110,9 @@ export function OrdersPage() {
         .select('id, order_id, leg_type, service_slug, fulfillment_status, sla_expires_at, collected_method')
         .in('order_id', orderIds);
       if (error) return [];
-      return (data ?? []) as Array<{
+      const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
+
+  return (data ?? []) as Array<{
         id: string;
         order_id: string;
         leg_type?: string;
@@ -158,7 +162,9 @@ export function OrdersPage() {
         .in('order_id', orderIds)
         .eq('substitution_status', 'PROPOSED');
       if (error) return [];
-      return (data ?? []) as SubstitutionRow[];
+      const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
+
+  return (data ?? []) as SubstitutionRow[];
     },
   });
 
@@ -204,13 +210,17 @@ export function OrdersPage() {
       )
       .subscribe();
 
-    return () => {
+    const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
+
+  return () => {
       void client.removeChannel(channel);
     };
   }, [user, queryClient]);
 
   if (!user) {
-    return (
+    const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
+
+  return (
       <div className="space-y-5 pb-8">
         <header>
           <h1 className="text-[21px] leading-7 font-extrabold text-ink">My orders</h1>
@@ -421,6 +431,8 @@ export function OrdersPage() {
     navigate('/cart');
   };
 
+  const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
+
   return (
     <div className="space-y-5 pb-8">
       <header className="flex items-end justify-between gap-2">
@@ -429,7 +441,7 @@ export function OrdersPage() {
           <p className="text-[12px] text-muted">
             {orders.length === 0
               ? 'Your orders will appear here'
-              : `${orders.length} ${orders.length === 1 ? 'order' : 'orders'} · Today ${orders.filter((o) => dateLabel(o.created_at) === 'Today').length} deliveries`}
+              : `${orders.length} ${orders.length === 1 ? 'order' : 'orders'} · Today ${todayCount} ${todayCount === 1 ? 'delivery' : 'deliveries'}`}
           </p>
         </div>
         <button
@@ -568,7 +580,9 @@ export function OrdersPage() {
               now,
             );
             const rejectedLeg = orderLegs.find((f) => f.fulfillment_status === 'REJECTED');
-            return (
+            const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
+
+  return (
               <article
                 key={order.id}
                 className="rounded-2xl border border-line bg-white p-4"
@@ -643,7 +657,9 @@ export function OrdersPage() {
                 {(() => {
                   const legs = (fulfillmentsQuery.data ?? []).filter((f) => f.order_id === order.id);
                   if (legs.length === 0) return null;
-                  return (
+                  const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
+
+  return (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {legs.map((leg) => {
                         const eta = etaQuery.data?.[leg.id] ?? null;
@@ -653,7 +669,9 @@ export function OrdersPage() {
                           leg.fulfillment_status !== 'REJECTED'
                             ? 'CANCELLED'
                             : leg.fulfillment_status;
-                        return (
+                        const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
+
+  return (
                           <span
                             key={leg.id}
                             className="rounded-md bg-tint px-2 py-0.5 text-[10px] font-bold text-brand"
@@ -673,7 +691,9 @@ export function OrdersPage() {
                 <ul className="mt-3 space-y-1 border-t border-line pt-2.5 text-xs text-ink">
                   {order.items.map((item) => {
                     const itemId = item.id;
-                    return (
+                    const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
+
+  return (
                       <li
                         key={itemId ?? item.listing_id}
                         className="flex items-center justify-between gap-2"

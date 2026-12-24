@@ -353,6 +353,11 @@ export function AdminOrderDesk() {
                 <p className="m-0 text-[11px] text-muted">
                   {o.delivery_address} · {o.buyer_phone}
                 </p>
+                {o.items.length === 0 ? (
+                  <p className="m-0 rounded-lg bg-warn-bg px-2.5 py-2 text-[11px] font-bold text-warn-ink">
+                    Order items could not be loaded. Refresh or check order_items permissions.
+                  </p>
+                ) : null}
                 <ul className="m-0 list-none space-y-1.5 p-0">
                   {o.items.map((i) => {
                     const gone = Boolean(i.is_removed);

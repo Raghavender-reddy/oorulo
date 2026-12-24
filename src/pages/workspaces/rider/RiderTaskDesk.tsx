@@ -34,7 +34,10 @@ export function RiderTaskDesk() {
     },
   });
 
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: ['rider-tasks'] });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['rider-tasks'] });
+    void queryClient.invalidateQueries({ queryKey: ['delivery-ws', 'runs'] });
+  };
 
   const run = async (fn: () => PromiseLike<{ error: { message: string } | null }>, ok: string) => {
     setBusy(true);
