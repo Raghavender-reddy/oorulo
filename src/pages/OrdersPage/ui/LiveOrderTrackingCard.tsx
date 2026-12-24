@@ -426,6 +426,8 @@ export function LiveOrderTrackingCard({
 
   const riderAssigned = Boolean(rider?.rider_name);
   const showMap =
+    order?.status !== 'DELIVERED' &&
+    order?.status !== 'CANCELLED' &&
     mapInfo !== null &&
     ((mapInfo.shop_lat !== null && mapInfo.shop_lng !== null) ||
       (mapInfo.delivery_lat !== null && mapInfo.delivery_lng !== null));
