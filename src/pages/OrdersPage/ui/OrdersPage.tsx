@@ -68,7 +68,6 @@ export function OrdersPage() {
   // Keep delay banners honest without a reload.
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 60_000);
-    const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
 
   return () => window.clearInterval(t);
   }, []);
@@ -110,7 +109,6 @@ export function OrdersPage() {
         .select('id, order_id, leg_type, service_slug, fulfillment_status, sla_expires_at, collected_method')
         .in('order_id', orderIds);
       if (error) return [];
-      const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
 
   return (data ?? []) as Array<{
         id: string;
@@ -162,7 +160,6 @@ export function OrdersPage() {
         .in('order_id', orderIds)
         .eq('substitution_status', 'PROPOSED');
       if (error) return [];
-      const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
 
   return (data ?? []) as SubstitutionRow[];
     },
@@ -210,7 +207,6 @@ export function OrdersPage() {
       )
       .subscribe();
 
-    const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
 
   return () => {
       void client.removeChannel(channel);
@@ -218,7 +214,6 @@ export function OrdersPage() {
   }, [user, queryClient]);
 
   if (!user) {
-    const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
 
   return (
       <div className="space-y-5 pb-8">
@@ -580,7 +575,6 @@ export function OrdersPage() {
               now,
             );
             const rejectedLeg = orderLegs.find((f) => f.fulfillment_status === 'REJECTED');
-            const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
 
   return (
               <article
@@ -657,7 +651,6 @@ export function OrdersPage() {
                 {(() => {
                   const legs = (fulfillmentsQuery.data ?? []).filter((f) => f.order_id === order.id);
                   if (legs.length === 0) return null;
-                  const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
 
   return (
                     <div className="mt-2 flex flex-wrap gap-1.5">
@@ -669,7 +662,6 @@ export function OrdersPage() {
                           leg.fulfillment_status !== 'REJECTED'
                             ? 'CANCELLED'
                             : leg.fulfillment_status;
-                        const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
 
   return (
                           <span
@@ -691,7 +683,6 @@ export function OrdersPage() {
                 <ul className="mt-3 space-y-1 border-t border-line pt-2.5 text-xs text-ink">
                   {order.items.map((item) => {
                     const itemId = item.id;
-                    const todayCount = orders.filter((o) => dateLabel(o.created_at) === 'Today').length;
 
   return (
                       <li
