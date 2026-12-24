@@ -127,18 +127,11 @@ export function CartDrawer() {
           }
         }
       } catch {
-        // Fallback below if migration 007 RPC is not yet deployed
+        // Falls through to the error message below.
       }
     }
 
-    // Local fallback validation matching seeded coupons
-    if (code === 'OORU10' && totals.subtotalPaise >= 19900) {
-      applyCoupon('OORU10', Math.min(10000, Math.round(totals.subtotalPaise * 0.1)));
-    } else if ((code === 'OORU50' || code === 'OORU100') && totals.subtotalPaise >= 19900) {
-      applyCoupon(code, 5000);
-    } else {
-      setCouponError('Invalid code or minimum order ₹199 not met');
-    }
+    setCouponError('Could not check this coupon right now. Please try again.');
     setValidatingCoupon(false);
   };
 
