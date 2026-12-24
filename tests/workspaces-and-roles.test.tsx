@@ -185,7 +185,7 @@ describe('Mana Oori Screens — Role-Based Access & Functionality', () => {
   it('allows DELIVERY_PARTNER vs DELIVERY_SUPERVISOR scoped controls in DeliveryWorkspacePage', () => {
     setRole(['DELIVERY_PARTNER']);
     const { unmount } = renderWithProviders(<DeliveryWorkspacePage />);
-    expect(screen.getByText('Delivery Fleet Workspace')).toBeInTheDocument();
+    expect(screen.getByText('My deliveries')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Dispatch & Consolidate/i })).not.toBeInTheDocument();
     unmount();
 

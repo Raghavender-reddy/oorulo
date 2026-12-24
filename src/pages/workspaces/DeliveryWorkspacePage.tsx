@@ -1,3 +1,4 @@
+import { RiderHome } from './rider/RiderHome';
 import { RiderTaskDesk } from './rider/RiderTaskDesk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ClipboardList, MapPin, Navigation, Power, Truck } from 'lucide-react';
@@ -118,6 +119,10 @@ export function DeliveryWorkspacePage() {
 
   if (!user || !capabilities.canAccessDelivery) {
     return <WorkspaceUnauthorized workspaceName="Mana Oori Delivery Fleet Workspace" />;
+  }
+
+  if (!isSupervisor) {
+    return <RiderHome userId={user.id} />;
   }
 
   const toggleAvailability = async () => {

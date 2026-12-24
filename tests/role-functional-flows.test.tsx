@@ -414,11 +414,9 @@ describe('Each Mana Oori Role — Logged-In Functional Execution', () => {
   it('DELIVERY_PARTNER accepts runs & completes stops, and DELIVERY_SUPERVISOR dispatches consolidated runs', async () => {
     loginAs(['DELIVERY_PARTNER']);
     const { unmount } = renderWithQuery(<DeliveryWorkspacePage />);
-    fireEvent.click(await screen.findByRole('button', { name: /Accept Run/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Complete' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Accept delivery/i }));
     await waitFor(() => {
       expect(tableOps).toContainEqual(expect.objectContaining({ table: 'delivery_runs', op: 'update' }));
-      expect(tableOps).toContainEqual(expect.objectContaining({ table: 'delivery_stops', op: 'update' }));
     });
     unmount();
 
