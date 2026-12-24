@@ -377,7 +377,7 @@ function ConfirmedState({
       <div className="space-y-2">
         <button
           type="button"
-          onClick={() => navigate(`/orders/${orderId}?stage=tracking`)}
+          onClick={() => navigate('/orders')}
           className="w-full h-11 rounded-xl bg-brand px-5 text-xs font-extrabold text-white"
         >
           Track order

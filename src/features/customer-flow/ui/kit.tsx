@@ -13,6 +13,7 @@ import {
   type ShopConflictPrompt,
 } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { useSafeBack } from '@/shared/lib/useSafeBack';
 import { DEFAULT_PLATFORM_CONFIG, formatServiceHoursRange } from '@/shared/lib/platformConfig';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { useServiceHours } from '../model/useServiceHours';
@@ -118,13 +119,13 @@ export function ScreenHeader({
   readonly right?: ReactNode;
   readonly onBack?: () => void;
 }) {
-  const navigate = useNavigate();
+  const goBack = useSafeBack('/home');
   return (
     <Header
       kind="screen"
       title={title}
       subtitle={subtitle}
-      onBack={onBack ?? (() => navigate(-1))}
+      onBack={onBack ?? goBack}
       rightAction={right}
     />
   );

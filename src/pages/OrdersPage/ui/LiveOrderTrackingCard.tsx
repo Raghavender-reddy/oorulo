@@ -1,9 +1,10 @@
 import type { LayerGroup, Map as LeafletMap } from 'leaflet';
 import { ArrowLeft, Bike, Check, HelpCircle, Share2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import type { Order, OrderStatus } from '@/entities/order';
+import { useNavigate } from 'react-router-dom';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { useSafeBack } from '@/shared/lib/useSafeBack';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { DEFAULT_LOST_AFTER_SECONDS, isSignalLost, telHref } from '../model/delivery';
@@ -146,6 +147,7 @@ export function LiveOrderTrackingCard({
   onOrderChanged,
 }: LiveOrderTrackingCardProps) {
   const navigate = useNavigate();
+  const goBack = useSafeBack('/home');
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const layerRef = useRef<LayerGroup | null>(null);
@@ -437,7 +439,7 @@ export function LiveOrderTrackingCard({
       <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2.5">
         <button
           type="button"
-          onClick={() => navigate(-1)}
+          onClick={goBack}
           aria-label="Back"
           className="flex h-8 w-8 items-center justify-center rounded-full text-ink hover:bg-tint"
         >
