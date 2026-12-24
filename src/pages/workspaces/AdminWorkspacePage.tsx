@@ -422,7 +422,7 @@ export function AdminWorkspacePage() {
         .from('profiles')
         .select('id, full_name, phone, role')
         .order('created_at', { ascending: false })
-        .limit(50);
+        .limit(200);
       if (error) throw error;
       return (data ?? []) as ProfileRow[];
     },
@@ -434,15 +434,19 @@ export function AdminWorkspacePage() {
     queryFn: async () => {
       const { data, error } = await client
         .from('user_roles')
-        .select('id, user_id, is_active, role:roles(code, name)')
+        .select('id, user_id, is_active, role:roles(code, name), profile:profiles(full_name, phone)')
         .eq('is_active', true)
-        .limit(100);
+        .limit(200);
       if (error) throw error;
       return (data ?? []) as Array<{
         id: string;
         user_id: string;
         is_active: boolean;
         role?: { code?: string; name?: string } | Array<{ code?: string; name?: string }> | null;
+        profile?:
+          | { full_name?: string | null; phone?: string | null }
+          | Array<{ full_name?: string | null; phone?: string | null }>
+          | null;
       }>;
     },
   });
@@ -2614,9 +2618,12 @@ export function AdminWorkspacePage() {
           <div className="space-y-1.5">
             {(assignmentsQuery.data ?? []).map((a) => {
               const roleObj = Array.isArray(a.role) ? a.role[0] : a.role;
+              const profileObj = Array.isArray(a.profile) ? a.profile[0] : a.profile;
               const matchedUser = (usersQuery.data ?? []).find((u) => u.id === a.user_id);
               const userLabel =
+                profileObj?.full_name ||
                 matchedUser?.full_name ||
+                profileObj?.phone ||
                 matchedUser?.phone ||
                 `User #${a.user_id.slice(0, 8)}`;
               return (

@@ -426,7 +426,7 @@ export function WarehouseWorkspacePage() {
       ) : null}
 
       {tab === 'receiving' ? (
-        <form onSubmit={handleGoodsReceive} className="space-y-3 rounded-2xl border border-line bg-white p-4">
+        <form noValidate onSubmit={handleGoodsReceive} className="space-y-3 rounded-2xl border border-line bg-white p-4">
           <h2 className="text-sm font-extrabold text-ink">Goods Receiving &amp; Batch Verification</h2>
           {variantsQuery.isLoading ? (
             <LoadingRegion label="Loading product variants…" className="space-y-2">

@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { useAuth } from '../model/AuthProvider';
@@ -27,11 +27,35 @@ export function CustomerAuthForm({ initialMode = 'signin' }: { readonly initialM
   const [name, setName] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const isEmail = identifier.includes('@');
+
+  const handleForgotPassword = async () => {
+    setError(null);
+    setNotice(null);
+    const trimmed = identifier.trim();
+    if (!trimmed || !trimmed.includes('@')) {
+      setError('Enter your email address above first to reset your password.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error: resetErr } = await getSupabaseClient().auth.resetPasswordForEmail(trimmed, {
+        redirectTo: `${window.location.origin}/login`,
+      });
+      if (resetErr) {
+        setError(describeProblem(resetErr.message));
+        return;
+      }
+      setNotice(`Password reset link sent to ${trimmed}. Check your inbox.`);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -113,22 +137,55 @@ export function CustomerAuthForm({ initialMode = 'signin' }: { readonly initialM
           type="text"
           required
           value={identifier}
-          onChange={(e) => setIdentifier(e.target.value)}
+          onChange={(e) => {
+            setIdentifier(e.target.value);
+            setError(null);
+            setNotice(null);
+          }}
           placeholder="Phone number or email"
           autoComplete="username"
           inputMode="email"
           className={inputClass}
         />
-        <input
-          type="password"
-          required
-          minLength={6}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder={mode === 'signup' ? 'Create a password (min 6)' : 'Password'}
-          autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-          className={inputClass}
-        />
+        <div className="relative">
+          <input
+            type={showPassword ? 'text' : 'password'}
+            required
+            minLength={6}
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setError(null);
+              setNotice(null);
+            }}
+            placeholder={mode === 'signup' ? 'Create a password (min 6)' : 'Password'}
+            autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+            className={`${inputClass} pr-11`}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-lg p-1 text-muted hover:text-ink"
+          >
+            {showPassword ? (
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+        {mode === 'signin' ? (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => void handleForgotPassword()}
+              className="text-xs font-bold text-brand hover:underline"
+            >
+              Forgot password?
+            </button>
+          </div>
+        ) : null}
         <button
           type="submit"
           disabled={busy}
