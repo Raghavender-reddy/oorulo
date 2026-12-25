@@ -49,25 +49,38 @@ export async function enablePush(): Promise<string | null> {
     return 'Alerts are blocked. Allow notifications for this app in your phone settings.';
   }
   const client = getSupabaseClient();
-  const { data: publicKey } = await client.rpc('get_push_public_key');
-  if (typeof publicKey !== 'string' || publicKey.length === 0) {
-    return 'Alerts are not set up yet. Please try again later.';
+  const { data: publicKey, error: keyError } = await client.rpc('get_push_public_key');
+  if (keyError) {
+    return `Alerts are not ready: ${keyError.message}`;
   }
-  const reg = await navigator.serviceWorker.ready;
-  const existing = await reg.pushManager.getSubscription();
-  const sub =
-    existing ??
-    (await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: keyToBytes(publicKey),
-    }));
+  if (typeof publicKey !== 'string' || publicKey.length === 0) {
+    return 'Alerts are not set up yet: the push key is missing in the database.';
+  }
+  const reg = await Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 8000)),
+  ]);
+  if (!reg) {
+    return 'The app is still starting up. Close it fully, open it again and retry.';
+  }
+  let sub: PushSubscription;
+  try {
+    sub =
+      (await reg.pushManager.getSubscription()) ??
+      (await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: keyToBytes(publicKey),
+      }));
+  } catch (e) {
+    return `This phone refused the alert setup: ${e instanceof Error ? e.message : 'unknown error'}`;
+  }
   const { error } = await client.rpc('save_push_subscription', {
     p_endpoint: sub.endpoint,
     p_p256dh: bufToB64(sub.getKey('p256dh')),
     p_auth: bufToB64(sub.getKey('auth')),
     p_user_agent: navigator.userAgent.slice(0, 200),
   });
-  return error ? 'Could not save this phone for alerts. Please try again.' : null;
+  return error ? `Could not save this phone: ${error.message}` : null;
 }
 
 export async function disablePush(): Promise<void> {
