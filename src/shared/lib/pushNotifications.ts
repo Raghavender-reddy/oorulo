@@ -11,7 +11,11 @@ export function pushSupported(): boolean {
   );
 }
 
-function keyToBytes(base64Url: string): ArrayBuffer {
+function keyToBytes(rawKey: string): ArrayBuffer {
+  const base64Url = rawKey.replace(/["'\s]/g, '');
+  if (!/^[A-Za-z0-9_-]{80,100}$/.test(base64Url)) {
+    throw new Error('the push key saved in the database is not a valid VAPID public key');
+  }
   const padding = '='.repeat((4 - (base64Url.length % 4)) % 4);
   const base64 = (base64Url + padding).replace(/-/g, '+').replace(/_/g, '/');
   const raw = atob(base64);
