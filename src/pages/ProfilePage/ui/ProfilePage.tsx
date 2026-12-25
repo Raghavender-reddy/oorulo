@@ -19,6 +19,7 @@ import { useTownContext } from '@/features/town-discovery';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { FeedbackBanner } from '@/shared/ui/FeedbackBanner';
 import { BTN_ACTION_GOLD, BTN_SUBMIT } from '@/shared/ui/buttonStyles';
+import { PushAlertsCard } from './PushAlertsCard';
 import { KitListRow, KitPrimaryButton, KitSecondaryButton } from '@/shared/ui/uiKit';
 
 export function ProfilePage() {
@@ -385,6 +386,8 @@ export function ProfilePage() {
               Manage
             </button>
           </section>
+
+          <PushAlertsCard />
 
           <SignInMethodsCard user={user} />
         </>
