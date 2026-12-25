@@ -31,12 +31,12 @@ import {
 import { useTownContext } from '@/features/town-discovery';
 import {
   analyticsTracker,
-  notificationProvider,
   orderRepository,
   paymentGateway,
 } from '@/shared/config/container';
 import { NetworkError, ok } from '@/shared/lib/result';
 import { formatPaiseToInr } from '@/shared/lib/format';
+import { enablePush } from '@/shared/lib/pushNotifications';
 import {
   DEFAULT_PLATFORM_CONFIG,
   fetchPlatformConfig,
@@ -451,10 +451,8 @@ export function CheckoutModal({
                 <button
                   type="button"
                   onClick={async () => {
-                    const res = await notificationProvider.registerDeviceToken(user.id);
-                    setPushPromptMsg(
-                      res.ok ? 'Order delivery alerts enabled.' : res.error.message,
-                    );
+                    const problem = await enablePush();
+                    setPushPromptMsg(problem ?? 'Order delivery alerts enabled.');
                   }}
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-brand)] hover:underline"
                 >

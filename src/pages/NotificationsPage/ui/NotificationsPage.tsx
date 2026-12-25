@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, BellRing, CheckCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/features/auth';
-import { notificationProvider } from '@/shared/config/container';
+import { enablePush } from '@/shared/lib/pushNotifications';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { CardListSkeleton } from '@/shared/ui/Skeleton';
 
@@ -54,10 +54,8 @@ export function NotificationsPage() {
   }
 
   const handleEnablePush = async () => {
-    const res = await notificationProvider.registerDeviceToken(user.id);
-    setPushStatus(
-      res.ok ? 'Push alerts enabled for this device.' : res.error.message,
-    );
+    const problem = await enablePush();
+    setPushStatus(problem ?? 'Push alerts enabled for this device.');
   };
 
   const markAllRead = async () => {

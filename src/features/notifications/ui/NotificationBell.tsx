@@ -2,7 +2,7 @@ import { Bell, BellRing, Check, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
-import { notificationProvider } from '@/shared/config/container';
+import { enablePush, pushSupported } from '@/shared/lib/pushNotifications';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
 interface LiveAlert {
@@ -68,12 +68,8 @@ export function NotificationBell() {
   }
 
   const handleEnablePush = async () => {
-    const res = await notificationProvider.registerDeviceToken(user.id);
-    if (res.ok) {
-      setPushStatus('Order alerts enabled');
-    } else {
-      setPushStatus(res.error.message);
-    }
+    const problem = await enablePush();
+    setPushStatus(problem ?? 'Order alerts enabled on this phone');
   };
 
   return (
@@ -105,7 +101,7 @@ export function NotificationBell() {
             </button>
           </div>
 
-          {notificationProvider.isSupported() ? (
+          {pushSupported() ? (
             <button
               type="button"
               onClick={() => void handleEnablePush()}
