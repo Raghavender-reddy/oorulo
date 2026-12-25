@@ -1364,6 +1364,19 @@ export function AdminWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'coupons'] });
   };
 
+  const deleteCoupon = async (coupon: CouponRow) => {
+    if (!window.confirm(`Delete coupon ${coupon.code}?`)) return;
+    const { error } = await client.from('coupons').delete().eq('id', coupon.id);
+    if (error) {
+      // A coupon already used on orders cannot be removed; switch it off instead.
+      await client.from('coupons').update({ is_active: false }).eq('id', coupon.id);
+      setFeedback(`${coupon.code} was used on orders, so it was switched off instead of deleted.`);
+    } else {
+      setFeedback(`Coupon ${coupon.code} deleted.`);
+    }
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'coupons'] });
+  };
+
   const tabs: ReadonlyArray<{ id: AdminTab; label: string; icon: typeof ShieldCheck }> = [
     { id: 'overview', label: 'Overview', icon: ShieldCheck },
     { id: 'alerts', label: 'Alerts', icon: BellRing },
@@ -2713,15 +2726,24 @@ export function AdminWorkspacePage() {
                     Min order {formatPaiseToInr(c.min_order_paise)}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void toggleCouponActive(c)}
-                  className={`rounded-full px-2.5 py-1 text-[10px] transition ${toggleStatusButtonClass(
-                    c.is_active,
-                  )}`}
-                >
-                  {c.is_active ? 'Active' : 'Inactive'}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void toggleCouponActive(c)}
+                    className={`rounded-full px-2.5 py-1 text-[10px] transition ${toggleStatusButtonClass(
+                      c.is_active,
+                    )}`}
+                  >
+                    {c.is_active ? 'Active' : 'Inactive'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void deleteCoupon(c)}
+                    className="rounded-full border border-error/30 bg-error-bg px-2.5 py-1 text-[10px] font-bold text-error"
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
             ))}
           </div>
