@@ -53,12 +53,30 @@ export async function enablePush(): Promise<string | null> {
     return 'Alerts are blocked. Allow notifications for this app in your phone settings.';
   }
   const client = getSupabaseClient();
-  const { data: publicKey, error: keyError } = await client.rpc('get_push_public_key');
+  let publicKey: string | null = null;
+  const { data: storedKey, error: keyError } = await client.rpc('get_push_public_key');
   if (keyError) {
     return `Alerts are not ready: ${keyError.message}`;
   }
-  if (typeof publicKey !== 'string' || publicKey.length === 0) {
-    return 'Alerts are not set up yet: the push key is missing in the database.';
+  if (typeof storedKey === 'string' && storedKey.length > 0) {
+    publicKey = storedKey;
+  } else {
+    // First time: the server function creates the key pair and returns the public key.
+    try {
+      const res = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL ?? ''}/functions/v1/send-push?action=public-key`,
+        { headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY ?? '' } },
+      );
+      if (res.ok) {
+        const body = (await res.json()) as { publicKey?: string };
+        publicKey = body.publicKey ?? null;
+      }
+    } catch {
+      publicKey = null;
+    }
+  }
+  if (!publicKey) {
+    return 'Alerts are not set up yet: the send-push function is not deployed.';
   }
   const reg = await Promise.race([
     navigator.serviceWorker.ready,
