@@ -49,7 +49,7 @@ export function OrderChatDrawer({
 
     const client = getSupabaseClient();
     const channel = client
-      .channel(`order-chat-${orderId}`)
+      .channel(`order-chat-${orderId}-${Math.random().toString(36).slice(2)}`)
       .on(
         'postgres_changes',
         {

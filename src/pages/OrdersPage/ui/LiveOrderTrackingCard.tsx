@@ -318,7 +318,7 @@ export function LiveOrderTrackingCard({
     const client = getSupabaseClient();
     const channels = runIds.map((runId) =>
       client
-        .channel(`tracking-${orderId}-${runId}`)
+        .channel(`tracking-${orderId}-${runId}-${Math.random().toString(36).slice(2)}`)
         .on(
           'postgres_changes',
           {

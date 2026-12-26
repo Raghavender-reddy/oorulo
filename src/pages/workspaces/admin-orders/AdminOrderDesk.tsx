@@ -126,7 +126,7 @@ export function AdminOrderDesk() {
   // New orders and status changes show up without a refresh.
   useEffect(() => {
     const channel = client
-      .channel('admin-order-desk')
+      .channel(`admin-order-desk-${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
         void queryClient.invalidateQueries({ queryKey: ['admin-desk'] });
       })

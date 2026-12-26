@@ -156,7 +156,7 @@ export function useFoodCatalog(town: Town) {
       void queryClient.invalidateQueries({ queryKey: ['food-dishes', town.id] });
     };
     const channel = client
-      .channel(`food-${town.id}`)
+      .channel(`food-${town.id}-${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'shops', filter: `town_id=eq.${town.id}` }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'listings', filter: `town_id=eq.${town.id}` }, refresh)
       .subscribe();

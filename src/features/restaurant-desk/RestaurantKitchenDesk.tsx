@@ -37,7 +37,7 @@ export function RestaurantKitchenDesk({ shopId }: { readonly shopId: string }) {
 
   useEffect(() => {
     const channel = client
-      .channel(`kitchen-${shopId}`)
+      .channel(`kitchen-${shopId}-${Math.random().toString(36).slice(2)}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'order_fulfillments', filter: `shop_id=eq.${shopId}` },

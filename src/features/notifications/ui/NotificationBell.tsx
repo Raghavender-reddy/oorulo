@@ -25,7 +25,7 @@ export function NotificationBell() {
 
     const client = getSupabaseClient();
     const channel = client
-      .channel(`user-order-alerts-${user.id}`)
+      .channel(`user-order-alerts-${user.id}-${Math.random().toString(36).slice(2)}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'orders' },
