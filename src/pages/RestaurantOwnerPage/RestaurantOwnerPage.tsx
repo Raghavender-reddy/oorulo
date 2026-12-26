@@ -28,8 +28,13 @@ interface ShopRow {
   readonly address_line: string;
   readonly is_open: boolean;
   readonly is_verified: boolean;
+  readonly category: string | null;
   readonly opens_at: string | null;
   readonly closes_at: string | null;
+}
+
+function isFoodShop(shop: { readonly category: string | null }): boolean {
+  return !shop.category || /restaurant|food/i.test(shop.category);
 }
 
 function describe(e: unknown): string {
@@ -55,7 +60,7 @@ export function RestaurantOwnerPage() {
       // Admin can act as any restaurant; an owner sees only their own.
       let q = client
         .from('shops')
-        .select('id, town_id, name, phone_whatsapp, address_line, is_open, is_verified, opens_at, closes_at, is_hub');
+        .select('id, town_id, name, phone_whatsapp, address_line, is_open, is_verified, category, opens_at, closes_at, is_hub');
       if (!isAdmin) q = q.eq('owner_id', user?.id ?? '');
       const { data, error } = await q
         .eq('is_hub', false)
@@ -101,12 +106,12 @@ export function RestaurantOwnerPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-3 p-3 pb-24 md:max-w-5xl md:space-y-4 md:p-0 md:pb-10">
       <header className="space-y-1 rounded-2xl border border-line bg-white p-4">
-        {isAdmin ? <p className="m-0 rounded-lg bg-gold px-2.5 py-1 text-[11px] font-bold text-ink">Admin mode: you are managing this restaurant for the owner.</p> : null}
+        {isAdmin ? <p className="m-0 rounded-lg bg-gold px-2.5 py-1 text-[11px] font-bold text-ink">Admin mode: you are managing this {isFoodShop(shop) ? 'restaurant' : 'shop'} for the owner.</p> : null}
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h1 className="m-0 truncate text-lg font-extrabold text-ink">{shop.name}</h1>
             <p className="m-0 text-xs text-muted">
-              {shop.is_verified ? 'Verified restaurant' : 'Waiting for Mana Oori to verify'} · {shop.is_open ? 'Open for orders' : 'Closed'}
+              {shop.is_verified ? (isFoodShop(shop) ? 'Verified restaurant' : 'Verified shop') : 'Waiting for Mana Oori to verify'} · {shop.is_open ? 'Open for orders' : 'Closed'}
             </p>
           </div>
           {shops.length > 1 ? (
@@ -116,7 +121,7 @@ export function RestaurantOwnerPage() {
           ) : null}
         </div>
         <div role="group" aria-label="Restaurant sections" className="flex gap-1 pt-2">
-          {([['orders', 'Orders'], ['menu', 'Menu'], ['profile', 'Profile']] as const).map(([id, label]) => (
+          {([['orders', 'Orders'], ['menu', isFoodShop(shop) ? 'Menu' : 'Products'], ['profile', 'Profile']] as const).map(([id, label]) => (
             <button
               key={id}
               type="button"
@@ -131,7 +136,7 @@ export function RestaurantOwnerPage() {
       </header>
 
       {tab === 'orders' ? <RestaurantKitchenDesk shopId={shop.id} /> : null}
-      {tab === 'menu' ? <MenuTab shopId={shop.id} townId={shop.town_id} /> : null}
+      {tab === 'menu' ? <MenuTab shopId={shop.id} townId={shop.town_id} food={isFoodShop(shop)} /> : null}
       {tab === 'profile' ? <ProfileTab shop={shop} onSaved={refreshShops} /> : null}
     </div>
   );
@@ -264,13 +269,15 @@ function ProfileTab({ shop, onSaved }: { readonly shop: ShopRow; readonly onSave
   );
 }
 
-function MenuTab({ shopId, townId }: { readonly shopId: string; readonly townId: string }) {
+function MenuTab({ shopId, townId, food }: { readonly shopId: string; readonly townId: string; readonly food: boolean }) {
+  const item = food ? 'dish' : 'product';
+  const Item = food ? 'Dish' : 'Product';
   const client = getSupabaseClient();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('Main course');
+  const [category, setCategory] = useState(food ? 'Main course' : 'General');
   const [price, setPrice] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -301,13 +308,13 @@ function MenuTab({ shopId, townId }: { readonly shopId: string; readonly townId:
     e.preventDefault();
     const rupees = Number(price);
     if (!title.trim() || !Number.isFinite(rupees) || rupees < 0 || price.trim() === '') {
-      setError('Enter a dish name and a price.');
+      setError(`Enter a ${item} name and a price.`);
       return;
     }
     const fields = {
       title: title.trim(),
       description: description.trim() || null,
-      category: category.trim() || 'Main course',
+      category: category.trim() || (food ? 'Main course' : 'General'),
       price_paise: Math.round(rupees * 100),
     };
     const { error: err } = editing
@@ -337,7 +344,7 @@ function MenuTab({ shopId, townId }: { readonly shopId: string; readonly townId:
   };
 
   const remove = async (d: DishRow) => {
-    const ok = await confirmDialog({ title: `Delete "${d.title}"?`, message: 'It is removed from your menu.', danger: true });
+    const ok = await confirmDialog({ title: `Delete "${d.title}"?`, message: food ? 'It is removed from your menu.' : 'It is removed from your products.', danger: true });
     if (!ok) return;
     const { error: err } = await client
       .from('listings')
@@ -353,19 +360,19 @@ function MenuTab({ shopId, townId }: { readonly shopId: string; readonly townId:
     <section aria-label="Menu" className="space-y-3 text-sm">
       {error ? <p role="alert" className="m-0 rounded-xl border border-error/40 bg-error-bg px-3 py-2 text-xs font-bold text-error">{error}</p> : null}
       <form onSubmit={(e) => void save(e)} className="space-y-2 rounded-2xl border border-line bg-white p-4">
-        <h2 className="m-0 text-sm font-extrabold text-ink">{editing ? 'Edit dish' : 'Add a dish'}</h2>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Dish name" aria-label="Dish name" className="w-full rounded-xl border border-line px-3 py-2" />
-        <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Short description (optional)" aria-label="Dish description" className="w-full rounded-xl border border-line px-3 py-2" />
+        <h2 className="m-0 text-sm font-extrabold text-ink">{editing ? `Edit ${item}` : `Add a ${item}`}</h2>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`${Item} name`} aria-label={`${Item} name`} className="w-full rounded-xl border border-line px-3 py-2" />
+        <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Short description (optional)" aria-label={`${Item} description`} className="w-full rounded-xl border border-line px-3 py-2" />
         <div className="grid grid-cols-2 gap-2">
-          <input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Section" aria-label="Dish section" className="rounded-xl border border-line px-3 py-2" />
-          <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="Price in rupees" aria-label="Dish price" className="rounded-xl border border-line px-3 py-2" />
+          <input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Section" aria-label={`${Item} section`} className="rounded-xl border border-line px-3 py-2" />
+          <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="Price in rupees" aria-label={`${Item} price`} className="rounded-xl border border-line px-3 py-2" />
         </div>
         <div className="flex gap-2">
-          <button type="submit" className="flex-1 rounded-xl bg-brand px-4 py-2.5 font-bold text-white">{editing ? 'Save dish' : 'Add dish'}</button>
+          <button type="submit" className="flex-1 rounded-xl bg-brand px-4 py-2.5 font-bold text-white">{editing ? `Save ${item}` : `Add ${item}`}</button>
           {editing ? <button type="button" onClick={reset} className="rounded-xl bg-tint px-4 py-2.5 font-bold text-brand">Cancel</button> : null}
         </div>
       </form>
-      {dishes.length === 0 && !menuQuery.isLoading ? <p className="m-0 font-bold text-muted">No dishes yet. Add your first dish above.</p> : null}
+      {dishes.length === 0 && !menuQuery.isLoading ? <p className="m-0 font-bold text-muted">{food ? 'No dishes yet. Add your first dish above.' : 'No products yet. Add your first product above.'}</p> : null}
       <div className="space-y-3 md:grid md:grid-cols-2 md:gap-3 md:space-y-0">
       {dishes.map((d) => (
         <div key={d.id} className="flex items-center justify-between gap-2 rounded-xl border border-line bg-white p-3">
