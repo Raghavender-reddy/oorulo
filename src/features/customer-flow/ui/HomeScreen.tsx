@@ -251,7 +251,17 @@ export function HomeScreen({ town }: { readonly town: Town }) {
               title="Shop by Category"
               onSeeAll={() => navigate(`${base}?view=category&cat=all`)}
             />
-            <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-6 md:overflow-visible md:px-0 lg:grid-cols-8">
+            <div className="grid grid-cols-4 gap-2.5 md:grid-cols-6 md:gap-3 lg:grid-cols-8">
+              <button
+                type="button"
+                onClick={() => navigate(`${base}?view=category&cat=all`)}
+                className="flex h-[104px] w-full flex-col items-center justify-between rounded-[16px] bg-tint px-1 pt-2 pb-2 text-brand transition hover:-translate-y-0.5 md:h-[130px]"
+              >
+                <span className="flex h-[58px] w-full items-center justify-center">
+                  <LayoutGrid className="h-8 w-8" aria-hidden="true" />
+                </span>
+                <span className="text-center text-[12px] leading-4 font-bold">All</span>
+              </button>
               {categories.map((cat) => {
                 const visual = CATEGORY_VISUALS[cat.id] ?? {
                   bg: 'bg-[#E9E1F7]',
@@ -263,16 +273,16 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                     key={cat.id}
                     type="button"
                     onClick={() => navigate(`${base}?view=category&cat=${cat.id}`)}
-                    className={`flex h-[124px] w-[88px] shrink-0 flex-col items-center justify-between rounded-[18px] ${visual.bg} px-1.5 pt-2.5 pb-2 transition hover:-translate-y-0.5 md:h-[140px] md:w-full`}
+                    className={`flex h-[104px] w-full flex-col items-center justify-between rounded-[16px] ${visual.bg} px-1 pt-2 pb-2 transition hover:-translate-y-0.5 md:h-[130px]`}
                   >
-                    <span className="flex h-[70px] w-full items-center justify-center overflow-hidden">
+                    <span className="flex h-[58px] w-full items-center justify-center overflow-hidden">
                       {cat.imageUrl ? (
                         <img src={cat.imageUrl} alt="" className="h-full w-full object-contain" />
                       ) : (
                         <Art />
                       )}
                     </span>
-                    <span className="line-clamp-2 min-h-8 text-center text-[12px] leading-4 font-semibold text-ink">
+                    <span className="line-clamp-2 text-center text-[11.5px] leading-[14px] font-semibold text-ink">
                       {cat.label}
                     </span>
                   </button>
@@ -453,12 +463,12 @@ function SavingsCard({
   const savingPaise = hasDiscount ? (item.mrp_paise ?? 0) - item.price_paise : 0;
 
   return (
-    <article className="flex w-[168px] shrink-0 flex-col gap-1.5 rounded-[20px] border border-line bg-white p-2.5 shadow-[0_4px_16px_rgba(75,31,168,0.07)] transition hover:shadow-md md:w-full md:p-3.5">
+    <article className="flex w-[150px] shrink-0 flex-col gap-1.5 rounded-[20px] border border-line bg-white p-2.5 shadow-[0_4px_16px_rgba(75,31,168,0.07)] transition hover:shadow-md md:w-full md:p-3.5">
       <button
         type="button"
         onClick={onOpen}
         aria-label={`Open ${item.title}`}
-        className="relative flex h-[110px] w-full items-center justify-center overflow-hidden rounded-[14px] bg-[#FBF2EE] md:h-[140px]"
+        className="relative flex h-[84px] w-full items-center justify-center overflow-hidden rounded-[14px] bg-[#FBF2EE] md:h-[110px]"
       >
         {hasDiscount ? (
           <span className="absolute top-1.5 left-1.5 z-10 rounded-lg bg-gold px-[7px] py-0.5 text-[10px] font-extrabold text-ink">
@@ -469,7 +479,7 @@ function SavingsCard({
           src={resolveProductImageUrl(item.title, item.category, item.image_url)}
           alt=""
           loading="lazy"
-          className="h-full w-full object-cover mix-blend-multiply"
+          className="h-full w-full object-contain p-1 mix-blend-multiply"
         />
       </button>
       <b className="line-clamp-1 text-[14px] leading-5 font-extrabold text-ink">{item.title}</b>

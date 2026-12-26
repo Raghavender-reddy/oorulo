@@ -93,7 +93,7 @@ export function StoreHeader({
         onClick={onLocationClick}
         className="mt-3 flex max-w-full items-start gap-2 text-left"
       >
-        <MapPin className="mt-0.5 h-5 w-5 shrink-0 fill-brand text-brand" aria-hidden="true" />
+        <MapPin className="mt-0.5 h-6 w-6 shrink-0 text-brand" strokeWidth={2.4} aria-hidden="true" />
         <span className="min-w-0">
           <span className="flex items-center gap-1 text-[17px] leading-6 font-extrabold text-ink">
             Mana Oori
