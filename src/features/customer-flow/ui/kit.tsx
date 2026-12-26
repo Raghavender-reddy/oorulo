@@ -80,7 +80,7 @@ export function StoreHeader({
           <OoruloWordmark />
         </h1>
         <span className="flex shrink-0 items-center gap-2">
-          <span className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#D9C9F7] bg-[#EEE5FD] px-3.5 text-[13px] font-extrabold text-brand">
+          <span className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#D9C9F7] bg-[#EEE5FD] px-3 text-[12px] font-extrabold text-brand">
             <Clock className="h-4 w-4" aria-hidden="true" />
             {hoursLabel}
           </span>
@@ -95,11 +95,11 @@ export function StoreHeader({
       >
         <MapPin className="mt-0.5 h-6 w-6 shrink-0 text-brand" strokeWidth={2.4} aria-hidden="true" />
         <span className="min-w-0">
-          <span className="flex items-center gap-1 text-[17px] leading-6 font-extrabold text-ink">
+          <span className="flex items-center gap-1 text-[15px] leading-5 font-bold text-ink">
             Mana Oori
             <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
           </span>
-          <span className="block truncate text-[13px] text-muted">
+          <span className="block truncate text-[12px] text-muted">
             {placeLabel ? `Delivering to ${placeLabel}` : `Delivering in ${town.name}`}
           </span>
         </span>
@@ -108,7 +108,7 @@ export function StoreHeader({
       <button
         type="button"
         onClick={onSearch}
-        className="mt-3 flex h-[52px] w-full items-center gap-3 rounded-full border border-line bg-white px-5 text-left text-[15px] font-medium text-muted shadow-[0_4px_16px_rgba(75,31,168,0.08)] transition hover:border-brand/40 md:max-w-2xl"
+        className="mt-3 flex h-12 w-full items-center gap-3 rounded-full border border-line bg-white px-4 text-left text-[14px] font-medium text-muted shadow-[0_4px_16px_rgba(75,31,168,0.08)] transition hover:border-brand/40 md:max-w-2xl"
       >
         <Search className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
         <span className="truncate">{searchPlaceholder}</span>
@@ -248,7 +248,7 @@ export function AddControl({
       }}
       className={
         variant === 'home'
-          ? 'inline-flex h-9 min-w-[72px] items-center justify-center gap-1 rounded-full bg-brand px-3 text-center text-[13px] leading-tight font-extrabold text-white disabled:bg-disabled disabled:px-2 disabled:text-[11px] disabled:text-muted'
+          ? 'inline-flex h-8 min-w-[64px] items-center justify-center gap-1 rounded-full bg-brand px-2.5 text-center text-[12px] leading-tight font-extrabold text-white disabled:bg-disabled disabled:px-2 disabled:text-[11px] disabled:text-muted'
           : `inline-flex items-center justify-center rounded-xl border bg-white font-extrabold disabled:border-line disabled:bg-disabled disabled:text-muted ${
               tone === 'food' ? 'border-food text-food' : 'border-brand text-brand'
             } ${
@@ -389,7 +389,7 @@ export function CartSummaryBar() {
       <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto w-full max-w-[560px] px-3 pb-2 md:inset-x-auto md:right-6 md:bottom-6 md:mx-0 md:w-auto md:min-w-[300px] md:max-w-sm md:px-0 md:pb-0">
         <Link
           to="/cart"
-          className="flex h-14 w-full items-center justify-between gap-4 rounded-full bg-cta px-5 text-[16px] font-extrabold text-white shadow-[0_8px_24px_rgba(75,31,168,0.35)] transition hover:opacity-95 md:px-6"
+          className="flex h-12 w-full items-center justify-between gap-4 rounded-full bg-cta px-5 text-[14px] font-extrabold text-white shadow-[0_8px_24px_rgba(75,31,168,0.35)] transition hover:opacity-95 md:px-6"
         >
           <span className="flex items-center gap-3">
             <ShoppingBag className="h-5 w-5" aria-hidden="true" />

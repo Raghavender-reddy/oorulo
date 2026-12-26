@@ -523,7 +523,7 @@ export function BottomNav({
       <nav
         aria-label={ariaLabel}
         className={cx(
-          'mx-auto grid h-[68px] max-w-4xl grid-flow-col auto-cols-fr items-center rounded-t-[24px] border-t border-line bg-white px-2 shadow-[0_-8px_24px_rgba(75,31,168,0.08)] md:max-w-6xl lg:max-w-7xl',
+          'mx-auto grid h-16 max-w-4xl grid-flow-col auto-cols-fr items-center rounded-t-[24px] border-t border-line bg-white px-2 shadow-[0_-8px_24px_rgba(75,31,168,0.08)] md:max-w-6xl lg:max-w-7xl',
           className,
         )}
       >
@@ -534,7 +534,7 @@ export function BottomNav({
             onClick={item.onClick}
             aria-current={item.active ? 'page' : undefined}
             className={cx(
-              'relative flex h-full flex-col items-center justify-center gap-1 text-[12px] leading-none font-bold transition-colors',
+              'relative flex h-full flex-col items-center justify-center gap-1 text-[11px] leading-none font-semibold transition-colors',
               item.active ? 'text-brand' : 'text-ink/80 hover:text-ink',
             )}
           >

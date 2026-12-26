@@ -140,7 +140,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
             <button
               type="button"
               onClick={() => navigate(`${base}?view=category&cat=all`)}
-              className="h-10 shrink-0 rounded-full bg-brand px-6 text-[14px] font-extrabold text-white"
+              className="h-9 shrink-0 rounded-full bg-brand px-5 text-[13px] font-extrabold text-white"
             >
               All
             </button>
@@ -151,7 +151,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                   key={cat.id}
                   type="button"
                   onClick={() => navigate(`${base}?view=category&cat=${cat.id}`)}
-                  className={`h-10 shrink-0 rounded-full px-5 text-[14px] font-bold whitespace-nowrap text-ink ${visual?.bg ?? 'bg-[#EEE7FC]'}`}
+                  className={`h-9 shrink-0 rounded-full px-4 text-[13px] font-bold whitespace-nowrap text-ink ${visual?.bg ?? 'bg-[#EEE7FC]'}`}
                 >
                   {cat.label}
                 </button>
@@ -162,8 +162,8 @@ export function HomeScreen({ town }: { readonly town: Town }) {
 
         <section className="relative min-h-[176px] overflow-hidden rounded-[26px] bg-gradient-to-br from-[#EBDFFC] via-[#DCC8F7] to-[#C7A9F0] p-5 md:min-h-[260px] md:p-10">
           <div className="relative z-10 max-w-[58%]">
-            <p className="text-[13px] font-bold text-brand md:text-lg">Fresh Groceries. Tasty Food.</p>
-            <h2 className="mt-1.5 text-[28px] leading-[1.05] font-extrabold tracking-tight text-[#2B0A5C] md:text-6xl">
+            <p className="text-[12px] font-bold text-brand md:text-lg">Fresh Groceries. Tasty Food.</p>
+            <h2 className="mt-1.5 text-[24px] leading-[1.1] font-extrabold tracking-tight text-[#2B0A5C] md:text-6xl">
               Delivered
               <br />
               with <span className="text-[#E8325F]">Love</span>{' '}
@@ -172,7 +172,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
             <button
               type="button"
               onClick={() => navigate(`${base}?view=category&cat=all`)}
-              className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-brand px-5 text-[14px] font-extrabold text-white shadow-md transition hover:opacity-90"
+              className="mt-4 inline-flex h-10 items-center gap-2 rounded-full bg-brand px-5 text-[13px] font-extrabold text-white shadow-md transition hover:opacity-90"
             >
               Shop Now
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -207,8 +207,8 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                 <GroceryTileArt />
               </span>
               <span className="min-w-0 self-center">
-                <b className="block text-[19px] leading-6 font-extrabold md:text-2xl">Grocery</b>
-                <span className="block text-[12px] leading-4 text-muted md:text-sm">Daily Essentials</span>
+                <b className="block text-[16px] leading-5 font-extrabold md:text-2xl">Grocery</b>
+                <span className="block text-[11px] leading-4 text-muted md:text-sm">Daily Essentials</span>
               </span>
               <span className="absolute right-2.5 bottom-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm">
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -225,8 +225,8 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                 <FoodTileArt />
               </span>
               <span className="min-w-0 self-center">
-                <b className="block text-[19px] leading-6 font-extrabold md:text-2xl">Food</b>
-                <span className="block text-[12px] leading-4 text-muted md:text-sm">From Local Restaurants</span>
+                <b className="block text-[16px] leading-5 font-extrabold md:text-2xl">Food</b>
+                <span className="block text-[11px] leading-4 text-muted md:text-sm">From Local Restaurants</span>
               </span>
               <span className="absolute right-2.5 bottom-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm">
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -300,7 +300,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                         <Art />
                       )}
                     </span>
-                    <span className="line-clamp-2 text-center text-[13px] leading-4 font-semibold text-ink">
+                    <span className="line-clamp-2 text-center text-[12px] leading-4 font-semibold text-ink">
                       {cat.label}
                     </span>
                   </button>
@@ -314,7 +314,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                 <span className="flex h-[76px] w-full items-center justify-center">
                   <LayoutGrid className="h-10 w-10" aria-hidden="true" />
                 </span>
-                <span className="text-center text-[13px] leading-4 font-semibold text-ink">See All</span>
+                <span className="text-center text-[12px] leading-4 font-semibold text-ink">See All</span>
               </button>
             </div>
           </section>
@@ -325,13 +325,13 @@ export function HomeScreen({ town }: { readonly town: Town }) {
             <Percent className="h-6 w-6" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
-            <b className="block text-[17px] leading-6 font-extrabold text-ink md:text-xl">Exciting Offers</b>
-            <span className="block text-[12.5px] leading-4 text-muted md:text-sm">Save more on your orders</span>
+            <b className="block text-[15px] leading-5 font-extrabold text-ink md:text-xl">Exciting Offers</b>
+            <span className="block text-[11.5px] leading-4 text-muted md:text-sm">Save more on your orders</span>
           </span>
           <button
             type="button"
             onClick={() => navigate(`${base}?view=category&cat=all`)}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border-2 border-ink bg-white/60 px-3 text-[12.5px] font-extrabold text-ink transition hover:bg-white md:px-5 md:text-sm"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border-2 border-ink bg-white/60 px-3 text-[12px] font-extrabold text-ink transition hover:bg-white md:px-5 md:text-sm"
           >
             Explore Deals
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -396,8 +396,8 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                       </span>
                     )}
                     <span className="block p-3">
-                      <b className="block truncate text-[14px] font-extrabold text-ink">{restaurant.shop.name}</b>
-                      <span className="mt-0.5 block truncate text-[12px] text-muted">
+                      <b className="block truncate text-[13px] font-bold text-ink">{restaurant.shop.name}</b>
+                      <span className="mt-0.5 block truncate text-[11.5px] text-muted">
                         {restaurant.shop.description || restaurant.shop.category || 'Local restaurant'}
                       </span>
                       <span
@@ -462,14 +462,14 @@ function HomeSectionHead({
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <h2 className="flex items-center gap-2 text-[19px] leading-6 font-extrabold tracking-tight text-ink md:text-2xl">
+      <h2 className="flex items-center gap-2 text-[17px] leading-6 font-extrabold tracking-tight text-ink md:text-2xl">
         <span className="text-brand">{icon}</span>
         {title}
       </h2>
       <button
         type="button"
         onClick={onSeeAll}
-        className="inline-flex items-center gap-1 text-[14px] font-bold text-brand hover:underline"
+        className="inline-flex items-center gap-1 text-[13px] font-bold text-brand hover:underline"
       >
         See all
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -510,11 +510,11 @@ function SavingsCard({
           className="h-full w-full object-contain p-1 mix-blend-multiply"
         />
       </button>
-      <b className="line-clamp-1 text-[14px] leading-5 font-extrabold text-ink">{item.title}</b>
-      <span className="-mt-1 text-[12px] text-muted">{item.unit_label}</span>
+      <b className="line-clamp-1 text-[13px] leading-5 font-bold text-ink">{item.title}</b>
+      <span className="-mt-1 text-[11.5px] text-muted">{item.unit_label}</span>
       <div className="flex items-center justify-between gap-1">
         <span>
-          <b className="text-[16px] font-extrabold text-ink">{formatPaiseToInr(item.price_paise)}</b>
+          <b className="text-[15px] font-extrabold text-ink">{formatPaiseToInr(item.price_paise)}</b>
           {hasDiscount ? (
             <s className="ml-1 text-[11px] text-muted">{formatPaiseToInr(item.mrp_paise ?? 0)}</s>
           ) : null}

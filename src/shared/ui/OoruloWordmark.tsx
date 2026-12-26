@@ -6,8 +6,8 @@ export function OoruloWordmark({
   readonly className?: string;
   readonly size?: 'sm' | 'md' | 'lg';
 }) {
-  const text = size === 'lg' ? 'text-[44px]' : size === 'sm' ? 'text-[22px]' : 'text-[32px]';
-  const smile = size === 'lg' ? 'h-4 w-[120px]' : size === 'sm' ? 'h-2.5 w-[60px]' : 'h-3 w-[86px]';
+  const text = size === 'lg' ? 'text-[44px]' : size === 'sm' ? 'text-[22px]' : 'text-[28px]';
+  const smile = size === 'lg' ? 'h-4 w-[120px]' : size === 'sm' ? 'h-2.5 w-[60px]' : 'h-2.5 w-[76px]';
   return (
     <span
       role="img"
