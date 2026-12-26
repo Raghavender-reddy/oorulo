@@ -28,7 +28,7 @@ export default defineConfig({
         short_name: 'Mana Oori',
         description:
           'Mana Oori — Fresh vegetables, dairy, staples & restaurant food delivered in your town.',
-        theme_color: '#006D6F',
+        theme_color: '#F9F6FF',
         background_color: '#F9F6FF',
         display: 'standalone',
         orientation: 'portrait',
