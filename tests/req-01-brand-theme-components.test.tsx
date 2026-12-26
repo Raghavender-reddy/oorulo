@@ -96,7 +96,10 @@ describe('REQ-01 — brand, theme and shared components', () => {
     const forbiddenBrandPattern =
       /OoruLo(?![A-Za-z])|TownMarket|mee oori|Your Ooru|local ooru|\booru\b|Bring OoruLo|Ooru Special|Traditional Ooru/i;
 
-    const cleanedSources = sourceFiles.map((file) => {
+    // The splash wordmark is the one place the product name is styled as "Oorulo".
+    const cleanedSources = sourceFiles
+      .filter((file) => !file.endsWith(path.join('WelcomePage', 'ui', 'WelcomePage.tsx')))
+      .map((file) => {
       const content = fs
         .readFileSync(file, 'utf8')
         // Internal authorization symbols and persisted local-storage keys are

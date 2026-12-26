@@ -50,3 +50,32 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+
+/* Splash screen motion */
+@keyframes splash-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes splash-draw {
+  from { stroke-dashoffset: 100; opacity: 0; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes splash-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes splash-dot {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+  40% { transform: translateY(-9px); opacity: 1; }
+}
+.splash-word { animation: splash-rise 0.6s ease-out both; }
+.splash-smile {
+  stroke-dasharray: 100;
+  animation: splash-draw 0.7s ease-out 0.45s both;
+}
+.splash-tagline { animation: splash-fade 0.6s ease-out 1s both; }
+.splash-dot { animation: splash-dot 1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .splash-word, .splash-smile, .splash-tagline, .splash-dot { animation: none; }
+}

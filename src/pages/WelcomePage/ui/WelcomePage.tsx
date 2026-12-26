@@ -55,13 +55,13 @@ export function WelcomePage() {
       </svg>
 
       <div className="relative z-10 flex flex-col items-center px-6 text-center">
-        <span className="text-[52px] leading-none font-extrabold tracking-[-0.03em] whitespace-nowrap md:text-[72px]">
-          Mana Oori
+        <span className="splash-word text-[64px] leading-none font-extrabold tracking-[-0.03em] whitespace-nowrap md:text-[84px]">
+          Oorulo
         </span>
         <svg
           aria-hidden="true"
           viewBox="0 0 220 40"
-          className="mt-1 h-8 w-[180px] md:h-10 md:w-[230px]"
+          className="mt-2 h-7 w-[170px] overflow-visible md:h-9 md:w-[220px]"
         >
           <path
             d="M12 8C60 44 160 44 208 6"
@@ -69,9 +69,11 @@ export function WelcomePage() {
             stroke="#E8325F"
             strokeWidth="11"
             strokeLinecap="round"
+            pathLength={100}
+            className="splash-smile"
           />
         </svg>
-        <span className="mt-6 text-[17px] leading-tight font-medium md:text-xl">
+        <span className="splash-tagline mt-7 text-[15px] leading-tight font-medium tracking-wide md:text-lg">
           Fresh Groceries. Tasty Food.
         </span>
       </div>
@@ -84,8 +86,8 @@ export function WelcomePage() {
         {['#43087F', '#B79AE8', '#FF6B8B'].map((color, i) => (
           <span
             key={color}
-            className="h-3 w-3 animate-pulse rounded-full motion-reduce:animate-none"
-            style={{ backgroundColor: color, animationDelay: `${i * 0.25}s` }}
+            className="splash-dot h-3 w-3 rounded-full"
+            style={{ backgroundColor: color, animationDelay: `${i * 0.18}s` }}
           />
         ))}
       </div>
