@@ -1,3 +1,4 @@
+import { UpdateBanner } from '@/shared/ui/UpdateBanner';
 import { ResetPasswordGate } from '@/features/auth/ui/ResetPasswordGate';
 import { OfflineGate } from '@/features/offline';
 import { AppProviders } from './providers/AppProviders';
@@ -9,6 +10,7 @@ export function App() {
       <OfflineGate>
         <AppRouter />
         <ResetPasswordGate />
+        <UpdateBanner />
       </OfflineGate>
     </AppProviders>
   );
