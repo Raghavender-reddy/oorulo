@@ -44,7 +44,7 @@ describe('R_Splash — WelcomePage', () => {
     const link = screen.getByRole('link', { name: 'Open Mana Oori' });
     expect(link).toHaveAttribute('href', '/location');
     expect(screen.getByText('Mana Oori')).toBeInTheDocument();
-    expect(screen.getByText('Grocery and food, delivered home')).toBeInTheDocument();
+    expect(screen.getByText('Fresh Groceries. Tasty Food.')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Loading' })).toBeInTheDocument();
     expect(screen.queryByText('Tap to continue')).not.toBeInTheDocument();
     expect(screen.queryByText('Within 5 km')).not.toBeInTheDocument();

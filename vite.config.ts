@@ -29,7 +29,7 @@ export default defineConfig({
         description:
           'Mana Oori — Fresh vegetables, dairy, staples & restaurant food delivered in your town.',
         theme_color: '#006D6F',
-        background_color: '#F4F9F9',
+        background_color: '#F9F6FF',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',
