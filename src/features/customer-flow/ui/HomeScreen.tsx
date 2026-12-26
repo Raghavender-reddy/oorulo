@@ -22,7 +22,6 @@ import {
   DrinksArt,
   FoodTileArt,
   GenericProductArt,
-  GroceryTileArt,
   IceCreamArt,
   OilMasalaArt,
   RiceDalArt,
@@ -97,6 +96,10 @@ export function HomeScreen({ town }: { readonly town: Town }) {
   const groceryOn = serviceOn('grocery');
   const foodOn = serviceOn('food');
   const restaurants = partnerCatalog.partners.filter((entry) => entry.service === 'food').slice(0, 6);
+  const foodPhoto =
+    restaurants
+      .map((entry) => entry.shop.cover_image_url ?? entry.dishes.find((dish) => dish.image_url)?.image_url)
+      .find((url): url is string => Boolean(url)) ?? null;
 
   const newest = useMemo(() => {
     const savingsIds = new Set(savings.map((item) => item.id));
@@ -198,40 +201,34 @@ export function HomeScreen({ town }: { readonly town: Town }) {
 
         <div className="grid grid-cols-2 gap-3 md:gap-5">
           {groceryOn ? (
-            <button
-              type="button"
+            <ServiceBox
+              title="Grocery"
+              subtitle="Daily Essentials"
               onClick={() => navigate(`${base}?view=category&cat=all`)}
-              className="relative flex h-[120px] min-w-0 items-center gap-2 overflow-hidden rounded-[22px] border border-[#D8C8F6] bg-gradient-to-br from-[#EEE6FD] to-[#DDF1E8] p-3 text-left text-ink transition hover:shadow-md md:h-[150px] md:p-6"
-            >
-              <span className="shrink-0 scale-75 md:scale-125">
-                <GroceryTileArt />
-              </span>
-              <span className="min-w-0 self-center">
-                <b className="block text-[16px] leading-5 font-extrabold md:text-2xl">Grocery</b>
-                <span className="block text-[11px] leading-4 text-muted md:text-sm">Daily Essentials</span>
-              </span>
-              <span className="absolute right-2.5 bottom-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm">
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </span>
-            </button>
+              className="border-[#D8C8F6] bg-gradient-to-br from-[#EEE6FD] to-[#DDF1E8]"
+              media={
+                <img
+                  src="/images/grocery/cat-fruits-veggies.webp"
+                  alt=""
+                  className="h-full w-full object-contain mix-blend-multiply"
+                />
+              }
+            />
           ) : null}
           {foodOn ? (
-            <button
-              type="button"
+            <ServiceBox
+              title="Food"
+              subtitle="From Local Restaurants"
               onClick={() => navigate(`${base}?view=food`)}
-              className="relative flex h-[120px] min-w-0 items-center gap-2 overflow-hidden rounded-[22px] border border-[#F6BBA6] bg-gradient-to-br from-[#FFE4D9] to-[#FFCDBE] p-3 text-left text-ink transition hover:shadow-md md:h-[150px] md:p-6"
-            >
-              <span className="shrink-0 scale-75 md:scale-125">
-                <FoodTileArt />
-              </span>
-              <span className="min-w-0 self-center">
-                <b className="block text-[16px] leading-5 font-extrabold md:text-2xl">Food</b>
-                <span className="block text-[11px] leading-4 text-muted md:text-sm">From Local Restaurants</span>
-              </span>
-              <span className="absolute right-2.5 bottom-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm">
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </span>
-            </button>
+              className="border-[#F6BBA6] bg-gradient-to-br from-[#FFE4D9] to-[#FFCDBE]"
+              media={
+                foodPhoto ? (
+                  <img src={foodPhoto} alt="" className="h-full w-full rounded-2xl object-cover" />
+                ) : (
+                  <FoodTileArt />
+                )
+              }
+            />
           ) : null}
         </div>
         {partnerServices.length > 0 ? (
@@ -448,6 +445,39 @@ export function HomeScreen({ town }: { readonly town: Town }) {
 
       <CartConflictGate prompt={conflict} onClose={() => setConflict(null)} />
     </CustomerScreen>
+  );
+}
+
+function ServiceBox({
+  title,
+  subtitle,
+  media,
+  onClick,
+  className,
+}: {
+  readonly title: string;
+  readonly subtitle: string;
+  readonly media: ReactElement;
+  readonly onClick: () => void;
+  readonly className: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex h-[132px] min-w-0 items-stretch gap-2 overflow-hidden rounded-[22px] border p-2.5 text-left text-ink transition hover:shadow-md md:h-[170px] md:gap-4 md:p-4 ${className}`}
+    >
+      <span className="flex w-[46%] shrink-0 items-center justify-center overflow-hidden">{media}</span>
+      <span className="flex min-w-0 flex-1 flex-col justify-between py-1">
+        <span>
+          <b className="block text-[16px] leading-5 font-extrabold md:text-2xl">{title}</b>
+          <span className="mt-0.5 block text-[11.5px] leading-4 text-muted md:text-sm">{subtitle}</span>
+        </span>
+        <span className="flex h-8 w-8 items-center justify-center self-end rounded-full bg-white shadow-sm">
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </span>
+      </span>
+    </button>
   );
 }
 
