@@ -264,6 +264,8 @@ export function AdminWorkspacePage() {
   const [selectedUserId, setSelectedUserId] = useState('');
   const [selectedRoleId, setSelectedRoleId] = useState('');
   const [couponCode, setCouponCode] = useState('');
+  const [couponMin, setCouponMin] = useState('199');
+  const [couponEdit, setCouponEdit] = useState<{ id: string; title: string; value: string; min: string; flat: boolean } | null>(null);
   const [couponTitle, setCouponTitle] = useState('');
   const [couponValue, setCouponValue] = useState('50');
   const [brandName, setBrandName] = useState('');
@@ -719,7 +721,7 @@ export function AdminWorkspacePage() {
       title: couponTitle.trim(),
       discount_type: 'FLAT_PAISE',
       discount_value: Math.max(100, Math.round(Number(couponValue) * 100)),
-      min_order_paise: 19900,
+      min_order_paise: Math.max(0, Math.round(Number(couponMin) * 100)),
       is_active: true,
     });
     if (error) {
@@ -1361,6 +1363,25 @@ export function AdminWorkspacePage() {
       return;
     }
     setFeedback(`Coupon ${coupon.code} ${next ? 'activated' : 'deactivated'}.`);
+    void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'coupons'] });
+  };
+
+  const saveCouponEdit = async () => {
+    if (!couponEdit) return;
+    const patch: Record<string, unknown> = {
+      title: couponEdit.title.trim(),
+      min_order_paise: Math.max(0, Math.round(Number(couponEdit.min) * 100)),
+    };
+    if (couponEdit.flat) {
+      patch.discount_value = Math.max(100, Math.round(Number(couponEdit.value) * 100));
+    }
+    const { error } = await client.from('coupons').update(patch).eq('id', couponEdit.id);
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    setCouponEdit(null);
+    setFeedback('Coupon updated.');
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'coupons'] });
   };
 
@@ -2675,7 +2696,7 @@ export function AdminWorkspacePage() {
         <div className="space-y-3">
           <form
             onSubmit={createCoupon}
-            className="grid grid-cols-1 gap-2 rounded-2xl border border-line bg-white p-4 sm:grid-cols-4"
+            className="grid grid-cols-1 gap-2 rounded-2xl border border-line bg-white p-4 sm:grid-cols-5"
           >
             <input
               type="text"
@@ -2702,6 +2723,15 @@ export function AdminWorkspacePage() {
               placeholder="Flat ₹"
               className="rounded-xl border border-line px-3 py-2 text-xs"
             />
+            <input
+              type="number"
+              min="0"
+              required
+              value={couponMin}
+              onChange={(e) => setCouponMin(e.target.value)}
+              placeholder="Min order ₹"
+              className="rounded-xl border border-line px-3 py-2 text-xs"
+            />
             <button
               type="submit"
               className={`rounded-xl px-3 py-2 text-xs font-bold transition ${BTN_SUBMIT}`}
@@ -2716,7 +2746,7 @@ export function AdminWorkspacePage() {
             {(couponsQuery.data ?? []).map((c) => (
               <div
                 key={c.id}
-                className="flex items-center justify-between rounded-2xl border border-line bg-white p-3"
+                className="flex flex-wrap items-center justify-between rounded-2xl border border-line bg-white p-3"
               >
                 <div>
                   <p className="text-xs font-extrabold text-ink">
@@ -2738,12 +2768,72 @@ export function AdminWorkspacePage() {
                   </button>
                   <button
                     type="button"
+                    onClick={() =>
+                      setCouponEdit({
+                        id: c.id,
+                        title: c.title,
+                        value: String(c.discount_value / 100),
+                        min: String(c.min_order_paise / 100),
+                        flat: c.discount_type === 'FLAT_PAISE',
+                      })
+                    }
+                    className="rounded-full border border-line px-2.5 py-1 text-[10px] font-bold text-ink"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => void deleteCoupon(c)}
                     className="rounded-full border border-error/30 bg-error-bg px-2.5 py-1 text-[10px] font-bold text-error"
                   >
                     Delete
                   </button>
                 </div>
+                {couponEdit?.id === c.id ? (
+                  <div className="mt-2 grid w-full grid-cols-1 gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-4">
+                    <input
+                      type="text"
+                      value={couponEdit.title}
+                      onChange={(e) => setCouponEdit({ ...couponEdit, title: e.target.value })}
+                      placeholder="Title"
+                      className="rounded-xl border border-line px-3 py-2 text-xs"
+                    />
+                    {couponEdit.flat ? (
+                      <input
+                        type="number"
+                        min="1"
+                        value={couponEdit.value}
+                        onChange={(e) => setCouponEdit({ ...couponEdit, value: e.target.value })}
+                        placeholder="Flat ₹"
+                        className="rounded-xl border border-line px-3 py-2 text-xs"
+                      />
+                    ) : null}
+                    <input
+                      type="number"
+                      min="0"
+                      value={couponEdit.min}
+                      onChange={(e) => setCouponEdit({ ...couponEdit, min: e.target.value })}
+                      placeholder="Min order ₹"
+                      className="rounded-xl border border-line px-3 py-2 text-xs"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void saveCouponEdit()}
+                        className={`rounded-xl px-3 py-2 text-xs font-bold ${BTN_SUBMIT}`}
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCouponEdit(null)}
+                        className="rounded-xl px-3 py-2 text-xs font-bold text-muted"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>
