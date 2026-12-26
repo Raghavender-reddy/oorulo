@@ -1,4 +1,4 @@
-import { ChevronDown, Clock, MapPin, Plus, Search, ShoppingBag, UserRound } from 'lucide-react';
+import { ArrowRight, ChevronDown, Clock, MapPin, Plus, Search, ShoppingBag, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
@@ -389,12 +389,16 @@ export function CartSummaryBar() {
       <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto w-full max-w-[560px] px-3 pb-2 md:inset-x-auto md:right-6 md:bottom-6 md:mx-0 md:w-auto md:min-w-[300px] md:max-w-sm md:px-0 md:pb-0">
         <Link
           to="/cart"
-          className="flex w-full items-center justify-between gap-4 rounded-[18px] bg-cta px-4 py-3 text-[14px] font-extrabold text-white shadow-lg transition hover:opacity-95 md:px-5 md:py-3.5"
+          className="flex h-14 w-full items-center justify-between gap-4 rounded-full bg-cta px-5 text-[16px] font-extrabold text-white shadow-[0_8px_24px_rgba(75,31,168,0.35)] transition hover:opacity-95 md:px-6"
         >
-          <span>
+          <span className="flex items-center gap-3">
+            <ShoppingBag className="h-5 w-5" aria-hidden="true" />
             {totals.itemCount} {totals.itemCount === 1 ? 'item' : 'items'} added
           </span>
-          <span>View cart →</span>
+          <span className="flex items-center gap-1.5">
+            View cart
+            <ArrowRight className="h-5 w-5" aria-hidden="true" />
+          </span>
         </Link>
       </div>
     </>

@@ -550,7 +550,7 @@ export function BottomNav({
             {item.active ? (
               <span
                 aria-hidden="true"
-                className="absolute bottom-1.5 h-[3px] w-12 rounded-full bg-brand"
+                className="absolute top-0 h-[3px] w-14 rounded-b-full bg-brand"
               />
             ) : null}
           </button>

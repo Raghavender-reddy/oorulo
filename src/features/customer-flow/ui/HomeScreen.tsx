@@ -132,6 +132,34 @@ export function HomeScreen({ town }: { readonly town: Town }) {
       />
 
       <div className="flex flex-col gap-5 px-4 pt-2 pb-4 md:gap-8 md:px-0 md:py-6">
+        {categories.length > 0 ? (
+          <nav
+            aria-label="Categories"
+            className="no-scrollbar sticky top-0 z-20 -mx-4 -mt-2 flex gap-2.5 overflow-x-auto bg-white/95 px-4 py-2.5 shadow-[0_6px_16px_rgba(75,31,168,0.06)] backdrop-blur md:hidden"
+          >
+            <button
+              type="button"
+              onClick={() => navigate(`${base}?view=category&cat=all`)}
+              className="h-10 shrink-0 rounded-full bg-brand px-6 text-[14px] font-extrabold text-white"
+            >
+              All
+            </button>
+            {categories.map((cat) => {
+              const visual = CATEGORY_VISUALS[cat.id];
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => navigate(`${base}?view=category&cat=${cat.id}`)}
+                  className={`h-10 shrink-0 rounded-full px-5 text-[14px] font-bold whitespace-nowrap text-ink ${visual?.bg ?? 'bg-[#EEE7FC]'}`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </nav>
+        ) : null}
+
         <section className="relative min-h-[176px] overflow-hidden rounded-[26px] bg-gradient-to-br from-[#EBDFFC] via-[#DCC8F7] to-[#C7A9F0] p-5 md:min-h-[260px] md:p-10">
           <div className="relative z-10 max-w-[58%]">
             <p className="text-[13px] font-bold text-brand md:text-lg">Fresh Groceries. Tasty Food.</p>
@@ -252,16 +280,6 @@ export function HomeScreen({ town }: { readonly town: Town }) {
               onSeeAll={() => navigate(`${base}?view=category&cat=all`)}
             />
             <div className="grid grid-cols-4 gap-2.5 md:grid-cols-6 md:gap-3 lg:grid-cols-8">
-              <button
-                type="button"
-                onClick={() => navigate(`${base}?view=category&cat=all`)}
-                className="flex h-[104px] w-full flex-col items-center justify-between rounded-[16px] bg-tint px-1 pt-2 pb-2 text-brand transition hover:-translate-y-0.5 md:h-[130px]"
-              >
-                <span className="flex h-[58px] w-full items-center justify-center">
-                  <LayoutGrid className="h-8 w-8" aria-hidden="true" />
-                </span>
-                <span className="text-center text-[12px] leading-4 font-bold">All</span>
-              </button>
               {categories.map((cat) => {
                 const visual = CATEGORY_VISUALS[cat.id] ?? {
                   bg: 'bg-[#E9E1F7]',
@@ -273,21 +291,31 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                     key={cat.id}
                     type="button"
                     onClick={() => navigate(`${base}?view=category&cat=${cat.id}`)}
-                    className={`flex h-[104px] w-full flex-col items-center justify-between rounded-[16px] ${visual.bg} px-1 pt-2 pb-2 transition hover:-translate-y-0.5 md:h-[130px]`}
+                    className={`flex h-[128px] w-full flex-col items-center justify-between rounded-[18px] ${visual.bg} px-1 pt-2.5 pb-2.5 transition hover:-translate-y-0.5 md:h-[150px]`}
                   >
-                    <span className="flex h-[58px] w-full items-center justify-center overflow-hidden">
+                    <span className="flex h-[76px] w-full items-center justify-center overflow-hidden">
                       {cat.imageUrl ? (
                         <img src={cat.imageUrl} alt="" className="h-full w-full object-contain" />
                       ) : (
                         <Art />
                       )}
                     </span>
-                    <span className="line-clamp-2 text-center text-[11.5px] leading-[14px] font-semibold text-ink">
+                    <span className="line-clamp-2 text-center text-[13px] leading-4 font-semibold text-ink">
                       {cat.label}
                     </span>
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => navigate(`${base}?view=category&cat=all`)}
+                className="flex h-[128px] w-full flex-col items-center justify-between rounded-[18px] bg-[#E9E1F7] px-1 pt-2.5 pb-2.5 text-brand transition hover:-translate-y-0.5 md:h-[150px]"
+              >
+                <span className="flex h-[76px] w-full items-center justify-center">
+                  <LayoutGrid className="h-10 w-10" aria-hidden="true" />
+                </span>
+                <span className="text-center text-[13px] leading-4 font-semibold text-ink">See All</span>
+              </button>
             </div>
           </section>
         ) : null}
@@ -320,7 +348,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
           {store.isLoading ? (
             <ProductRowSkeleton label="Loading popular groceries…" />
           ) : savings.length > 0 ? (
-            <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
               {savings.map((item) => (
                 <SavingsCard
                   key={item.id}
@@ -463,12 +491,12 @@ function SavingsCard({
   const savingPaise = hasDiscount ? (item.mrp_paise ?? 0) - item.price_paise : 0;
 
   return (
-    <article className="flex w-[150px] shrink-0 flex-col gap-1.5 rounded-[20px] border border-line bg-white p-2.5 shadow-[0_4px_16px_rgba(75,31,168,0.07)] transition hover:shadow-md md:w-full md:p-3.5">
+    <article className="flex w-full min-w-0 flex-col gap-1.5 rounded-[20px] border border-line bg-white p-2.5 shadow-[0_4px_16px_rgba(75,31,168,0.07)] transition hover:shadow-md md:w-full md:p-3.5">
       <button
         type="button"
         onClick={onOpen}
         aria-label={`Open ${item.title}`}
-        className="relative flex h-[84px] w-full items-center justify-center overflow-hidden rounded-[14px] bg-[#FBF2EE] md:h-[110px]"
+        className="relative flex h-[118px] w-full items-center justify-center overflow-hidden rounded-[14px] bg-[#FBF2EE] md:h-[130px]"
       >
         {hasDiscount ? (
           <span className="absolute top-1.5 left-1.5 z-10 rounded-lg bg-gold px-[7px] py-0.5 text-[10px] font-extrabold text-ink">
