@@ -16,6 +16,7 @@ import { bannerOffers, useLiveOffers } from '@/features/offers';
 import { useStorefrontCategories } from '../model/useStorefrontCategories';
 import { useServiceHours } from '../model/useServiceHours';
 import { PARTNER_LABEL, useFoodCatalog, type PartnerService } from '../model/useFoodCatalog';
+import { useHomeVisuals } from '../model/useHomeVisuals';
 import { useStorefront } from '../model/useStorefront';
 import {
   DairyEggsArt,
@@ -62,6 +63,7 @@ const CATEGORY_VISUALS: Record<string, TileVisual> = {
 
 export function HomeScreen({ town }: { readonly town: Town }) {
   const categories = useStorefrontCategories();
+  const homeVisuals = useHomeVisuals();
   const navigate = useNavigate();
   const { deliveryPin, areaChecked } = useTownContext();
   const { user } = useAuth();
@@ -182,9 +184,9 @@ export function HomeScreen({ town }: { readonly town: Town }) {
             </button>
           </div>
           <img
-            src="/images/grocery/welcome-basket.webp"
+            src={homeVisuals.hero ?? '/images/grocery/welcome-basket.webp'}
             alt=""
-            className="pointer-events-none absolute -right-4 bottom-0 h-[96%] w-auto max-w-[58%] object-contain mix-blend-multiply md:right-6"
+            className={`pointer-events-none absolute -right-4 bottom-0 h-[96%] w-auto max-w-[58%] object-contain md:right-6 ${homeVisuals.hero ? '' : 'mix-blend-multiply'}`}
           />
         </section>
 
@@ -208,9 +210,9 @@ export function HomeScreen({ town }: { readonly town: Town }) {
               className="border-[#D8C8F6] bg-gradient-to-br from-[#EEE6FD] to-[#DDF1E8]"
               media={
                 <img
-                  src="/images/grocery/cat-fruits-veggies.webp"
+                  src={homeVisuals.grocery ?? '/images/grocery/cat-fruits-veggies.webp'}
                   alt=""
-                  className="h-full w-full object-contain mix-blend-multiply"
+                  className={`h-full w-full object-contain ${homeVisuals.grocery ? 'rounded-2xl' : 'mix-blend-multiply'}`}
                 />
               }
             />
@@ -222,8 +224,8 @@ export function HomeScreen({ town }: { readonly town: Town }) {
               onClick={() => navigate(`${base}?view=food`)}
               className="border-[#F6BBA6] bg-gradient-to-br from-[#FFE4D9] to-[#FFCDBE]"
               media={
-                foodPhoto ? (
-                  <img src={foodPhoto} alt="" className="h-full w-full rounded-2xl object-cover" />
+                (homeVisuals.food ?? foodPhoto) ? (
+                  <img src={homeVisuals.food ?? foodPhoto ?? ''} alt="" className="h-full w-full rounded-2xl object-cover" />
                 ) : (
                   <FoodTileArt />
                 )

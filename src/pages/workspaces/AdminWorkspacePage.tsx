@@ -63,6 +63,7 @@ import { IssuesPanel, MoneyPanel } from './admin-rules/OpsPanels';
 import { RidersPanel } from './admin-rules/StaffPanels';
 import { RestaurantsPanel } from './admin-rules/RestaurantPanels';
 import { todayIst } from './admin-rules/ops';
+import { HomeVisualsPanel } from './admin-rules/HomeVisualsPanel';
 import { RulesPanel } from './admin-rules/RulesPanel';
 import { AdminOrderDesk } from './admin-orders/AdminOrderDesk';
 
@@ -2688,7 +2689,12 @@ export function AdminWorkspacePage() {
       {tab === 'money' ? <MoneyPanel /> : null}
       {tab === 'issues' ? <IssuesPanel /> : null}
 
-      {tab === 'rules' ? <RulesPanel townId={activeTown?.id ?? null} /> : null}
+      {tab === 'rules' ? (
+        <>
+          <RulesPanel townId={activeTown?.id ?? null} />
+          <HomeVisualsPanel />
+        </>
+      ) : null}
 
       {tab === 'offers' ? <AdminOffersPanel townId={activeTown?.id ?? null} /> : null}
 
