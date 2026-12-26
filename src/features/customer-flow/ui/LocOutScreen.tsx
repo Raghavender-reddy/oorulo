@@ -26,7 +26,7 @@ export function LocOutScreen({
   const hubName = townName?.trim() || 'town';
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink md:my-[max(2rem,calc(50dvh-280px))] md:min-h-[560px] md:max-w-lg md:rounded-[28px] md:border md:border-line md:shadow-xl">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col overflow-hidden bg-bg font-medium text-ink md:my-[max(2rem,calc(50dvh-280px))] md:min-h-[560px] md:max-w-lg md:rounded-[28px] md:border md:border-line md:shadow-xl">
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
         <svg
           width="240"

@@ -27,7 +27,7 @@ import {
 export function CustomerScreen({ children }: { readonly children: ReactNode }) {
   return (
     <div className="-mx-4 -mt-5 min-h-[calc(100dvh-5rem)] bg-bg pb-28 text-ink sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border sm:border-line md:min-h-0 md:rounded-none md:border-0 md:bg-transparent md:pb-8">
-      <div className="mx-auto w-full max-w-[430px] md:max-w-none">{children}</div>
+      <div className="mx-auto w-full max-w-[560px] md:max-w-none">{children}</div>
     </div>
   );
 }
@@ -374,7 +374,7 @@ export function CartSummaryBar() {
     <>
       {/* Keeps the last rows of the page visible above the fixed bar. */}
       <div aria-hidden="true" className="h-20 md:hidden" />
-      <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto w-full max-w-[430px] px-3 pb-2 md:inset-x-auto md:right-6 md:bottom-6 md:mx-0 md:w-auto md:min-w-[300px] md:max-w-sm md:px-0 md:pb-0">
+      <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto w-full max-w-[560px] px-3 pb-2 md:inset-x-auto md:right-6 md:bottom-6 md:mx-0 md:w-auto md:min-w-[300px] md:max-w-sm md:px-0 md:pb-0">
         <Link
           to="/cart"
           className="flex w-full items-center justify-between gap-4 rounded-[18px] bg-cta px-4 py-3 text-[14px] font-extrabold text-white shadow-lg transition hover:opacity-95 md:px-5 md:py-3.5"

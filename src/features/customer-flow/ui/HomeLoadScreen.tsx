@@ -6,7 +6,7 @@ const SKELETON_BLOCK = 'flex-none rounded-[14px] bg-[#E3EFEE]';
  */
 export function HomeLoadScreen() {
   return (
-    <div className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink md:max-w-7xl md:px-6 lg:px-8">
+    <div className="relative mx-auto flex min-h-dvh w-full max-w-[560px] flex-col overflow-hidden bg-bg font-medium text-ink md:max-w-7xl md:px-6 lg:px-8">
       <div
         role="status"
         aria-live="polite"

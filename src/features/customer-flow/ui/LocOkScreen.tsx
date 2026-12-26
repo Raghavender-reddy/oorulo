@@ -14,7 +14,7 @@ export function LocOkScreen({ townName, radiusKm, onStartShopping }: LocOkScreen
   const mapLabel = `Illustrative map of ${townName?.trim() || 'your town'}`;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink md:my-[max(2rem,calc(50dvh-270px))] md:grid md:min-h-[540px] md:max-w-4xl md:grid-cols-[1.25fr_1fr] md:rounded-[28px] md:border md:border-line md:bg-white md:shadow-xl">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col overflow-hidden bg-bg font-medium text-ink md:my-[max(2rem,calc(50dvh-270px))] md:grid md:min-h-[540px] md:max-w-4xl md:grid-cols-[1.25fr_1fr] md:rounded-[28px] md:border md:border-line md:bg-white md:shadow-xl">
       <div className="min-h-0 flex-1 md:h-full">
         <svg
           width="100%"

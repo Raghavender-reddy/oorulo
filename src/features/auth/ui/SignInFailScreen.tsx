@@ -11,7 +11,7 @@ export interface SignInFailScreenProps {
  */
 export function SignInFailScreen({ onTryAgain, onClose }: SignInFailScreenProps) {
   return (
-    <div className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink md:my-[max(2rem,calc(50dvh-260px))] md:min-h-[520px] md:max-w-lg md:rounded-[28px] md:border md:border-line md:shadow-xl">
+    <div className="relative mx-auto flex min-h-dvh w-full max-w-[560px] flex-col overflow-hidden bg-bg font-medium text-ink md:my-[max(2rem,calc(50dvh-260px))] md:min-h-[520px] md:max-w-lg md:rounded-[28px] md:border md:border-line md:shadow-xl">
       {onClose ? (
         <button
           type="button"

@@ -129,7 +129,7 @@ describe('R_HomeLoad — Mana Oori home loading screen', () => {
       'flex',
       'min-h-dvh',
       'w-full',
-      'max-w-[390px]',
+      'max-w-[560px]',
       'flex-col',
       'overflow-hidden',
       'bg-bg',

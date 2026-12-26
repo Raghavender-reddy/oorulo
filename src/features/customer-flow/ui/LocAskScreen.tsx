@@ -9,7 +9,7 @@ export interface LocAskScreenProps {
  */
 export function LocAskScreen({ onAllow, onDeny }: LocAskScreenProps) {
   return (
-    <div className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink md:max-w-none">
+    <div className="relative mx-auto flex min-h-dvh w-full max-w-[560px] flex-col overflow-hidden bg-bg font-medium text-ink md:max-w-none">
       <svg
         width="100%"
         height="844"

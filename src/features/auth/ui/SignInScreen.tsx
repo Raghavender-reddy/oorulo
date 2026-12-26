@@ -147,7 +147,7 @@ export function SignInScreen({
     return (
       <div
         data-variant={variant}
-        className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg px-5 pt-6 pb-8 font-medium text-ink md:min-h-0 md:max-w-md md:rounded-[28px] md:border md:border-line md:bg-white md:p-7 md:shadow-2xl"
+        className="relative mx-auto flex min-h-dvh w-full max-w-[560px] flex-col overflow-hidden bg-bg px-5 pt-6 pb-8 font-medium text-ink md:min-h-0 md:max-w-md md:rounded-[28px] md:border md:border-line md:bg-white md:p-7 md:shadow-2xl"
       >
         {onClose ? (
           <button
@@ -205,7 +205,7 @@ export function SignInScreen({
   return (
     <div
       data-variant={variant}
-      className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink md:grid md:min-h-[600px] md:max-w-5xl md:grid-cols-2 md:rounded-[32px] md:border md:border-line md:bg-white md:shadow-xl md:my-[max(1.5rem,calc(50dvh-300px))]"
+      className="relative mx-auto flex min-h-dvh w-full max-w-[560px] flex-col overflow-hidden bg-bg font-medium text-ink md:grid md:min-h-[600px] md:max-w-5xl md:grid-cols-2 md:rounded-[32px] md:border md:border-line md:bg-white md:shadow-xl md:my-[max(1.5rem,calc(50dvh-300px))]"
     >
       {onClose ? (
         <button

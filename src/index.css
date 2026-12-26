@@ -28,12 +28,14 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     overflow-x: clip;
+    min-width: 320px;
   }
 
   body {
     background-color: var(--color-bg);
     color: var(--color-ink);
     overflow-x: clip;
+    min-width: 320px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-family: var(--font-sans);

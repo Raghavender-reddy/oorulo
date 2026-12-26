@@ -54,7 +54,7 @@ describe('R_LocNotify — Mana Oori area request saved screen', () => {
       'flex',
       'min-h-dvh',
       'w-full',
-      'max-w-[390px]',
+      'max-w-[560px]',
       'flex-col',
       'overflow-hidden',
       'bg-bg',

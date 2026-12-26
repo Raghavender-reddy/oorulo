@@ -63,7 +63,7 @@ describe('R_GpsOff — Mana Oori GPS-off screen', () => {
       'flex',
       'min-h-dvh',
       'w-full',
-      'max-w-[390px]',
+      'max-w-[560px]',
       'flex-col',
       'overflow-hidden',
       'bg-bg',

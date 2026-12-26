@@ -4,7 +4,7 @@
  */
 export function LocFindScreen() {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-bg font-medium text-ink md:my-[max(2rem,calc(50dvh-220px))] md:min-h-[440px] md:max-w-lg md:rounded-[28px] md:border md:border-line md:shadow-xl">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col overflow-hidden bg-bg font-medium text-ink md:my-[max(2rem,calc(50dvh-220px))] md:min-h-[440px] md:max-w-lg md:rounded-[28px] md:border md:border-line md:shadow-xl">
       <div
         role="status"
         aria-live="polite"
