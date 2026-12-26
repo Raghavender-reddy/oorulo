@@ -49,7 +49,7 @@ export function CategoryScreen({
         {categories.length > 0 ? (
         <nav
           aria-label="Categories"
-          className="no-scrollbar sticky top-0 h-[calc(100dvh-9rem)] self-start overflow-y-auto border-r border-line bg-white md:top-20 md:h-[calc(100dvh-6.5rem)] md:rounded-2xl md:border md:p-2 md:shadow-2xs"
+          className="no-scrollbar sticky top-0 h-[calc(100dvh-4.5rem)] self-start overflow-y-auto border-r border-line bg-white pb-28 md:top-20 md:h-[calc(100dvh-6.5rem)] md:rounded-2xl md:border md:p-2 md:pb-2 md:shadow-2xs"
         >
           {[{ id: 'all', label: 'All', imageUrl: ALL_CATEGORY_IMAGE }, ...categories].map(
             (cat) => {
@@ -60,7 +60,7 @@ export function CategoryScreen({
                   type="button"
                   aria-current={selected ? 'true' : undefined}
                   onClick={() => navigate(`${base}?view=category&cat=${cat.id}`, { replace: true })}
-                  className={`relative flex w-full flex-col items-center gap-1 px-1.5 py-3 text-center transition md:flex-row md:gap-3 md:rounded-xl md:px-3 md:py-2.5 md:text-left ${
+                  className={`relative flex w-full flex-col items-center gap-1 px-1.5 py-2.5 text-center transition md:flex-row md:gap-3 md:rounded-xl md:px-3 md:py-2.5 md:text-left ${
                     selected ? 'bg-tint' : 'bg-white hover:bg-bg'
                   }`}
                 >
@@ -71,7 +71,7 @@ export function CategoryScreen({
                     src={cat.imageUrl}
                     alt=""
                     loading="lazy"
-                    className="h-11 w-11 shrink-0 rounded-full border border-line bg-white object-cover md:h-10 md:w-10"
+                    className="h-10 w-10 shrink-0 rounded-full border border-line bg-white object-cover md:h-10 md:w-10"
                   />
                   <span
                     className={`text-[11px] leading-3.5 md:text-xs ${

@@ -1,3 +1,5 @@
+export const FALLBACK_PRODUCT_IMAGE = '/images/grocery/welcome-basket.webp';
+
 export const GROCERY_HERO_IMAGES = {
   welcomeBasket: '/images/grocery/welcome-basket.webp',
   heroVeggies: '/images/grocery/hero-veggies.webp',
@@ -173,7 +175,7 @@ export function resolveProductImageUrl(
     }
   }
 
-  return '/images/grocery/welcome-basket.webp';
+  return FALLBACK_PRODUCT_IMAGE;
 }
 
 export const CARD_PASTEL_TINTS = [

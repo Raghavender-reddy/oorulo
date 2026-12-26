@@ -10,7 +10,6 @@ import { useTownContext } from '@/features/town-discovery';
 import { orderRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { formatPaymentMethodsLabel, usePlatformConfig } from '@/shared/lib/platformConfig';
-import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
 import { bannerOffers, useLiveOffers } from '@/features/offers';
@@ -40,6 +39,7 @@ import {
   CustomerScreen,
   EmptyState,
   InfoStrip,
+  ProductPhoto,
   ProductRow,
   SectionTitle,
   StoreHeader,
@@ -503,12 +503,7 @@ function SavingsCard({
             SAVE {formatPaiseToInr(savingPaise)}
           </span>
         ) : null}
-        <img
-          src={resolveProductImageUrl(item.title, item.category, item.image_url)}
-          alt=""
-          loading="lazy"
-          className="h-full w-full object-contain p-1 mix-blend-multiply"
-        />
+        <ProductPhoto item={item} className="h-full w-full" />
       </button>
       <b className="line-clamp-1 text-[13px] leading-5 font-bold text-ink">{item.title}</b>
       <span className="-mt-1 text-[11.5px] text-muted">{item.unit_label}</span>

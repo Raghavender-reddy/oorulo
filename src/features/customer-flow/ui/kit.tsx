@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, Clock, MapPin, Plus, Search, ShoppingBag, UserRound } from 'lucide-react';
+import { ArrowRight, ChevronDown, Clock, MapPin, Package, Plus, Search, ShoppingBag, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
@@ -15,7 +15,7 @@ import {
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { useSafeBack } from '@/shared/lib/useSafeBack';
 import { DEFAULT_PLATFORM_CONFIG, formatServiceHoursRange } from '@/shared/lib/platformConfig';
-import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import { FALLBACK_PRODUCT_IMAGE, resolveProductImageUrl } from '@/shared/lib/productImages';
 import { NotificationBell } from '@/features/notifications';
 import { OoruloWordmark } from '@/shared/ui/OoruloWordmark';
 import { useServiceHours } from '../model/useServiceHours';
@@ -264,6 +264,32 @@ export function AddControl({
   );
 }
 
+/** Product photo; items without their own photo get a neutral placeholder, never a wrong picture. */
+export function ProductPhoto({
+  item,
+  className = '',
+}: {
+  readonly item: NearbyListing;
+  readonly className?: string;
+}) {
+  const src = resolveProductImageUrl(item.title, item.category, item.image_url);
+  if (src === FALLBACK_PRODUCT_IMAGE) {
+    return (
+      <span className={`flex items-center justify-center bg-tint text-brand/50 ${className}`}>
+        <Package className="h-1/3 w-1/3" aria-hidden="true" />
+      </span>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      className={`object-contain p-1.5 mix-blend-multiply ${className}`}
+    />
+  );
+}
+
 export function ProductRow({
   item,
   onOpen,
@@ -282,11 +308,9 @@ export function ProductRow({
         onClick={onOpen}
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
-        <img
-          src={resolveProductImageUrl(item.title, item.category, item.image_url)}
-          alt=""
-          loading="lazy"
-          className="h-16 w-16 shrink-0 rounded-xl border border-line bg-white object-cover"
+        <ProductPhoto
+          item={item}
+          className="h-16 w-16 shrink-0 rounded-xl border border-line bg-white"
         />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-extrabold text-ink">{item.title}</p>
@@ -333,11 +357,9 @@ export function ProductTile({
   return (
     <article className="flex min-w-0 flex-col">
       <button type="button" onClick={onOpen} className="relative block text-left">
-        <img
-          src={resolveProductImageUrl(item.title, item.category, item.image_url)}
-          alt=""
-          loading="lazy"
-          className={`aspect-square w-full rounded-2xl border border-line bg-white object-cover ${
+        <ProductPhoto
+          item={item}
+          className={`aspect-[5/4] w-full rounded-2xl border border-line bg-white ${
             outOfStock ? 'opacity-50' : ''
           }`}
         />
