@@ -24,10 +24,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
-        name: 'Mana Oori — Local Groceries & Food',
-        short_name: 'Mana Oori',
+        name: 'Oorulo — Local Groceries & Food',
+        short_name: 'Oorulo',
         description:
-          'Mana Oori — Fresh vegetables, dairy, staples & restaurant food delivered in your town.',
+          'Oorulo — Fresh vegetables, dairy, staples & restaurant food delivered in your town.',
         theme_color: '#F9F6FF',
         background_color: '#F9F6FF',
         display: 'standalone',

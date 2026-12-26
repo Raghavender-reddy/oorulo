@@ -67,7 +67,7 @@ describe('REQ-01 — brand, theme and shared components', () => {
 
     const html = readProjectFile('index.html');
     expect(html).toMatch(/Plus(?:\+| )Jakarta(?:\+| )Sans/);
-    expect(html).toMatch(/<title>Mana Oori/);
+    expect(html).toMatch(/<title>Oorulo/);
     expect(html).toMatch(/name="theme-color"\s+content="#F9F6FF"/i);
 
     const scanFiles = [
@@ -120,8 +120,8 @@ describe('REQ-01 — brand, theme and shared components', () => {
     }
 
     const viteConfig = readProjectFile('vite.config.ts');
-    expect(viteConfig).toMatch(/name:\s*'Mana Oori/);
-    expect(viteConfig).toMatch(/short_name:\s*'Mana Oori'/);
+    expect(viteConfig).toMatch(/name:\s*'Oorulo/);
+    expect(viteConfig).toMatch(/short_name:\s*'Oorulo'/);
     expect(viteConfig).toMatch(/theme_color:\s*'#F9F6FF'/);
     expect(viteConfig).not.toMatch(/OoruLo/);
   });
