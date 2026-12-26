@@ -55,8 +55,8 @@ export function WelcomePage() {
       </svg>
 
       <div className="relative z-10 flex flex-col items-center px-6 text-center">
-        <span className="text-[68px] leading-none font-extrabold tracking-[-0.03em] md:text-[88px]">
-          Oorulo
+        <span className="text-[52px] leading-none font-extrabold tracking-[-0.03em] whitespace-nowrap md:text-[72px]">
+          Mana Oori
         </span>
         <svg
           aria-hidden="true"

@@ -43,7 +43,7 @@ describe('R_Splash — WelcomePage', () => {
 
     const link = screen.getByRole('link', { name: 'Open Mana Oori' });
     expect(link).toHaveAttribute('href', '/location');
-    expect(screen.getByText('Oorulo')).toBeInTheDocument();
+    expect(screen.getByText('Mana Oori')).toBeInTheDocument();
     expect(screen.getByText('Fresh Groceries. Tasty Food.')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Loading' })).toBeInTheDocument();
     expect(screen.queryByText('Tap to continue')).not.toBeInTheDocument();
@@ -93,7 +93,7 @@ describe('R_Splash — WelcomePage', () => {
       vi.advanceTimersByTime(5000);
     });
 
-    expect(screen.getByText('Oorulo')).toBeInTheDocument();
+    expect(screen.getByText('Mana Oori')).toBeInTheDocument();
     expect(screen.queryByText('Sign in screen')).not.toBeInTheDocument();
   });
 });
