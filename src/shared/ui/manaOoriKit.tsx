@@ -458,14 +458,14 @@ export function Header({
 
   if (kind === 'customer') {
     return (
-      <header className="rounded-b-[26px] bg-brand px-4 py-3.5 text-white md:rounded-[26px] md:px-7 md:py-6 md:shadow-sm">
+      <header className="rounded-b-[26px] bg-gradient-to-b from-[#EFE6FD] via-[#F5F0FE] to-bg px-4 py-3.5 text-ink md:rounded-[26px] md:px-7 md:py-6">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate text-[21px] leading-7 font-extrabold tracking-tight md:text-2xl">
+            <h1 className="truncate text-[21px] leading-7 font-extrabold tracking-tight text-brand md:text-2xl">
               {title}
             </h1>
             {subtitle ? (
-              <div className="mt-0.5 text-xs font-semibold text-white/90 md:text-sm">{subtitle}</div>
+              <div className="mt-0.5 text-xs font-semibold text-muted md:text-sm">{subtitle}</div>
             ) : null}
           </div>
           {rightAction}
@@ -523,7 +523,7 @@ export function BottomNav({
       <nav
         aria-label={ariaLabel}
         className={cx(
-          'mx-auto grid h-16 max-w-4xl grid-flow-col auto-cols-fr items-center border-t border-line bg-white px-2 md:max-w-6xl lg:max-w-7xl',
+          'mx-auto grid h-[68px] max-w-4xl grid-flow-col auto-cols-fr items-center rounded-t-[24px] border-t border-line bg-white px-2 shadow-[0_-8px_24px_rgba(75,31,168,0.08)] md:max-w-6xl lg:max-w-7xl',
           className,
         )}
       >
@@ -534,24 +534,25 @@ export function BottomNav({
             onClick={item.onClick}
             aria-current={item.active ? 'page' : undefined}
             className={cx(
-              'relative flex h-full flex-col items-center justify-center gap-1 text-[11px] leading-none font-bold transition-colors',
-              item.active ? 'text-brand' : 'text-muted hover:text-ink',
+              'relative flex h-full flex-col items-center justify-center gap-1 text-[12px] leading-none font-bold transition-colors',
+              item.active ? 'text-brand' : 'text-ink/80 hover:text-ink',
             )}
           >
-            {item.badge ? (
-              <span className="absolute -top-2 left-1/2 z-10 -translate-x-1/2 rounded-full bg-cta px-2 py-0.5 text-[9px] font-bold whitespace-nowrap text-white shadow-xs">
-                {item.badge}
-              </span>
-            ) : null}
-            <span
-              className={cx(
-                'flex h-7 w-11 items-center justify-center rounded-full transition-colors',
-                item.active ? 'bg-tint text-brand' : 'bg-transparent',
-              )}
-            >
+            <span className="relative flex h-7 w-11 items-center justify-center">
               {item.icon}
+              {item.badge ? (
+                <span className="absolute -top-1 right-0 z-10 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#E5484D] px-1 text-[10px] leading-none font-bold text-white shadow-xs">
+                  {item.badge}
+                </span>
+              ) : null}
             </span>
             <span className="truncate text-center">{item.label}</span>
+            {item.active ? (
+              <span
+                aria-hidden="true"
+                className="absolute bottom-1.5 h-[3px] w-12 rounded-full bg-brand"
+              />
+            ) : null}
           </button>
         ))}
       </nav>

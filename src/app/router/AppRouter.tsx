@@ -3,11 +3,10 @@ import {
   ClipboardList,
   Home,
   ShieldCheck,
-  ShoppingBag,
+  ShoppingCart,
   Store,
   Truck,
   User,
-  UtensilsCrossed,
 } from 'lucide-react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal, WorkspaceSwitcherModal, useAuth } from '@/features/auth';
@@ -56,24 +55,18 @@ function BottomNavBar() {
   const totals = computeCartTotals(cartItems, cartShop);
 
   const discoverPath = activeTown ? `/t/${activeTown.slug}` : '/home';
-  const searchParams = new URLSearchParams(location.search);
-  const viewParam = searchParams.get('view');
 
   const onTownRoute =
     location.pathname === '/' ||
     location.pathname === '/home' ||
     (location.pathname.startsWith('/t/') && !location.pathname.includes('/shop/'));
 
-  const isFood =
-    location.pathname.startsWith('/restaurant/') ||
-    (onTownRoute && viewParam === 'food');
   const isOrders = location.pathname === '/orders' || location.pathname.startsWith('/orders/');
   const isCart = location.pathname === '/cart';
   const isProfile =
     location.pathname === '/profile' || location.pathname.includes('/addresses');
   const isHome =
     onTownRoute &&
-    !isFood &&
     !location.pathname.includes('/addresses') &&
     !location.pathname.includes('/address');
   const isSeller = location.pathname.startsWith('/seller') || location.pathname.startsWith('/restaurant');
@@ -83,39 +76,29 @@ function BottomNavBar() {
     {
       key: 'home',
       label: 'Home',
-      icon: <Home className="h-5 w-5" aria-hidden="true" />,
+      icon: <Home className="h-6 w-6" aria-hidden="true" fill={isHome ? 'currentColor' : 'none'} />,
       active: isHome,
       onClick: () => navigate(discoverPath),
     },
     {
-      key: 'food',
-      label: 'Food',
-      icon: <UtensilsCrossed className="h-5 w-5" aria-hidden="true" />,
-      active: isFood,
-      onClick: () => navigate(`${discoverPath}?view=food`),
+      key: 'cart',
+      label: 'Cart',
+      icon: <ShoppingCart className="h-6 w-6" aria-hidden="true" />,
+      active: isCart,
+      badge: totals.itemCount > 0 ? String(totals.itemCount) : undefined,
+      onClick: () => navigate('/cart'),
     },
     {
       key: 'orders',
       label: 'Orders',
-      icon: <ClipboardList className="h-5 w-5" aria-hidden="true" />,
+      icon: <ClipboardList className="h-6 w-6" aria-hidden="true" />,
       active: isOrders,
       onClick: () => navigate('/orders'),
     },
     {
-      key: 'cart',
-      label: 'Cart',
-      icon: <ShoppingBag className="h-5 w-5" aria-hidden="true" />,
-      active: isCart,
-      badge:
-        totals.itemCount > 0
-          ? `${totals.itemCount} ${totals.itemCount === 1 ? 'item' : 'items'}`
-          : undefined,
-      onClick: () => navigate('/cart'),
-    },
-    {
       key: 'profile',
       label: 'Profile',
-      icon: <User className="h-5 w-5" aria-hidden="true" />,
+      icon: <User className="h-6 w-6" aria-hidden="true" />,
       active: isProfile,
       onClick: () => navigate('/profile'),
     },

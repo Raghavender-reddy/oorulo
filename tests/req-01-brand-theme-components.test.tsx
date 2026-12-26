@@ -9,6 +9,12 @@ import { Banner, Button, TextField, Toggle } from '@/shared/ui/manaOoriKit';
 
 const projectRoot = path.resolve(__dirname, '..');
 
+// Files that draw the "Oorulo" wordmark (the logo text).
+const WORDMARK_FILES = [
+  path.join('WelcomePage', 'ui', 'WelcomePage.tsx'),
+  path.join('shared', 'ui', 'OoruloWordmark.tsx'),
+];
+
 function readProjectFile(relativePath: string): string {
   return fs.readFileSync(path.join(projectRoot, relativePath), 'utf8');
 }
@@ -44,21 +50,21 @@ describe('REQ-01 — brand, theme and shared components', () => {
   it('defines the Mana Oori Teal and Gold tokens and Plus Jakarta Sans with no legacy tokens', () => {
     const css = readProjectFile('src/index.css');
     const expectedTokens: ReadonlyArray<[string, string]> = [
-      ['--color-brand', '#006D6F'],
+      ['--color-brand', '#4B1FA8'],
       ['--color-gold', '#F5C451'],
-      ['--color-ink', '#06282B'],
-      ['--color-muted', '#4C6A6C'],
-      ['--color-tint', '#E9F6F5'],
-      ['--color-bg', '#F4F9F9'],
-      ['--color-line', '#E0EEEC'],
-      ['--color-cta', '#0A7F6E'],
+      ['--color-ink', '#1E1238'],
+      ['--color-muted', '#6A6285'],
+      ['--color-tint', '#F0E9FD'],
+      ['--color-bg', '#F9F6FF'],
+      ['--color-line', '#E7DEF8'],
+      ['--color-cta', '#4B1FA8'],
       ['--color-error', '#B42318'],
       ['--color-error-bg', '#FDECEA'],
       ['--color-warn-ink', '#5C4A00'],
       ['--color-warn-bg', '#FFF6C2'],
       ['--color-disabled', '#E7ECE9'],
-      ['--color-food', '#6B3FA0'],
-      ['--color-food-bg', '#EADFF7'],
+      ['--color-food', '#D4522A'],
+      ['--color-food-bg', '#FDE4D9'],
     ];
     for (const [token, value] of expectedTokens) {
       expect(css).toMatch(new RegExp(`${token}:\\s*${value}`, 'i'));
@@ -98,7 +104,7 @@ describe('REQ-01 — brand, theme and shared components', () => {
 
     // The splash wordmark is the one place the product name is styled as "Oorulo".
     const cleanedSources = sourceFiles
-      .filter((file) => !file.endsWith(path.join('WelcomePage', 'ui', 'WelcomePage.tsx')))
+      .filter((file) => !WORDMARK_FILES.some((name) => file.endsWith(name)))
       .map((file) => {
       const content = fs
         .readFileSync(file, 'utf8')

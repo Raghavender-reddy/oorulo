@@ -1,4 +1,4 @@
-import { ChevronDown, ShoppingBag, UserRound } from 'lucide-react';
+import { ChevronDown, Clock, MapPin, Plus, Search, ShoppingBag, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
@@ -16,6 +16,8 @@ import { formatPaiseToInr } from '@/shared/lib/format';
 import { useSafeBack } from '@/shared/lib/useSafeBack';
 import { DEFAULT_PLATFORM_CONFIG, formatServiceHoursRange } from '@/shared/lib/platformConfig';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
+import { NotificationBell } from '@/features/notifications';
+import { OoruloWordmark } from '@/shared/ui/OoruloWordmark';
 import { useServiceHours } from '../model/useServiceHours';
 import {
   Button,
@@ -51,7 +53,7 @@ function AccountButton() {
       type="button"
       onClick={() => (user ? navigate('/profile') : openAuthModal('signin'))}
       aria-label={user ? 'My account' : 'Sign in'}
-      className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-white/20 px-2.5 text-xs font-extrabold text-white"
+      className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-brand px-3 text-xs font-extrabold text-white"
     >
       <UserRound className="h-4 w-4" aria-hidden="true" />
       {user ? null : 'Sign in'}
@@ -70,41 +72,48 @@ export function StoreHeader({
   ),
   placeLabel = null,
 }: StoreHeaderProps) {
+  const { user } = useAuth();
   return (
-    <Header
-      kind="customer"
-      title="Mana Oori"
-      subtitle={
-        <button
-          type="button"
-          onClick={onLocationClick}
-          className="inline-flex max-w-full items-center gap-1 text-left text-xs font-medium text-white"
-        >
-          <span className="truncate">
-            {placeLabel ? `Delivering to ${placeLabel}` : `Home, ${town.name}`}
-          </span>
-          <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
-        </button>
-      }
-      rightAction={
+    <header className="bg-gradient-to-b from-[#EFE6FD] via-[#F5F0FE] to-bg px-4 pt-4 pb-3 md:rounded-[26px] md:px-7 md:py-6">
+      <div className="flex items-start justify-between gap-3">
+        <h1 className="shrink-0">
+          <OoruloWordmark />
+        </h1>
         <span className="flex shrink-0 items-center gap-2">
-          <span className="rounded-full bg-gold px-3 py-2 text-xs font-extrabold text-ink">
+          <span className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#D9C9F7] bg-[#EEE5FD] px-3.5 text-[13px] font-extrabold text-brand">
+            <Clock className="h-4 w-4" aria-hidden="true" />
             {hoursLabel}
           </span>
-          <span className="md:hidden">
-            <AccountButton />
+          <span className="md:hidden">{user ? <NotificationBell /> : <AccountButton />}</span>
+        </span>
+      </div>
+
+      <button
+        type="button"
+        onClick={onLocationClick}
+        className="mt-3 flex max-w-full items-start gap-2 text-left"
+      >
+        <MapPin className="mt-0.5 h-5 w-5 shrink-0 fill-brand text-brand" aria-hidden="true" />
+        <span className="min-w-0">
+          <span className="flex items-center gap-1 text-[17px] leading-6 font-extrabold text-ink">
+            Mana Oori
+            <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </span>
+          <span className="block truncate text-[13px] text-muted">
+            {placeLabel ? `Delivering to ${placeLabel}` : `Delivering in ${town.name}`}
           </span>
         </span>
-      }
-    >
+      </button>
+
       <button
         type="button"
         onClick={onSearch}
-        className="mt-2.5 flex h-12 w-full items-center rounded-[14px] bg-white px-4 text-left text-sm font-medium text-muted transition hover:bg-tint md:mt-4 md:max-w-2xl md:shadow-xs"
+        className="mt-3 flex h-[52px] w-full items-center gap-3 rounded-full border border-line bg-white px-5 text-left text-[15px] font-medium text-muted shadow-[0_4px_16px_rgba(75,31,168,0.08)] transition hover:border-brand/40 md:max-w-2xl"
       >
+        <Search className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
         <span className="truncate">{searchPlaceholder}</span>
       </button>
-    </Header>
+    </header>
   );
 }
 
@@ -239,7 +248,7 @@ export function AddControl({
       }}
       className={
         variant === 'home'
-          ? 'inline-flex h-11 min-w-[68px] items-center justify-center rounded-xl border-2 border-cta bg-[#EDF9F7] px-3 text-center text-[13px] leading-tight font-extrabold text-cta disabled:border-line disabled:bg-disabled disabled:px-2 disabled:text-[11px] disabled:text-muted'
+          ? 'inline-flex h-9 min-w-[72px] items-center justify-center gap-1 rounded-full bg-brand px-3 text-center text-[13px] leading-tight font-extrabold text-white disabled:bg-disabled disabled:px-2 disabled:text-[11px] disabled:text-muted'
           : `inline-flex items-center justify-center rounded-xl border bg-white font-extrabold disabled:border-line disabled:bg-disabled disabled:text-muted ${
               tone === 'food' ? 'border-food text-food' : 'border-brand text-brand'
             } ${
@@ -247,6 +256,9 @@ export function AddControl({
             }`
       }
     >
+      {outOfStock || closed ? null : variant === 'home' ? (
+        <Plus className="h-4 w-4" aria-hidden="true" />
+      ) : null}
       {outOfStock ? 'Out of stock' : closed ? (disabledLabel ?? 'CLOSED') : 'ADD'}
     </button>
   );
