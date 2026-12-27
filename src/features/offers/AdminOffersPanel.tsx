@@ -343,6 +343,7 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
           />
         ) : (
           <>
+            <p className="m-0 text-[11px] text-muted">Best size: 1200 x 600 px (2 : 1). Keep the important text in the middle.</p>
             {image ? <img src={image} alt="" className="h-24 w-full rounded-xl border border-line object-cover" /> : null}
             <label className="flex cursor-pointer items-center justify-center rounded-xl bg-tint px-3 py-2 font-bold text-brand">
               {uploading ? 'Uploading…' : image ? 'Replace picture' : 'Upload picture'}
