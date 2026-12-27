@@ -268,11 +268,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
             />
             <div className="grid grid-cols-4 gap-x-2.5 gap-y-3.5 md:grid-cols-6 md:gap-x-4 lg:grid-cols-8">
               {categories.map((cat) => {
-                const visual = CATEGORY_VISUALS[cat.id] ?? {
-                  bg: 'bg-[#E9E1F7]',
-                  Art: GenericProductArt,
-                };
-                const Art = visual.Art;
+                const Art = (CATEGORY_VISUALS[cat.id] ?? { Art: GenericProductArt }).Art;
                 return (
                   <button
                     key={cat.id}
@@ -281,10 +277,10 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                     className="group flex min-w-0 flex-col items-center gap-1.5 text-center"
                   >
                     <span
-                      className={`flex aspect-square w-full items-center justify-center overflow-hidden rounded-[18px] ${visual.bg} transition group-hover:-translate-y-0.5 group-hover:shadow-md`}
+                      className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-[18px] bg-[#EEE9FB] transition group-hover:-translate-y-0.5 group-hover:shadow-md"
                     >
                       {cat.imageUrl ? (
-                        <img src={cat.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        <img src={cat.imageUrl} alt="" loading="lazy" className="h-full w-full object-contain p-2 mix-blend-multiply" />
                       ) : (
                         <span className="flex h-3/4 w-3/4 items-center justify-center">
                           <Art />
