@@ -24,6 +24,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
 import { useTownContext } from '@/features/town-discovery';
+import { removePlainBackground } from '@/shared/lib/removePlainBackground';
 import { storageProvider } from '@/shared/config/container';
 import {
   buildDraftFromProduct,
@@ -1093,7 +1094,7 @@ export function AdminWorkspacePage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingCatImg(true);
-    const res = await storageProvider.uploadCompressedImage(file, 'catalog');
+    const res = await storageProvider.uploadCompressedImage(await removePlainBackground(file), 'catalog');
     setUploadingCatImg(false);
     if (!res.ok) {
       setFeedback(res.error.message);
@@ -1106,7 +1107,7 @@ export function AdminWorkspacePage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingListingImg(true);
-    const res = await storageProvider.uploadCompressedImage(file, 'catalog');
+    const res = await storageProvider.uploadCompressedImage(await removePlainBackground(file), 'catalog');
     setUploadingListingImg(false);
     if (!res.ok) {
       setFeedback(res.error.message);

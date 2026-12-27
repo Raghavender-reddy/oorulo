@@ -1,5 +1,6 @@
 import { ImagePlus } from 'lucide-react';
 import { useId, useState, type ChangeEvent } from 'react';
+import { removePlainBackground } from '@/shared/lib/removePlainBackground';
 import { storageProvider } from '@/shared/config/container';
 import { BTN_CANCEL, BTN_SUBMIT } from './buttonStyles';
 import {
@@ -65,7 +66,7 @@ export function CatalogProductEditor({
     if (!file) return;
     setUploadError(null);
     setUploading(true);
-    const res = await storageProvider.uploadCompressedImage(file, 'catalog');
+    const res = await storageProvider.uploadCompressedImage(await removePlainBackground(file), 'catalog');
     setUploading(false);
     if (!res.ok) {
       setUploadError(res.error.message);

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { useHomeVisuals } from '@/features/customer-flow/model/useHomeVisuals';
+import { removePlainBackground } from '@/shared/lib/removePlainBackground';
 import { storageProvider } from '@/shared/config/container';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 
@@ -60,7 +61,7 @@ export function HomeVisualsPanel() {
     if (!file) return;
     setBusy(key);
     setMessage(null);
-    const res = await storageProvider.uploadCompressedImage(file, 'home');
+    const res = await storageProvider.uploadCompressedImage(key === 'home_hero_image_url' ? file : await removePlainBackground(file), 'home');
     if (!res.ok) {
       setBusy(null);
       setMessage(res.error.message);

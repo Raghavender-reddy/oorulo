@@ -19,6 +19,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { checkHasPermission, useAuth } from '@/features/auth';
 import { BarcodeScannerModal, type BarcodeScanResult } from '@/features/barcode-scanner/ui/BarcodeScannerModal';
 import { useTownContext } from '@/features/town-discovery';
+import { removePlainBackground } from '@/shared/lib/removePlainBackground';
 import { storageProvider } from '@/shared/config/container';
 import {
   lookupBarcodeAcrossSources,
@@ -431,7 +432,7 @@ export function InventoryWorkspacePage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingImg(true);
-    const res = await storageProvider.uploadCompressedImage(file, 'catalog');
+    const res = await storageProvider.uploadCompressedImage(await removePlainBackground(file), 'catalog');
     setUploadingImg(false);
     if (!res.ok) {
       setFeedback(res.error.message);
