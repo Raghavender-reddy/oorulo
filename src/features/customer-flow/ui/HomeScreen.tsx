@@ -539,8 +539,8 @@ function SavingsCard({
       </button>
       <b className="line-clamp-1 text-[13px] leading-5 font-bold text-ink">{item.title}</b>
       <span className="-mt-1 text-[11.5px] text-muted">{item.unit_label}</span>
-      <div className="flex items-center justify-between gap-1">
-        <span>
+      <div className="mt-0.5 flex items-center justify-between gap-1">
+        <span className="min-w-0 leading-tight">
           <b className="text-[15px] font-extrabold text-ink">{formatPaiseToInr(item.price_paise)}</b>
           {hasDiscount ? (
             <s className="ml-1 text-[11px] text-muted">{formatPaiseToInr(item.mrp_paise ?? 0)}</s>

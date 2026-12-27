@@ -222,7 +222,8 @@ export function AddControl({
   if (current) {
     return (
       <Stepper
-        size={variant === 'home' ? 'md' : 'sm'}
+        size="sm"
+        className={variant === 'home' ? 'rounded-full' : undefined}
         value={current.qty}
         onDecrement={() => updateQty(item.id, current.qty - 1)}
         onIncrement={() => {
@@ -248,7 +249,7 @@ export function AddControl({
       }}
       className={
         variant === 'home'
-          ? 'inline-flex h-8 min-w-[64px] items-center justify-center gap-1 rounded-full bg-brand px-2.5 text-center text-[12px] leading-tight font-extrabold text-white disabled:bg-disabled disabled:px-2 disabled:text-[11px] disabled:text-muted'
+          ? 'inline-flex h-7 min-w-[58px] items-center justify-center gap-0.5 rounded-full bg-brand px-2.5 text-center text-[11.5px] leading-tight font-extrabold text-white disabled:bg-disabled disabled:px-2 disabled:text-[11px] disabled:text-muted'
           : `inline-flex items-center justify-center rounded-xl border bg-white font-extrabold disabled:border-line disabled:bg-disabled disabled:text-muted ${
               tone === 'food' ? 'border-food text-food' : 'border-brand text-brand'
             } ${
@@ -257,7 +258,7 @@ export function AddControl({
       }
     >
       {outOfStock || closed ? null : variant === 'home' ? (
-        <Plus className="h-4 w-4" aria-hidden="true" />
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
       ) : null}
       {outOfStock ? 'Out of stock' : closed ? (disabledLabel ?? 'CLOSED') : 'ADD'}
     </button>

@@ -210,13 +210,13 @@ export function Stepper({
   increaseLabel = 'Increase quantity',
   className = '',
 }: StepperProps) {
-  const buttonClass = size === 'sm' ? 'h-8 w-8' : 'h-11 w-11';
+  const buttonClass = size === 'sm' ? 'h-7 w-7' : 'h-11 w-11';
   const iconClass = size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4';
   return (
     <div
       className={cx(
         'inline-flex items-center overflow-hidden rounded-xl bg-cta text-white',
-        size === 'sm' ? 'h-8' : 'h-11',
+        size === 'sm' ? 'h-7' : 'h-11',
         className,
       )}
     >
@@ -232,7 +232,7 @@ export function Stepper({
       <span
         className={cx(
           'text-center font-extrabold tabular-nums',
-          size === 'sm' ? 'min-w-6 text-xs' : 'min-w-7 text-sm',
+          size === 'sm' ? 'min-w-5 text-xs' : 'min-w-7 text-sm',
         )}
       >
         {value}
