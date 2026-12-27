@@ -3,7 +3,7 @@ import type { NearbyListing } from '@/entities/listing';
 export interface StorefrontCategory {
   readonly id: string;
   readonly label: string;
-  readonly imageUrl: string;
+  readonly imageUrl: string | null;
   readonly match: readonly string[];
 }
 
@@ -89,7 +89,7 @@ export function categoriesFromRows(rows: readonly CategoryRow[]): readonly Store
       return {
         id: row.slug,
         label: row.name,
-        imageUrl: row.image_url || ALL_CATEGORY_IMAGE,
+        imageUrl: row.image_url || null,
         match: merged,
       };
     });

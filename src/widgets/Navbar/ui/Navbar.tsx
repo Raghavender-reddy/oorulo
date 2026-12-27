@@ -16,7 +16,7 @@ import { useAuth } from '@/features/auth';
 import { computeCartTotals, useCartStore } from '@/features/cart';
 import { NotificationBell } from '@/features/notifications';
 import { useTownContext } from '@/features/town-discovery';
-import { ManaOoriLogo } from '@/shared/ui/ManaOoriBrand';
+import { OoruloWordmark } from '@/shared/ui/OoruloWordmark';
 
 export interface NavbarProps {
   /** When true, shows the Cart tab linking to `/cart` instead of only the drawer icon. */
@@ -112,7 +112,7 @@ export function Navbar({ discoveryMode = false }: NavbarProps = {}) {
     <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-2 px-4 sm:px-6 md:h-16 md:max-w-6xl md:gap-4 lg:max-w-7xl lg:px-8">
       <div className="flex shrink-0 items-center gap-2">
         <Link to="/" className="transition hover:opacity-85">
-          <ManaOoriLogo compact showTagline={false} />
+          <OoruloWordmark size="sm" />
         </Link>
       </div>
 

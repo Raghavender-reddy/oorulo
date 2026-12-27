@@ -248,7 +248,7 @@ export function OrdersPage() {
   return (
       <div className="space-y-5 pb-8">
         <header>
-          <h1 className="text-[21px] leading-7 font-extrabold text-ink">My orders</h1>
+          <h1 className="text-[18px] leading-6 font-extrabold text-ink">My orders</h1>
           <p className="text-[12px] text-muted">Your orders will appear here</p>
         </header>
 
@@ -477,7 +477,7 @@ export function OrdersPage() {
     <div className="space-y-5 pb-8">
       <header className="flex items-end justify-between gap-2">
         <div>
-          <h1 className="text-[21px] leading-7 font-extrabold text-ink">My orders</h1>
+          <h1 className="text-[18px] leading-6 font-extrabold text-ink">My orders</h1>
           <p className="text-[12px] text-muted">
             {orders.length === 0
               ? 'Your orders will appear here'

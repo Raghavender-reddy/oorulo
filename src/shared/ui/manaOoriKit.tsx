@@ -461,11 +461,11 @@ export function Header({
       <header className="rounded-b-[26px] bg-gradient-to-b from-[#EFE6FD] via-[#F5F0FE] to-bg px-4 py-3.5 text-ink md:rounded-[26px] md:px-7 md:py-6">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate text-[21px] leading-7 font-extrabold tracking-tight text-brand md:text-2xl">
+            <h1 className="truncate text-[18px] leading-6 font-extrabold tracking-tight text-ink md:text-2xl">
               {title}
             </h1>
             {subtitle ? (
-              <div className="mt-0.5 text-xs font-semibold text-muted md:text-sm">{subtitle}</div>
+              <div className="mt-0.5 text-[11.5px] font-medium text-muted md:text-sm">{subtitle}</div>
             ) : null}
           </div>
           {rightAction}

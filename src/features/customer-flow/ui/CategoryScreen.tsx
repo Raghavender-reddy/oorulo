@@ -67,12 +67,21 @@ export function CategoryScreen({
                   {selected ? (
                     <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-brand md:inset-y-2.5" aria-hidden="true" />
                   ) : null}
-                  <img
-                    src={cat.imageUrl}
-                    alt=""
-                    loading="lazy"
-                    className="h-10 w-10 shrink-0 rounded-full border border-line bg-white object-cover md:h-10 md:w-10"
-                  />
+                  {cat.imageUrl ? (
+                    <img
+                      src={cat.imageUrl}
+                      alt=""
+                      loading="lazy"
+                      className="h-10 w-10 shrink-0 rounded-full border border-line bg-white object-cover md:h-10 md:w-10"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-tint text-sm font-extrabold text-brand"
+                    >
+                      {cat.label.slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
                   <span
                     className={`text-[11px] leading-3.5 md:text-xs ${
                       selected ? 'font-extrabold text-brand' : 'font-bold text-ink'
