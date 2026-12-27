@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Heart, LayoutGrid, Percent, ShoppingBasket, UtensilsCrossed } from 'lucide-react';
-import { useMemo, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { NearbyListing } from '@/entities/listing';
 import type { Town } from '@/entities/town';
@@ -165,7 +165,13 @@ export function HomeScreen({ town }: { readonly town: Town }) {
           </nav>
         ) : null}
 
-        <section className="relative min-h-[176px] overflow-hidden rounded-[26px] bg-gradient-to-br from-[#EBDFFC] via-[#DCC8F7] to-[#C7A9F0] p-5 md:min-h-[260px] md:p-10">
+        <HeroCarousel
+          banners={banners}
+          onBanner={(banner) => {
+            if (banner.link_url?.startsWith('/')) navigate(banner.link_url);
+            else if (banner.link_url) window.open(banner.link_url, '_blank', 'noopener');
+          }}
+        >
           <div className="relative z-10 max-w-[58%]">
             <p className="text-[12px] font-bold text-brand md:text-lg">Fresh Groceries. Tasty Food.</p>
             <h2 className="mt-1.5 text-[24px] leading-[1.1] font-extrabold tracking-tight text-[#2B0A5C] md:text-6xl">
@@ -188,7 +194,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
             alt=""
             className={`pointer-events-none absolute -right-4 bottom-0 h-[96%] w-auto max-w-[58%] object-contain md:right-6 ${homeVisuals.hero ? '' : 'mix-blend-multiply'}`}
           />
-        </section>
+        </HeroCarousel>
 
         <InfoStrip>
           {formatPaiseToInr(store.deliveryFeePaise)} delivery · {formatPaymentMethodsLabel(platformConfig)} · Min order{' '}
@@ -212,7 +218,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                 <img
                   src={homeVisuals.grocery ?? '/images/grocery/cat-fruits-veggies.webp'}
                   alt=""
-                  className={`h-full w-full object-contain ${homeVisuals.grocery ? 'rounded-2xl' : 'mix-blend-multiply'}`}
+                  className="h-full w-full rounded-2xl object-cover"
                 />
               }
             />
@@ -246,24 +252,6 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                 <span className="text-[11px] text-muted">
                   {partnerCatalog.partners.filter((entry) => entry.service === svc).length} shops
                 </span>
-              </button>
-            ))}
-          </div>
-        ) : null}
-
-        {banners.length > 0 ? (
-          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-3" aria-label="Offers">
-            {banners.map((banner) => (
-              <button
-                key={banner.id}
-                type="button"
-                onClick={() => {
-                  if (banner.link_url?.startsWith('/')) navigate(banner.link_url);
-                  else if (banner.link_url) window.open(banner.link_url, '_blank', 'noopener');
-                }}
-                className="relative h-[134px] w-[310px] shrink-0 overflow-hidden rounded-[24px] bg-gold text-left transition hover:shadow-md md:h-[168px] md:w-full"
-              >
-                <img src={banner.image_url ?? ''} alt={banner.title} className="h-full w-full object-cover" />
               </button>
             ))}
           </div>
@@ -447,6 +435,77 @@ export function HomeScreen({ town }: { readonly town: Town }) {
 
       <CartConflictGate prompt={conflict} onClose={() => setConflict(null)} />
     </CustomerScreen>
+  );
+}
+
+function HeroCarousel({
+  banners,
+  onBanner,
+  children,
+}: {
+  readonly banners: ReadonlyArray<{
+    readonly id: string;
+    readonly title: string;
+    readonly image_url: string | null;
+    readonly link_url: string | null;
+  }>;
+  readonly onBanner: (banner: { readonly link_url: string | null }) => void;
+  readonly children: ReactElement | ReactElement[];
+}) {
+  const track = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+  const total = banners.length + 1;
+
+  useEffect(() => {
+    if (total < 2) return undefined;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const timer = window.setInterval(() => {
+      const el = track.current;
+      if (!el) return;
+      const next = Math.round(el.scrollLeft / el.clientWidth + 1) % total;
+      el.scrollTo({ left: next * el.clientWidth, behavior: 'smooth' });
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [total]);
+
+  return (
+    <div className="relative">
+      <div
+        ref={track}
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          setIndex(Math.round(el.scrollLeft / Math.max(el.clientWidth, 1)));
+        }}
+        className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto rounded-[26px]"
+        aria-roledescription="carousel"
+        aria-label="Highlights"
+      >
+        <section className="relative min-h-[176px] w-full shrink-0 snap-center overflow-hidden bg-gradient-to-br from-[#EBDFFC] via-[#DCC8F7] to-[#C7A9F0] p-5 md:min-h-[260px] md:p-10">
+          {children}
+        </section>
+        {banners.map((banner) => (
+          <button
+            key={banner.id}
+            type="button"
+            onClick={() => onBanner(banner)}
+            aria-label={banner.title}
+            className="relative min-h-[176px] w-full shrink-0 snap-center overflow-hidden bg-[#EBDFFC] md:min-h-[260px]"
+          >
+            <img src={banner.image_url ?? ''} alt={banner.title} className="absolute inset-0 h-full w-full object-cover" />
+          </button>
+        ))}
+      </div>
+      {total > 1 ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-2.5 flex justify-center gap-1.5">
+          {Array.from({ length: total }, (_, i) => (
+            <span
+              key={i}
+              className={`h-1.5 rounded-full transition-all ${i === index ? 'w-5 bg-brand' : 'w-1.5 bg-brand/30'}`}
+            />
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { storageProvider } from '@/shared/config/container';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { confirmDialog } from '@/shared/ui/ConfirmDialog';
 import { conflictTitle, offerSummary, type OfferKind } from './offerMath';
@@ -54,6 +55,7 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
   const [value, setValue] = useState('');
   const [minCart, setMinCart] = useState('');
   const [image, setImage] = useState('');
+  const [uploading, setUploading] = useState(false);
   const [link, setLink] = useState('');
   const [starts, setStarts] = useState('');
   const [ends, setEnds] = useState('');
@@ -243,6 +245,20 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
     setClash(null);
   };
 
+  const uploadBannerImage = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploading(true);
+    const res = await storageProvider.uploadCompressedImage(file, 'banners');
+    setUploading(false);
+    if (!res.ok) {
+      setMessage(res.error.message);
+      return;
+    }
+    setImage(res.value.publicUrl);
+  };
+
   const cancelEdit = () => {
     setEditingId(null);
     setTitle('');
@@ -327,7 +343,12 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
           />
         ) : (
           <>
-            <input value={image} onChange={(e) => setImage(e.target.value)} placeholder="Picture link" aria-label="Banner picture link" className="w-full rounded-xl border border-line px-3 py-2" />
+            {image ? <img src={image} alt="" className="h-24 w-full rounded-xl border border-line object-cover" /> : null}
+            <label className="flex cursor-pointer items-center justify-center rounded-xl bg-tint px-3 py-2 font-bold text-brand">
+              {uploading ? 'Uploading…' : image ? 'Replace picture' : 'Upload picture'}
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void uploadBannerImage(e)} />
+            </label>
+            <input value={image} onChange={(e) => setImage(e.target.value)} placeholder="Or paste a picture link" aria-label="Banner picture link" className="w-full rounded-xl border border-line px-3 py-2" />
             <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Where it opens (optional)" aria-label="Banner link" className="w-full rounded-xl border border-line px-3 py-2" />
           </>
         )}
