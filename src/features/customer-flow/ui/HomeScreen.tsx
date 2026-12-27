@@ -266,7 +266,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
               title="Shop by Category"
               onSeeAll={() => navigate(`${base}?view=category&cat=all`)}
             />
-            <div className="grid grid-cols-4 gap-2.5 md:grid-cols-6 md:gap-3 lg:grid-cols-8">
+            <div className="grid grid-cols-4 gap-x-2.5 gap-y-3.5 md:grid-cols-6 md:gap-x-4 lg:grid-cols-8">
               {categories.map((cat) => {
                 const visual = CATEGORY_VISUALS[cat.id] ?? {
                   bg: 'bg-[#E9E1F7]',
@@ -278,16 +278,20 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                     key={cat.id}
                     type="button"
                     onClick={() => navigate(`${base}?view=category&cat=${cat.id}`)}
-                    className={`flex h-[128px] w-full flex-col items-center justify-between rounded-[18px] ${visual.bg} px-1 pt-2.5 pb-2.5 transition hover:-translate-y-0.5 md:h-[150px]`}
+                    className="group flex min-w-0 flex-col items-center gap-1.5 text-center"
                   >
-                    <span className="flex h-[76px] w-full items-center justify-center overflow-hidden">
+                    <span
+                      className={`flex aspect-square w-full items-center justify-center overflow-hidden rounded-[18px] ${visual.bg} transition group-hover:-translate-y-0.5 group-hover:shadow-md`}
+                    >
                       {cat.imageUrl ? (
-                        <img src={cat.imageUrl} alt="" className="h-full w-full object-contain" />
+                        <img src={cat.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
                       ) : (
-                        <Art />
+                        <span className="flex h-3/4 w-3/4 items-center justify-center">
+                          <Art />
+                        </span>
                       )}
                     </span>
-                    <span className="line-clamp-2 text-center text-[12px] leading-4 font-semibold text-ink">
+                    <span className="line-clamp-2 min-h-8 text-[12px] leading-4 font-semibold text-ink">
                       {cat.label}
                     </span>
                   </button>
@@ -296,12 +300,12 @@ export function HomeScreen({ town }: { readonly town: Town }) {
               <button
                 type="button"
                 onClick={() => navigate(`${base}?view=category&cat=all`)}
-                className="flex h-[128px] w-full flex-col items-center justify-between rounded-[18px] bg-[#E9E1F7] px-1 pt-2.5 pb-2.5 text-brand transition hover:-translate-y-0.5 md:h-[150px]"
+                className="group flex min-w-0 flex-col items-center gap-1.5 text-center"
               >
-                <span className="flex h-[76px] w-full items-center justify-center">
-                  <LayoutGrid className="h-10 w-10" aria-hidden="true" />
+                <span className="flex aspect-square w-full items-center justify-center rounded-[18px] bg-[#E9E1F7] text-brand transition group-hover:-translate-y-0.5 group-hover:shadow-md">
+                  <LayoutGrid className="h-9 w-9" aria-hidden="true" />
                 </span>
-                <span className="text-center text-[12px] leading-4 font-semibold text-ink">See All</span>
+                <span className="min-h-8 text-[12px] leading-4 font-semibold text-ink">See All</span>
               </button>
             </div>
           </section>
