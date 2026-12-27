@@ -1,4 +1,3 @@
-const TOLERANCE = 42;
 const MAX_SIDE = 1200;
 
 function distance(d: Uint8ClampedArray, i: number, r: number, g: number, b: number): number {
@@ -41,33 +40,56 @@ export async function removePlainBackground(file: File): Promise<File> {
     const r = median(edge.map((i) => d[i] ?? 0));
     const g = median(edge.map((i) => d[i + 1] ?? 0));
     const b = median(edge.map((i) => d[i + 2] ?? 0));
-    const similar = edge.filter((i) => distance(d, i, r, g, b) <= TOLERANCE).length;
-    if (similar / edge.length < 0.85) return file;
+    // A pixel counts as backdrop when it is a bright neutral (white or light grey, also with soft
+    // shadow gradients) or close to the colour found along the picture edge.
+    const isBackdrop = (i: number): boolean => {
+      const pr = d[i] ?? 0;
+      const pg = d[i + 1] ?? 0;
+      const pb = d[i + 2] ?? 0;
+      const luma = 0.299 * pr + 0.587 * pg + 0.114 * pb;
+      const chroma = Math.max(pr, pg, pb) - Math.min(pr, pg, pb);
+      return (luma >= 150 && chroma <= 40) || distance(d, i, r, g, b) <= 30;
+    };
+    const similar = edge.filter((i) => isBackdrop(i)).length;
+    if (similar / edge.length < 0.6) return file;
 
-    // Flood fill from every similar edge pixel.
+    // Flood fill from the edge. A step is allowed only when the next pixel is backdrop-like and
+    // nearly the same colour as the pixel it came from, so gradients pass but product edges stop.
     const bg = new Uint8Array(w * h);
     const stack: number[] = [];
-    const push = (p: number) => {
-      if (bg[p] === 0 && distance(d, p * 4, r, g, b) <= TOLERANCE) {
+    const seed = (p: number) => {
+      if (bg[p] === 0 && isBackdrop(p * 4)) {
         bg[p] = 1;
         stack.push(p);
       }
     };
+    const step = (from: number, to: number) => {
+      if (bg[to] !== 0) return;
+      const fi = from * 4;
+      const ti = to * 4;
+      const dr = (d[fi] ?? 0) - (d[ti] ?? 0);
+      const dg = (d[fi + 1] ?? 0) - (d[ti + 1] ?? 0);
+      const db = (d[fi + 2] ?? 0) - (d[ti + 2] ?? 0);
+      if (Math.sqrt(dr * dr + dg * dg + db * db) <= 14 && isBackdrop(ti)) {
+        bg[to] = 1;
+        stack.push(to);
+      }
+    };
     for (let x = 0; x < w; x += 1) {
-      push(x);
-      push((h - 1) * w + x);
+      seed(x);
+      seed((h - 1) * w + x);
     }
     for (let y = 0; y < h; y += 1) {
-      push(y * w);
-      push(y * w + (w - 1));
+      seed(y * w);
+      seed(y * w + (w - 1));
     }
     while (stack.length > 0) {
       const p = stack.pop() as number;
       const x = p % w;
-      if (x > 0) push(p - 1);
-      if (x < w - 1) push(p + 1);
-      if (p >= w) push(p - w);
-      if (p < w * (h - 1)) push(p + w);
+      if (x > 0) step(p, p - 1);
+      if (x < w - 1) step(p, p + 1);
+      if (p >= w) step(p, p - w);
+      if (p < w * (h - 1)) step(p, p + w);
     }
 
     let removed = 0;
@@ -90,8 +112,10 @@ export async function removePlainBackground(file: File): Promise<File> {
         (y > 0 && bg[p - w] === 1) ||
         (y < h - 1 && bg[p + w] === 1);
       if (nextToBg) {
-        const dist = distance(d, i, r, g, b);
-        d[i + 3] = Math.max(0, Math.min(255, Math.round(((dist - TOLERANCE) / TOLERANCE) * 255)));
+        const nb = bg[p - 1] === 1 && x > 0 ? p - 1 : x < w - 1 && bg[p + 1] === 1 ? p + 1 : y > 0 && bg[p - w] === 1 ? p - w : p + w;
+        const ni = nb * 4;
+        const dist = distance(d, i, d[ni] ?? 0, d[ni + 1] ?? 0, d[ni + 2] ?? 0);
+        d[i + 3] = Math.max(0, Math.min(255, Math.round(((dist - 10) / 30) * 255)));
       }
       if (x < minX) minX = x;
       if (x > maxX) maxX = x;
