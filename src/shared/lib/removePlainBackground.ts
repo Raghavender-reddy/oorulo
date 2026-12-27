@@ -2,9 +2,9 @@ const TOLERANCE = 42;
 const MAX_SIDE = 1200;
 
 function distance(d: Uint8ClampedArray, i: number, r: number, g: number, b: number): number {
-  const dr = d[i] - r;
-  const dg = d[i + 1] - g;
-  const db = d[i + 2] - b;
+  const dr = (d[i] ?? 0) - r;
+  const dg = (d[i + 1] ?? 0) - g;
+  const db = (d[i + 2] ?? 0) - b;
   return Math.sqrt(dr * dr + dg * dg + db * db);
 }
 
@@ -38,9 +38,9 @@ export async function removePlainBackground(file: File): Promise<File> {
     const edge: number[] = [];
     for (let x = 0; x < w; x += 1) edge.push((x) * 4, ((h - 1) * w + x) * 4);
     for (let y = 0; y < h; y += 1) edge.push((y * w) * 4, (y * w + (w - 1)) * 4);
-    const r = median(edge.map((i) => d[i]));
-    const g = median(edge.map((i) => d[i + 1]));
-    const b = median(edge.map((i) => d[i + 2]));
+    const r = median(edge.map((i) => d[i] ?? 0));
+    const g = median(edge.map((i) => d[i + 1] ?? 0));
+    const b = median(edge.map((i) => d[i + 2] ?? 0));
     const similar = edge.filter((i) => distance(d, i, r, g, b) <= TOLERANCE).length;
     if (similar / edge.length < 0.85) return file;
 
