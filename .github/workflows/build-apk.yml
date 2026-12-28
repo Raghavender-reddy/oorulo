@@ -41,16 +41,32 @@ jobs:
           npx cap add android
       - name: Icons
         run: |
-          cd /tmp/shell/android/app/src/main/res
-          for d in mipmap-mdpi:48 mipmap-hdpi:72 mipmap-xhdpi:96 mipmap-xxhdpi:144 mipmap-xxxhdpi:192; do
-            dir=${d%%:*}; size=${d##*:}
-            if command -v convert >/dev/null; then
-              convert "$GITHUB_WORKSPACE/public/icons/icon-512.png" -resize ${size}x${size} $dir/ic_launcher.png
-              cp $dir/ic_launcher.png $dir/ic_launcher_round.png
-              cp $dir/ic_launcher.png $dir/ic_launcher_foreground.png
-            fi
-          done
-          rm -f mipmap-anydpi-v26/ic_launcher.xml mipmap-anydpi-v26/ic_launcher_round.xml
+          cd /tmp/shell
+          npm i sharp
+          cat > icons.js <<'EOF'
+          const sharp = require('sharp');
+          const fs = require('fs');
+          const src = process.env.GITHUB_WORKSPACE + '/public/icons/icon-512.png';
+          const res = 'android/app/src/main/res';
+          const sizes = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
+          (async () => {
+            for (const [d, n] of Object.entries(sizes)) {
+              const dir = `${res}/mipmap-${d}`;
+              for (const f of fs.readdirSync(dir)) {
+                if (f.startsWith('ic_launcher')) fs.unlinkSync(`${dir}/${f}`);
+              }
+              for (const name of ['ic_launcher', 'ic_launcher_round', 'ic_launcher_foreground']) {
+                await sharp(src).resize(n, n).png().toFile(`${dir}/${name}.png`);
+              }
+            }
+            for (const f of ['ic_launcher.xml', 'ic_launcher_round.xml']) {
+              const x = `${res}/mipmap-anydpi-v26/${f}`;
+              if (fs.existsSync(x)) fs.unlinkSync(x);
+            }
+          })();
+          EOF
+          node icons.js
+          ls android/app/src/main/res/mipmap-xxxhdpi
       - name: Build debug APK
         run: cd /tmp/shell/android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
