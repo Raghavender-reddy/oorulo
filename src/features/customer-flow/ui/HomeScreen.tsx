@@ -168,7 +168,8 @@ export function HomeScreen({ town }: { readonly town: Town }) {
         <HeroCarousel
           banners={banners}
           onBanner={(banner) => {
-            if (banner.link_url?.startsWith('/')) navigate(banner.link_url);
+            if (banner.link_url?.startsWith('?')) navigate(`${base}${banner.link_url}`);
+            else if (banner.link_url?.startsWith('/')) navigate(banner.link_url);
             else if (banner.link_url) window.open(banner.link_url, '_blank', 'noopener');
           }}
         >

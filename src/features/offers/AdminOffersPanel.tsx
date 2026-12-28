@@ -85,10 +85,41 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
   const categoriesQuery = useQuery({
     queryKey: ['admin-offers', 'categories'],
     queryFn: async () => {
-      const { data } = await client.from('categories').select('id, name').eq('is_active', true).order('sort_order');
-      return (data ?? []) as Array<{ id: string; name: string }>;
+      const { data } = await client.from('categories').select('id, name, slug').eq('is_active', true).order('sort_order');
+      return (data ?? []) as Array<{ id: string; name: string; slug: string }>;
     },
   });
+  const restaurantsQuery = useQuery({
+    queryKey: ['admin-offers', 'restaurants', townId],
+    enabled: Boolean(townId),
+    queryFn: async () => {
+      const { data } = await client
+        .from('shops')
+        .select('name, slug')
+        .eq('town_id', townId as string)
+        .eq('is_hub', false)
+        .is('deleted_at', null)
+        .or('category.ilike.%restaurant%,category.ilike.%food%,category.ilike.%kitchen%')
+        .order('name', { ascending: true });
+      return (data ?? []) as Array<{ name: string; slug: string | null }>;
+    },
+  });
+  const pageLinks: ReadonlyArray<{ value: string; label: string }> = [
+    { value: '?view=category&cat=all', label: 'All groceries' },
+    { value: '?view=food', label: 'Food' },
+    { value: '/cart', label: 'Cart' },
+    { value: '/orders', label: 'My orders' },
+    { value: '/profile', label: 'Profile' },
+  ];
+  const knownLinks = new Set<string>([
+    '',
+    ...pageLinks.map((p) => p.value),
+    ...(categoriesQuery.data ?? []).map((c) => `?view=category&cat=${c.slug}`),
+    ...(restaurantsQuery.data ?? []).flatMap((r) => (r.slug ? [`/restaurant/${r.slug}`] : [])),
+  ]);
+  const linkIsCustom = link !== '' && !knownLinks.has(link);
+  const [customLink, setCustomLink] = useState(false);
+  const showCustom = customLink || linkIsCustom;
   const listingsQuery = useQuery({
     queryKey: ['admin-offers', 'listings'],
     queryFn: async () => {
@@ -196,6 +227,7 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
       setMinCart('');
       setImage('');
       setLink('');
+      setCustomLink(false);
       setStarts('');
       setEnds('');
       setListingIds([]);
@@ -266,6 +298,7 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
     setMinCart('');
     setImage('');
     setLink('');
+    setCustomLink(false);
     setStarts('');
     setEnds('');
     setListingIds([]);
@@ -350,7 +383,45 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
               <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void uploadBannerImage(e)} />
             </label>
             <input value={image} onChange={(e) => setImage(e.target.value)} placeholder="Or paste a picture link" aria-label="Banner picture link" className="w-full rounded-xl border border-line px-3 py-2" />
-            <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Where it opens (optional)" aria-label="Banner link" className="w-full rounded-xl border border-line px-3 py-2" />
+            <label className="block text-xs font-semibold text-muted">When tapped, open</label>
+            <select
+              value={showCustom ? '__custom' : link}
+              onChange={(e) => {
+                if (e.target.value === '__custom') {
+                  setCustomLink(true);
+                } else {
+                  setCustomLink(false);
+                  setLink(e.target.value);
+                }
+              }}
+              aria-label="Banner destination"
+              className="w-full rounded-xl border border-line bg-white px-3 py-2"
+            >
+              <option value="">Nothing (just a picture)</option>
+              <optgroup label="Pages">
+                {pageLinks.map((p) => (
+                  <option key={p.value} value={p.value}>{p.label}</option>
+                ))}
+              </optgroup>
+              {(categoriesQuery.data ?? []).length > 0 ? (
+                <optgroup label="Grocery categories">
+                  {(categoriesQuery.data ?? []).map((c) => (
+                    <option key={c.id} value={`?view=category&cat=${c.slug}`}>{c.name}</option>
+                  ))}
+                </optgroup>
+              ) : null}
+              {(restaurantsQuery.data ?? []).some((r) => r.slug) ? (
+                <optgroup label="Restaurants">
+                  {(restaurantsQuery.data ?? []).flatMap((r) =>
+                    r.slug ? [<option key={r.slug} value={`/restaurant/${r.slug}`}>{r.name}</option>] : [],
+                  )}
+                </optgroup>
+              ) : null}
+              <option value="__custom">Other link...</option>
+            </select>
+            {showCustom ? (
+              <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://..." aria-label="Banner custom link" className="w-full rounded-xl border border-line px-3 py-2" />
+            ) : null}
           </>
         )}
         {isCartKind(kind) ? (
