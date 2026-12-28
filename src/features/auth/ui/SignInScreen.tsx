@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { isNativeApp } from '@/shared/lib/nativeApp';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { formatServiceHoursRange, usePlatformConfig } from '@/shared/lib/platformConfig';
 import { Spinner } from '@/shared/ui/Spinner';
@@ -122,6 +123,10 @@ export function SignInScreen({
       const err = await signInWithGoogle();
       if (err) {
         setStep('fail');
+      } else if (isNativeApp()) {
+        // The sign-in page is open in a system browser tab. The app picks the person up again
+        // through the return link, so do not leave the "Signing you in" sheet hanging here.
+        setStep('idle');
       }
     } catch {
       setStep('fail');
