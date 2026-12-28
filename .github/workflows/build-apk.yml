@@ -67,6 +67,23 @@ jobs:
           EOF
           node icons.js
           ls android/app/src/main/res/mipmap-xxxhdpi
+      - name: Match system bars to the app
+        run: |
+          cd /tmp/shell/android/app/src/main/res/values
+          python3 - <<'PY'
+          import re
+          s = open('styles.xml').read()
+          extra = (
+              '        <item name="android:windowLightStatusBar">true</item>\n'
+              '        <item name="android:windowLightNavigationBar">true</item>\n'
+              '        <item name="android:statusBarColor">#F9F6FF</item>\n'
+              '        <item name="android:navigationBarColor">#FFFFFF</item>\n'
+              '        <item name="android:windowBackground">#F9F6FF</item>\n'
+          )
+          s = s.replace('</style>', extra + '    </style>')
+          open('styles.xml', 'w').write(s)
+          PY
+          cat styles.xml
       - name: Build debug APK
         run: cd /tmp/shell/android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
