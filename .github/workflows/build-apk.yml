@@ -1,0 +1,59 @@
+name: Build Android APK
+
+# Manual: GitHub -> Actions -> "Build Android APK" -> Run workflow.
+# Wraps the live site in a thin Android shell (Capacitor). The app always shows the latest
+# deployed version, so the APK rarely needs rebuilding. Output is a debug-signed APK
+# (installable on phones; not for Play Store).
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: Live app URL
+        default: https://oorulo.raghavreddy324.workers.dev/
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Create Android shell
+        run: |
+          mkdir -p /tmp/shell/www && cd /tmp/shell
+          echo '<!doctype html><title>Oorulo</title>' > www/index.html
+          npm init -y >/dev/null
+          npm i @capacitor/core @capacitor/cli @capacitor/android
+          cat > capacitor.config.json <<EOF
+          {
+            "appId": "app.oorulo.store",
+            "appName": "Oorulo",
+            "webDir": "www",
+            "server": { "url": "${{ inputs.app_url }}", "cleartext": false },
+            "android": { "backgroundColor": "#F9F6FF" }
+          }
+          EOF
+          npx cap add android
+      - name: Icons
+        run: |
+          cd /tmp/shell/android/app/src/main/res
+          for d in mipmap-mdpi:48 mipmap-hdpi:72 mipmap-xhdpi:96 mipmap-xxhdpi:144 mipmap-xxxhdpi:192; do
+            dir=${d%%:*}; size=${d##*:}
+            if command -v convert >/dev/null; then
+              convert "$GITHUB_WORKSPACE/public/icons/icon-512.png" -resize ${size}x${size} $dir/ic_launcher.png
+              cp $dir/ic_launcher.png $dir/ic_launcher_round.png
+              cp $dir/ic_launcher.png $dir/ic_launcher_foreground.png
+            fi
+          done
+          rm -f mipmap-anydpi-v26/ic_launcher.xml mipmap-anydpi-v26/ic_launcher_round.xml
+      - name: Build debug APK
+        run: cd /tmp/shell/android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oorulo-apk
+          path: /tmp/shell/android/app/build/outputs/apk/debug/app-debug.apk
