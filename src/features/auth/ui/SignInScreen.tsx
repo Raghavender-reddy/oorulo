@@ -419,7 +419,7 @@ function BuildTag() {
   const mode = isNativeApp() ? 'app' : isAndroidWebView() ? 'app, no bridge' : 'web';
   return (
     <span className="mt-1 block text-center text-[10px] text-muted">
-      {`Build ${__BUILD_ID__.slice(-6)} - ${mode}`}
+      {`Build ${typeof __BUILD_ID__ === 'string' ? __BUILD_ID__.slice(-6) : 'dev'} - ${mode}`}
     </span>
   );
 }
