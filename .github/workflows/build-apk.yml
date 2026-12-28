@@ -113,6 +113,37 @@ jobs:
           open('styles.xml', 'w').write(s)
           PY
           cat styles.xml
+      - name: Restore the signing key (same key every build, so updates install over the old app)
+        uses: actions/cache@v4
+        with:
+          path: /tmp/ks
+          key: oorulo-apk-signing-key-v1
+      - name: Create the signing key on the first run only
+        run: |
+          mkdir -p /tmp/ks
+          if [ ! -f /tmp/ks/oorulo.keystore ]; then
+            openssl rand -hex 16 > /tmp/ks/pass.txt
+            keytool -genkeypair -keystore /tmp/ks/oorulo.keystore -alias oorulo \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$(cat /tmp/ks/pass.txt)" -keypass "$(cat /tmp/ks/pass.txt)" \
+              -dname "CN=Oorulo, O=Oorulo, C=IN"
+            echo "Created a new signing key"
+          else
+            echo "Using the saved signing key"
+          fi
+          cat >> /tmp/shell/android/app/build.gradle <<EOF
+
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile file('/tmp/ks/oorulo.keystore')
+                      storePassword '$(cat /tmp/ks/pass.txt)'
+                      keyAlias 'oorulo'
+                      keyPassword '$(cat /tmp/ks/pass.txt)'
+                  }
+              }
+          }
+          EOF
       - name: Build debug APK
         run: cd /tmp/shell/android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
