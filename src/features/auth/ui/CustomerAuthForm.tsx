@@ -1,4 +1,5 @@
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { isNativeApp, NATIVE_AUTH_REDIRECT } from '@/shared/lib/nativeApp';
 import { useState, type FormEvent } from 'react';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { useAuth } from '../model/AuthProvider';
@@ -45,7 +46,7 @@ export function CustomerAuthForm({ initialMode = 'signin' }: { readonly initialM
     setBusy(true);
     try {
       const { error: resetErr } = await getSupabaseClient().auth.resetPasswordForEmail(trimmed, {
-        redirectTo: `${window.location.origin}/login`,
+        redirectTo: isNativeApp() ? NATIVE_AUTH_REDIRECT : `${window.location.origin}/login`,
       });
       if (resetErr) {
         setError(describeProblem(resetErr.message));

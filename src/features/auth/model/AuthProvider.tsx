@@ -396,8 +396,15 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     }
     let stop: (() => void) | undefined;
     let cancelled = false;
-    void listenForAuthRedirect(({ accessToken, refreshToken }) => {
-      void client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+    void listenForAuthRedirect(({ accessToken, refreshToken, type }) => {
+      void client.auth
+        .setSession({ access_token: accessToken, refresh_token: refreshToken })
+        .then(({ error }) => {
+          // A "forgot password" link: show the set-new-password screen inside the app.
+          if (!error && type === 'recovery') {
+            window.dispatchEvent(new Event('password-recovery-link'));
+          }
+        });
     }).then((remove) => {
       if (cancelled) {
         remove();

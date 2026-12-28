@@ -1,4 +1,5 @@
 import { Eye, EyeOff, Loader2, X } from 'lucide-react';
+import { isNativeApp, NATIVE_AUTH_REDIRECT } from '@/shared/lib/nativeApp';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { useAuth } from '../model/AuthProvider';
@@ -55,7 +56,7 @@ export function StaffSignInSheet({ initialMode, onClose }: StaffSignInSheetProps
     }
     setSubmitting(true);
     const { error } = await getSupabaseClient().auth.resetPasswordForEmail(trimmed, {
-      redirectTo: `${window.location.origin}/login`,
+      redirectTo: isNativeApp() ? NATIVE_AUTH_REDIRECT : `${window.location.origin}/login`,
     });
     setSubmitting(false);
     if (error) {

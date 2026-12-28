@@ -82,7 +82,7 @@ export async function openInSystemBrowser(url: string): Promise<boolean> {
 
 /** Calls onTokens when Google sends the person back to the app. Returns a function that stops listening. */
 export async function listenForAuthRedirect(
-  onTokens: (tokens: { accessToken: string; refreshToken: string }) => void,
+  onTokens: (tokens: { accessToken: string; refreshToken: string; type: string | null }) => void,
 ): Promise<() => void> {
   const app = plugin<AppPlugin>('App');
   const browser = plugin<BrowserPlugin>('Browser');
@@ -96,7 +96,7 @@ export async function listenForAuthRedirect(
       const accessToken = params.get('access_token');
       const refreshToken = params.get('refresh_token');
       void browser?.close().catch(() => undefined);
-      if (accessToken && refreshToken) onTokens({ accessToken, refreshToken });
+      if (accessToken && refreshToken) onTokens({ accessToken, refreshToken, type: params.get('type') });
     });
     return () => {
       void handle.remove();

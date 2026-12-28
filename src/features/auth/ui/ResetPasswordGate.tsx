@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { isAndroidWebView, isNativeApp, NATIVE_AUTH_REDIRECT } from '@/shared/lib/nativeApp';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
 /**
@@ -11,6 +12,7 @@ export function ResetPasswordGate() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [appLink, setAppLink] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
@@ -20,7 +22,12 @@ export function ResetPasswordGate() {
     const { data } = getSupabaseClient().auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') setActive(true);
     });
-    return () => data.subscription.unsubscribe();
+    const onLink = () => setActive(true);
+    window.addEventListener('password-recovery-link', onLink);
+    return () => {
+      data.subscription.unsubscribe();
+      window.removeEventListener('password-recovery-link', onLink);
+    };
   }, []);
 
   if (!active) return null;
@@ -41,6 +48,16 @@ export function ResetPasswordGate() {
     }
     setDone(true);
     window.history.replaceState(null, '', window.location.pathname);
+    // Opened in the phone browser on Android? Offer a button that signs the app in with this session.
+    if (/Android/i.test(navigator.userAgent) && !isNativeApp() && !isAndroidWebView()) {
+      const { data: sessionData } = await getSupabaseClient().auth.getSession();
+      const session = sessionData.session;
+      if (session) {
+        setAppLink(
+          `${NATIVE_AUTH_REDIRECT}#access_token=${encodeURIComponent(session.access_token)}&refresh_token=${encodeURIComponent(session.refresh_token)}`,
+        );
+      }
+    }
   };
 
   return (
@@ -53,10 +70,18 @@ export function ResetPasswordGate() {
         {done ? (
           <>
             <p className="m-0 mt-2 text-sm text-muted">Your password is updated. You are signed in.</p>
+            {appLink ? (
+              <a
+                href={appLink}
+                className="mt-4 flex w-full items-center justify-center rounded-full bg-ink px-4 py-3 text-sm font-bold text-white"
+              >
+                Open in the app
+              </a>
+            ) : null}
             <button
               type="button"
               onClick={() => setActive(false)}
-              className="mt-4 w-full rounded-full bg-brand px-4 py-3 text-sm font-bold text-white"
+              className="mt-2 w-full rounded-full bg-brand px-4 py-3 text-sm font-bold text-white"
             >
               Continue
             </button>
