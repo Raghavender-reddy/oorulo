@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { isAndroidWebView, isNativeApp } from '@/shared/lib/nativeApp';
+import { isAndroidWebView, isNativeApp, nativeBridgeSummary } from '@/shared/lib/nativeApp';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { formatServiceHoursRange, usePlatformConfig } from '@/shared/lib/platformConfig';
 import { Spinner } from '@/shared/ui/Spinner';
@@ -419,7 +419,7 @@ function BuildTag() {
   const mode = isNativeApp() ? 'app' : isAndroidWebView() ? 'app, no bridge' : 'web';
   return (
     <span className="mt-1 block text-center text-[10px] text-muted">
-      {`Build ${typeof __BUILD_ID__ === 'string' ? __BUILD_ID__.slice(-6) : 'dev'} - ${mode}`}
+      {`Build ${typeof __BUILD_ID__ === 'string' ? __BUILD_ID__.slice(-6) : 'dev'} - ${mode}${isAndroidWebView() ? ` (${nativeBridgeSummary()})` : ''}`}
     </span>
   );
 }

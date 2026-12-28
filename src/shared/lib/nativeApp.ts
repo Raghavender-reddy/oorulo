@@ -11,7 +11,10 @@ interface PluginHandle {
 
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
+  isNative?: boolean;
+  getPlatform?: () => string;
   registerPlugin?: <T>(name: string) => T;
+  Plugins?: Record<string, unknown>;
 }
 
 interface AppPlugin {
@@ -31,10 +34,21 @@ function capacitor(): CapacitorGlobal | null {
 export function isNativeApp(): boolean {
   const cap = capacitor();
   try {
-    return Boolean(cap?.isNativePlatform?.() && cap.registerPlugin);
+    if (cap && (cap.isNativePlatform?.() || cap.isNative === true || cap.getPlatform?.() === 'android')) {
+      return true;
+    }
   } catch {
-    return false;
+    // fall through to the bridge check
   }
+  return typeof window !== 'undefined' && 'androidBridge' in window;
+}
+
+/** What the page can see of the app shell. Shown in the small build tag to help find problems. */
+export function nativeBridgeSummary(): string {
+  const cap = capacitor();
+  if (!cap) return 'no Capacitor';
+  const plugins = Object.keys(cap.Plugins ?? {}).join('+') || 'none';
+  return `cap ${cap.getPlatform?.() ?? '?'}, reg ${cap.registerPlugin ? 'y' : 'n'}, plugins ${plugins}`;
 }
 
 /** True inside an Android WebView (the app shell), whether or not the native bridge is present. */
@@ -45,9 +59,11 @@ export function isAndroidWebView(): boolean {
 
 function plugin<T>(name: string): T | null {
   const cap = capacitor();
-  if (!cap?.registerPlugin) return null;
+  if (!cap) return null;
   try {
-    return cap.registerPlugin<T>(name);
+    const ready = cap.Plugins?.[name];
+    if (ready) return ready as T;
+    return cap.registerPlugin ? cap.registerPlugin<T>(name) : null;
   } catch {
     return null;
   }
