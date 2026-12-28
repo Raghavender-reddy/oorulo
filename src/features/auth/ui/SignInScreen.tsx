@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { isNativeApp } from '@/shared/lib/nativeApp';
+import { isAndroidWebView, isNativeApp } from '@/shared/lib/nativeApp';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { formatServiceHoursRange, usePlatformConfig } from '@/shared/lib/platformConfig';
 import { Spinner } from '@/shared/ui/Spinner';
@@ -116,6 +116,11 @@ export function SignInScreen({
 
   const startGoogleSignIn = async () => {
     if (step === 'busy') {
+      return;
+    }
+    if (isAndroidWebView() && !isNativeApp()) {
+      // Inside the Android app, but its native bridge is missing, so Google cannot return to the app.
+      window.alert('This app version cannot return from Google sign-in. Please install the latest app, or use phone and password.');
       return;
     }
     setStep('busy');

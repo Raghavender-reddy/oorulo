@@ -37,6 +37,12 @@ export function isNativeApp(): boolean {
   }
 }
 
+/** True inside an Android WebView (the app shell), whether or not the native bridge is present. */
+export function isAndroidWebView(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /; wv\)/.test(navigator.userAgent);
+}
+
 function plugin<T>(name: string): T | null {
   const cap = capacitor();
   if (!cap?.registerPlugin) return null;
