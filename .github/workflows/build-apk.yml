@@ -86,6 +86,16 @@ jobs:
           PY
           grep -n "manaoori" AndroidManifest.xml
 
+      - name: Pin a browser library that works with this Gradle plugin
+        run: |
+          cat >> /tmp/shell/android/app/build.gradle <<'EOF'
+
+          configurations.all {
+              resolutionStrategy {
+                  force 'androidx.browser:browser:1.8.0'
+              }
+          }
+          EOF
       - name: Match system bars to the app
         run: |
           cd /tmp/shell/android/app/src/main/res/values
