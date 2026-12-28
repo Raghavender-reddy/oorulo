@@ -28,7 +28,7 @@ jobs:
           mkdir -p /tmp/shell/www && cd /tmp/shell
           echo '<!doctype html><title>Oorulo</title>' > www/index.html
           npm init -y >/dev/null
-          npm i @capacitor/core @capacitor/cli @capacitor/android
+          npm i @capacitor/core @capacitor/cli @capacitor/android @capacitor/app @capacitor/browser
           cat > capacitor.config.json <<EOF
           {
             "appId": "app.oorulo.store",
@@ -67,6 +67,25 @@ jobs:
           EOF
           node icons.js
           ls android/app/src/main/res/mipmap-xxxhdpi
+      - name: Let Google sign-in return to the app
+        run: |
+          cd /tmp/shell/android/app/src/main
+          python3 - <<'PY'
+          s = open('AndroidManifest.xml').read()
+          flt = (
+              '        <intent-filter>\n'
+              '            <action android:name="android.intent.action.VIEW" />\n'
+              '            <category android:name="android.intent.category.DEFAULT" />\n'
+              '            <category android:name="android.intent.category.BROWSABLE" />\n'
+              '            <data android:scheme="manaoori" android:host="auth" />\n'
+              '        </intent-filter>\n'
+          )
+          assert '</activity>' in s
+          s = s.replace('</activity>', flt + '        </activity>', 1)
+          open('AndroidManifest.xml', 'w').write(s)
+          PY
+          grep -n "manaoori" AndroidManifest.xml
+
       - name: Match system bars to the app
         run: |
           cd /tmp/shell/android/app/src/main/res/values

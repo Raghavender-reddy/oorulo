@@ -15,6 +15,12 @@ import {
   computePermissionsFromRoles,
   type OoruLoPermission,
 } from '@/shared/lib/permissions';
+import {
+  isNativeApp,
+  listenForAuthRedirect,
+  NATIVE_AUTH_REDIRECT,
+  openInSystemBrowser,
+} from '@/shared/lib/nativeApp';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
 export type WorkspaceMode =
@@ -383,6 +389,28 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     };
   }, [client, configured, fetchUserContext]);
 
+  // Android app: Google sends the person back through a link carrying the session tokens.
+  useEffect(() => {
+    if (!configured || !isNativeApp()) {
+      return undefined;
+    }
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    void listenForAuthRedirect(({ accessToken, refreshToken }) => {
+      void client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+    }).then((remove) => {
+      if (cancelled) {
+        remove();
+      } else {
+        stop = remove;
+      }
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [client, configured]);
+
   const openAuthModal = useCallback((mode: 'signin' | 'signup' = 'signin') => {
     setAuthModalDefaultMode(mode);
     setAuthModalOpen(true);
@@ -435,6 +463,16 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
   );
 
   const signInWithGoogle = useCallback(async (): Promise<string | null> => {
+    if (isNativeApp()) {
+      const { data, error: nativeError } = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: NATIVE_AUTH_REDIRECT, skipBrowserRedirect: true },
+      });
+      if (nativeError) return nativeError.message;
+      if (!data?.url) return 'Could not start Google sign-in. Please try again.';
+      const opened = await openInSystemBrowser(data.url);
+      return opened ? null : 'Could not open the Google sign-in page.';
+    }
     const { error } = await client.auth.signInWithOAuth({
       provider: 'google',
       options: {
