@@ -21,6 +21,7 @@ import {
   NATIVE_AUTH_REDIRECT,
   openInSystemBrowser,
 } from '@/shared/lib/nativeApp';
+import { registerNativePush } from '@/shared/lib/nativePush';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
 export type WorkspaceMode =
@@ -417,6 +418,34 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       stop?.();
     };
   }, [client, configured]);
+
+  // Android app: register this phone for real push alerts once someone is signed in.
+  const signedInUserId = session?.user?.id ?? null;
+  useEffect(() => {
+    if (!configured || !isNativeApp() || !signedInUserId) {
+      return undefined;
+    }
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    void registerNativePush(
+      async (token) => {
+        await client.rpc('save_native_push_token', { p_token: token });
+      },
+      (url) => {
+        window.location.assign(url);
+      },
+    ).then((remove) => {
+      if (cancelled) {
+        remove();
+      } else {
+        stop = remove;
+      }
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [client, configured, signedInUserId]);
 
   const openAuthModal = useCallback((mode: 'signin' | 'signup' = 'signin') => {
     setAuthModalDefaultMode(mode);

@@ -43,6 +43,109 @@ async function getKeys(admin: ReturnType<typeof createClient>) {
   return (await read()) as { public_key: string; private_key: string };
 }
 
+
+// ---- Android app push (Firebase Cloud Messaging, HTTP v1) ----
+// Needs the function secret FCM_SERVICE_ACCOUNT (the Firebase service account JSON). Without it, the app push is skipped.
+let fcmCache: { token: string; exp: number } | null = null;
+
+function pemToDer(pem: string): ArrayBuffer {
+  const b64 = pem.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, '');
+  const raw = atob(b64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+  return out.buffer as ArrayBuffer;
+}
+
+async function fcmAccessToken(account: { client_email: string; private_key: string }): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  if (fcmCache && fcmCache.exp - 60 > now) return fcmCache.token;
+  const enc = new TextEncoder();
+  const header = b64url(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
+  const claim = b64url(
+    enc.encode(
+      JSON.stringify({
+        iss: account.client_email,
+        scope: 'https://www.googleapis.com/auth/firebase.messaging',
+        aud: 'https://oauth2.googleapis.com/token',
+        iat: now,
+        exp: now + 3600,
+      }),
+    ),
+  );
+  const key = await crypto.subtle.importKey(
+    'pkcs8',
+    pemToDer(account.private_key),
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(`${header}.${claim}`)));
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: `${header}.${claim}.${b64url(sig)}`,
+    }),
+  });
+  const json = (await res.json()) as { access_token?: string; expires_in?: number };
+  if (!json.access_token) throw new Error('fcm-auth-failed');
+  fcmCache = { token: json.access_token, exp: now + (json.expires_in ?? 3600) };
+  return json.access_token;
+}
+
+async function sendToApps(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+  title: string,
+  body: string,
+  url: string,
+  tag: string,
+  errors: string[],
+): Promise<number> {
+  const raw = Deno.env.get('FCM_SERVICE_ACCOUNT');
+  if (!raw) return 0;
+  const { data: tokens } = await admin.from('push_tokens').select('id, token').eq('user_id', userId).eq('platform', 'ANDROID_APP');
+  if (!tokens || tokens.length === 0) return 0;
+  let account: { project_id: string; client_email: string; private_key: string };
+  try {
+    account = JSON.parse(raw);
+  } catch {
+    errors.push('fcm-secret-invalid');
+    return 0;
+  }
+  let accessToken: string;
+  try {
+    accessToken = await fcmAccessToken(account);
+  } catch (e) {
+    errors.push((e as Error).message);
+    return 0;
+  }
+  let sent = 0;
+  for (const t of tokens) {
+    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: {
+          token: t.token,
+          notification: { title, body },
+          data: { url, tag },
+          android: { priority: 'HIGH', notification: { channel_id: 'orders', tag, sound: 'default' } },
+        },
+      }),
+    });
+    if (res.ok) {
+      sent += 1;
+    } else {
+      const text = await res.text();
+      errors.push(`fcm-${res.status}`);
+      if (res.status === 404 || text.includes('UNREGISTERED')) await admin.from('push_tokens').delete().eq('id', t.id);
+    }
+  }
+  return sent;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
 
@@ -95,5 +198,6 @@ Deno.serve(async (req) => {
       if (code === 404 || code === 410) await admin.from('push_subscriptions').delete().eq('id', s.id);
     }
   }
-  return new Response(JSON.stringify({ sent, errors }), { headers: { ...cors, 'Content-Type': 'application/json' } });
+  const appSent = await sendToApps(admin, user_id, title, body ?? '', url, String(reference_id ?? type ?? 'mana-oori'), errors);
+  return new Response(JSON.stringify({ sent, appSent, errors }), { headers: { ...cors, 'Content-Type': 'application/json' } });
 });

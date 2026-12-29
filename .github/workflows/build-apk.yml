@@ -28,7 +28,7 @@ jobs:
           mkdir -p /tmp/shell/www && cd /tmp/shell
           echo '<!doctype html><title>Oorulo</title>' > www/index.html
           npm init -y >/dev/null
-          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7 @capacitor/browser@7
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7 @capacitor/browser@7 @capacitor/push-notifications@7
           cat > capacitor.config.json <<EOF
           {
             "appId": "app.oorulo.store",
@@ -85,6 +85,44 @@ jobs:
           open('AndroidManifest.xml', 'w').write(s)
           PY
           grep -n "manaoori" AndroidManifest.xml
+
+      - name: Phone alerts (Firebase). Skipped when the GOOGLE_SERVICES_JSON secret is not set
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          cd /tmp/shell/android/app
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+            echo "Firebase config added"
+          else
+            echo "No GOOGLE_SERVICES_JSON secret: building without push"
+          fi
+          cd /tmp/shell
+          cat > statusicon.js <<'EOF2'
+          const sharp = require('sharp');
+          const svg = Buffer.from(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">' +
+            '<circle cx="36" cy="32" r="20" fill="none" stroke="#fff" stroke-width="9"/>' +
+            '<path d="M18 58 Q36 70 54 58" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>');
+          const dir = 'android/app/src/main/res/drawable-xxhdpi';
+          require('fs').mkdirSync(dir, { recursive: true });
+          sharp(svg).png().toFile(dir + '/ic_stat_oorulo.png');
+          EOF2
+          node statusicon.js
+          cd android/app/src/main
+          python3 - <<'PY'
+          s = open('AndroidManifest.xml').read()
+          meta = (
+              '        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_oorulo" />\n'
+              '        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@android:color/white" />\n'
+              '        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="orders" />\n'
+          )
+          assert '<application' in s
+          i = s.index('<activity')
+          s = s[:i] + meta.lstrip() + '        ' + s[i:]
+          open('AndroidManifest.xml', 'w').write(s)
+          PY
+          grep -n "firebase" AndroidManifest.xml
 
       - name: Pin a browser library that works with this Gradle plugin
         run: |
