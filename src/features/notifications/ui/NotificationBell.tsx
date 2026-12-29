@@ -2,7 +2,7 @@ import { Bell, BellRing, Check, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
-import { enablePush, pushSupported } from '@/shared/lib/pushNotifications';
+import { enablePush, getPushState, pushSupported, type PushState } from '@/shared/lib/pushNotifications';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
 interface LiveAlert {
@@ -17,6 +17,14 @@ export function NotificationBell() {
   const [alerts, setAlerts] = useState<LiveAlert[]>([]);
   const [open, setOpen] = useState(false);
   const [pushStatus, setPushStatus] = useState<string | null>(null);
+  const [pushState, setPushState] = useState<PushState>('off');
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    void getPushState().then(setPushState);
+  }, [open]);
 
   useEffect(() => {
     if (!user || !isSupabaseConfigured()) {
@@ -70,6 +78,7 @@ export function NotificationBell() {
   const handleEnablePush = async () => {
     const problem = await enablePush();
     setPushStatus(problem ?? 'Order alerts enabled on this phone');
+    setPushState(await getPushState());
   };
 
   return (
@@ -101,7 +110,7 @@ export function NotificationBell() {
             </button>
           </div>
 
-          {pushSupported() ? (
+          {pushSupported() && pushState !== 'on' ? (
             <button
               type="button"
               onClick={() => void handleEnablePush()}
@@ -112,9 +121,9 @@ export function NotificationBell() {
             </button>
           ) : null}
 
-          {pushStatus ? (
+          {pushState === 'on' || pushStatus ? (
             <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-brand">
-              <Check className="h-3 w-3" /> {pushStatus}
+              <Check className="h-3 w-3" /> {pushState === 'on' ? 'Order alerts are on for this phone' : pushStatus}
             </p>
           ) : null}
 
