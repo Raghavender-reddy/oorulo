@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "657084091661",
+    "project_id": "oorulo-42399",
+    "storage_bucket": "oorulo-42399.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:657084091661:android:52877594552f51ca72b444",
+        "android_client_info": {
+          "package_name": "app.oorulo.store"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAlR_7c57EquMPcI6IS7MPpmhEChCrDUUY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -93,7 +93,10 @@ jobs:
           cd /tmp/shell/android/app
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
-            echo "Firebase config added"
+            echo "Firebase config added from the secret"
+          elif [ -f "$GITHUB_WORKSPACE/android-shell/google-services.json" ]; then
+            cp "$GITHUB_WORKSPACE/android-shell/google-services.json" google-services.json
+            echo "Firebase config added from the repo file"
           else
             echo "No GOOGLE_SERVICES_JSON secret: building without push"
           fi
