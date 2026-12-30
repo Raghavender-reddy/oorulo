@@ -13,7 +13,13 @@ async function verifyHmacSignature(secret: string, payload: string, signature: s
   const expected = Array.from(new Uint8Array(sigBuf))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
-  return expected === signature;
+  // Constant-time compare so the signature cannot be guessed byte by byte.
+  const a = new TextEncoder().encode(expected);
+  const b = new TextEncoder().encode(signature.toLowerCase());
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
 }
 
 Deno.serve(async (req) => {
@@ -48,7 +54,39 @@ Deno.serve(async (req) => {
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
-    // Idempotency check via unique (provider, event_id)
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!UUID.test(orderId)) {
+      return jsonResponse({ error: 'order_id is not valid' }, 400);
+    }
+
+    // The money must match the order and be in rupees, otherwise nothing is marked paid.
+    const currency = String(payload.currency ?? 'INR').toUpperCase();
+    const amountPaise = Number(payload.amount_paise);
+    const isPaid = paymentStatus === 'CAPTURED' || paymentStatus === 'VERIFIED';
+    if (isPaid) {
+      if (currency !== 'INR') {
+        return jsonResponse({ error: 'Unsupported currency' }, 400);
+      }
+      if (!Number.isInteger(amountPaise) || amountPaise <= 0) {
+        return jsonResponse({ error: 'amount_paise must be a positive whole number' }, 400);
+      }
+      const { data: order, error: orderErr } = await adminClient
+        .from('orders')
+        .select('id,total_paise,status,payment_status')
+        .eq('id', orderId)
+        .maybeSingle();
+      if (orderErr || !order) {
+        return jsonResponse({ error: 'Order not found' }, 404);
+      }
+      if (Number(order.total_paise) !== amountPaise) {
+        return jsonResponse({ error: 'Amount does not match the order total' }, 422);
+      }
+      if (String(order.status) === 'CANCELLED') {
+        return jsonResponse({ error: 'Order is cancelled' }, 409);
+      }
+    }
+
+    // Idempotency: unique (provider, event_id). If processing fails below, the claim is released so the gateway can retry.
     const { error: eventErr } = await adminClient.from('payment_webhook_events').insert({
       provider,
       event_id: eventId,
@@ -62,19 +100,31 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: eventErr.message }, 400);
     }
 
-    if (paymentStatus === 'CAPTURED' || paymentStatus === 'VERIFIED') {
-      await adminClient
+    const releaseClaim = async () => {
+      await adminClient.from('payment_webhook_events').delete().eq('provider', provider).eq('event_id', eventId);
+    };
+
+    if (isPaid) {
+      const { error: payErr } = await adminClient
         .from('payments')
         .update({ status: 'VERIFIED', external_ref: payload.external_ref ?? eventId })
         .eq('order_id', orderId);
-      await adminClient
+      if (payErr) {
+        await releaseClaim();
+        return jsonResponse({ error: 'Could not record the payment' }, 500);
+      }
+      const { error: ordErr } = await adminClient
         .from('orders')
         .update({ payment_status: 'PAID' })
         .eq('id', orderId);
+      if (ordErr) {
+        await releaseClaim();
+        return jsonResponse({ error: 'Could not mark the order paid' }, 500);
+      }
       await adminClient.from('payment_transactions').insert({
         order_id: orderId,
         method: 'GATEWAY',
-        amount_paise: Number(payload.amount_paise ?? 0),
+        amount_paise: amountPaise,
         status: 'COMPLETED',
         reference_note: String(payload.external_ref ?? eventId),
       });

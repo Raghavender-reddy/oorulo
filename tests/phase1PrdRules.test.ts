@@ -38,8 +38,8 @@ const RESTAURANT_B: CartShopMeta = {
   upiId: null,
 };
 
-describe('Phase 1 PRD Rules: 2-Leg Mixed Cart & Platform Config', () => {
-  it('allows mixing grocery warehouse items and one partner restaurant in the same cart', () => {
+describe('Phase 1 PRD Rules: separate grocery and restaurant carts & Platform Config', () => {
+  it('keeps grocery and one partner restaurant as separate carts that are never priced together', () => {
     const store = useCartStore.getState();
     store.clearCart();
 
@@ -85,12 +85,11 @@ describe('Phase 1 PRD Rules: 2-Leg Mixed Cart & Platform Config', () => {
     expect(r3.status).toBe('shop_conflict');
 
     const current = useCartStore.getState();
-    const totals = computeCartTotals(current.items, current.shop, DEFAULT_PLATFORM_CONFIG);
-    // Flat Rs 20 (2000 paise) charged ONCE across 2 legs; min order Rs 200 (20000 paise) met
-    expect(totals.subtotalPaise).toBe(33000);
-    expect(totals.deliveryFeePaise).toBe(2000);
-    expect(totals.totalPaise).toBe(35000);
-    expect(totals.minOrderMet).toBe(true);
+    // Each kind is priced and checked out on its own: no combined total, no shared delivery fee.
+    const grocery = computeCartTotals(itemsOfKind(current.items, 'grocery'), current.shop, DEFAULT_PLATFORM_CONFIG);
+    const food = computeCartTotals(itemsOfKind(current.items, 'food'), current.shop, DEFAULT_PLATFORM_CONFIG);
+    expect(grocery.subtotalPaise).toBe(15000);
+    expect(food.subtotalPaise).toBe(18000);
   });
 
   it('keeps grocery and restaurant carts independent and checks out one kind at a time', () => {

@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
 
 const ALLOWED_TYPES = new Set(['image/webp', 'image/jpeg', 'image/png']);
+const ALLOWED_FOLDERS = new Set(['catalog', 'home', 'banners']);
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 function toHex(buffer: ArrayBuffer): string {
@@ -36,6 +37,7 @@ async function createR2PresignedUrl(params: {
   bucket: string;
   objectKey: string;
   contentType?: string;
+  contentLength?: number;
   expiresIn?: number;
 }): Promise<string> {
   const now = new Date();
@@ -48,22 +50,26 @@ async function createR2PresignedUrl(params: {
   const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
   const expires = String(params.expiresIn ?? 300);
 
+  const signPut = params.method === 'PUT' && params.contentType && params.contentLength;
+  const signedHeaders = signPut ? 'content-length;content-type;host' : 'host';
   const queryParams = new URLSearchParams({
     'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
     'X-Amz-Credential': `${params.accessKeyId}/${credentialScope}`,
     'X-Amz-Date': amzDate,
     'X-Amz-Expires': expires,
-    'X-Amz-SignedHeaders': 'host',
+    'X-Amz-SignedHeaders': signedHeaders,
   });
   queryParams.sort();
 
-  const canonicalHeaders = `host:${host}\n`;
+  const canonicalHeaders = signPut
+    ? `content-length:${params.contentLength}\ncontent-type:${params.contentType}\nhost:${host}\n`
+    : `host:${host}\n`;
   const canonicalRequest = [
     params.method,
     canonicalUri,
     queryParams.toString(),
     canonicalHeaders,
-    'host',
+    signedHeaders,
     'UNSIGNED-PAYLOAD',
   ].join('\n');
 
@@ -109,7 +115,19 @@ Deno.serve(async (req) => {
     const action = body.action ?? 'PUT';
     const contentType = String(body.contentType ?? 'image/webp');
     const sizeBytes = Number(body.sizeBytes ?? 0);
-    const folderPrefix = String(body.folderPrefix ?? 'catalog').replace(/[^a-zA-Z0-9/_-]/g, '');
+    const folderPrefix = String(body.folderPrefix ?? 'catalog');
+    if (!ALLOWED_FOLDERS.has(folderPrefix)) {
+      return jsonResponse({ error: 'Upload folder is not allowed' }, 400);
+    }
+    if (action !== 'PUT' && action !== 'DELETE') {
+      return jsonResponse({ error: 'Unknown action' }, 400);
+    }
+
+    // Only catalogue staff may upload or delete shop images.
+    const { data: canManage, error: roleErr } = await userClient.rpc('can_manage_catalog');
+    if (roleErr || canManage !== true) {
+      return jsonResponse({ error: 'You do not have permission to upload images' }, 403);
+    }
 
     if (action === 'PUT') {
       if (!ALLOWED_TYPES.has(contentType)) {
@@ -131,10 +149,16 @@ Deno.serve(async (req) => {
     }
 
     const ext = contentType === 'image/png' ? 'png' : contentType === 'image/jpeg' ? 'jpg' : 'webp';
-    const objectKey =
-      action === 'DELETE' && typeof body.objectKey === 'string'
-        ? body.objectKey.replace(/^\/+/, '')
-        : `${folderPrefix}/${userData.user.id}/${crypto.randomUUID()}.${ext}`;
+    let objectKey = `${folderPrefix}/${userData.user.id}/${crypto.randomUUID()}.${ext}`;
+    if (action === 'DELETE') {
+      // A user may only delete files they uploaded themselves, inside the allowed folders.
+      const requested = typeof body.objectKey === 'string' ? body.objectKey.replace(/^\/+/, '') : '';
+      const own = new RegExp(`^(catalog|home|banners)/${userData.user.id}/[0-9a-f-]{36}\\.(webp|jpg|png)$`);
+      if (!own.test(requested)) {
+        return jsonResponse({ error: 'You can only delete your own uploads' }, 403);
+      }
+      objectKey = requested;
+    }
 
     const uploadUrl = await createR2PresignedUrl({
       method: action === 'DELETE' ? 'DELETE' : 'PUT',
@@ -144,6 +168,7 @@ Deno.serve(async (req) => {
       bucket,
       objectKey,
       contentType,
+      contentLength: action === 'PUT' ? sizeBytes : undefined,
     });
 
     return jsonResponse({
