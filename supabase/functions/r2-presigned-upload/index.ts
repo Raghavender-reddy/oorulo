@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
-import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
+import { jsonResponse, requirePost } from '../_shared/cors.ts';
 
 const ALLOWED_TYPES = new Set(['image/webp', 'image/jpeg', 'image/png']);
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -48,22 +48,26 @@ async function createR2PresignedUrl(params: {
   const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
   const expires = String(params.expiresIn ?? 300);
 
+  const signContentType = params.method === 'PUT' && Boolean(params.contentType);
+  const signedHeaders = signContentType ? 'content-type;host' : 'host';
   const queryParams = new URLSearchParams({
     'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
     'X-Amz-Credential': `${params.accessKeyId}/${credentialScope}`,
     'X-Amz-Date': amzDate,
     'X-Amz-Expires': expires,
-    'X-Amz-SignedHeaders': 'host',
+    'X-Amz-SignedHeaders': signedHeaders,
   });
   queryParams.sort();
 
-  const canonicalHeaders = `host:${host}\n`;
+  const canonicalHeaders = signContentType
+    ? `content-type:${params.contentType}\nhost:${host}\n`
+    : `host:${host}\n`;
   const canonicalRequest = [
     params.method,
     canonicalUri,
     queryParams.toString(),
     canonicalHeaders,
-    'host',
+    signedHeaders,
     'UNSIGNED-PAYLOAD',
   ].join('\n');
 
@@ -84,25 +88,29 @@ async function createR2PresignedUrl(params: {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
+  const pre = requirePost(req);
+  if (pre) return pre;
 
   try {
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
-      return jsonResponse({ error: 'Missing Authorization header' }, 401);
+      return jsonResponse({ error: 'Missing Authorization header' }, 401, req);
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
+      return jsonResponse({ error: 'Upload service is not configured' }, 503, req);
+    }
+
     const userClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
     });
 
     const { data: userData, error: userErr } = await userClient.auth.getUser();
     if (userErr || !userData.user) {
-      return jsonResponse({ error: 'Invalid or expired session' }, 401);
+      return jsonResponse({ error: 'Invalid or expired session' }, 401, req);
     }
 
     const body = await req.json();
@@ -115,19 +123,19 @@ Deno.serve(async (req) => {
     const ALLOWED_FOLDERS = new Set(['catalog', 'products', 'shops', 'banners', 'offers', 'avatars', 'support']);
     const topFolder = folderPrefix.split('/')[0] ?? '';
     if (!ALLOWED_FOLDERS.has(topFolder)) {
-      return jsonResponse({ error: 'Invalid upload folder' }, 400);
+      return jsonResponse({ error: 'Invalid upload folder' }, 400, req);
     }
 
-    const adminOnlyFolders = new Set(['catalog', 'products', 'banners', 'offers']);
+    const adminOnlyFolders = new Set(['catalog', 'products', 'shops', 'banners', 'offers']);
     const isAdminFolder = adminOnlyFolders.has(topFolder);
 
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-    const adminClient = supabaseServiceKey ? createClient(supabaseUrl, supabaseServiceKey) : userClient;
-    const { data: callerRoles } = await adminClient
+    const adminClient = createClient(supabaseUrl, supabaseServiceKey);
+    const { data: callerRoles, error: roleErr } = await adminClient
       .from('user_roles')
-      .select('role_code')
+      .select('role:roles(code)')
       .eq('user_id', userData.user.id)
       .eq('is_active', true);
+
     const staffRoles = new Set([
       'SUPER_ADMIN',
       'ADMIN',
@@ -136,32 +144,51 @@ Deno.serve(async (req) => {
       'INVENTORY_MANAGER',
     ]);
     const isCatalogStaff =
-      Array.isArray(callerRoles) && callerRoles.some((r) => staffRoles.has(String(r.role_code)));
+      !roleErr &&
+      Array.isArray(callerRoles) &&
+      callerRoles.some((r) => {
+        const roleObj = r.role as { code?: string } | { code?: string }[] | null;
+        const code = Array.isArray(roleObj) ? roleObj[0]?.code : roleObj?.code;
+        return staffRoles.has(String(code ?? ''));
+      });
 
+    let safeDeleteKey = '';
     if (action === 'DELETE') {
       if (typeof body.objectKey !== 'string' || !body.objectKey.trim()) {
-        return jsonResponse({ error: 'objectKey is required for DELETE' }, 400);
+        return jsonResponse({ error: 'objectKey is required for DELETE' }, 400, req);
       }
-      const normalizedKey = body.objectKey.replace(/^\/+/, '');
-      if (normalizedKey.includes('..')) {
-        return jsonResponse({ error: 'Invalid objectKey' }, 400);
+      let decoded: string;
+      try {
+        decoded = decodeURIComponent(body.objectKey);
+      } catch {
+        return jsonResponse({ error: 'Invalid objectKey encoding' }, 400, req);
       }
-      const ownsObject = normalizedKey.includes(`/${userData.user.id}/`);
+      safeDeleteKey = decoded.replace(/^\/+/, '');
+      const deleteTopFolder = safeDeleteKey.split('/')[0] ?? '';
+      if (
+        !ALLOWED_FOLDERS.has(deleteTopFolder) ||
+        safeDeleteKey.includes('..') ||
+        safeDeleteKey.includes('\\')
+      ) {
+        return jsonResponse({ error: 'Invalid objectKey' }, 400, req);
+      }
+      const userPrefix = `${deleteTopFolder}/${userData.user.id}/`;
+      const ownsObject = safeDeleteKey.startsWith(userPrefix);
       if (!ownsObject && !isCatalogStaff) {
-        return jsonResponse({ error: 'Forbidden: cannot delete another user or catalog object' }, 403);
+        return jsonResponse({ error: 'Forbidden: cannot delete another user or catalog object' }, 403, req);
       }
     } else if (action === 'PUT') {
       if (isAdminFolder && !isCatalogStaff) {
-        return jsonResponse({ error: 'Forbidden: staff role required to upload to this folder' }, 403);
+        return jsonResponse({ error: 'Forbidden: staff role required to upload to this folder' }, 403, req);
       }
       if (!ALLOWED_TYPES.has(contentType)) {
-        return jsonResponse({ error: 'Unsupported image type' }, 400);
+        return jsonResponse({ error: 'Unsupported image type' }, 400, req);
       }
-      if (sizeBytes <= 0 || sizeBytes > MAX_SIZE_BYTES) {
-        return jsonResponse({ error: 'Image exceeds 5 MB limit' }, 400);
+      if (!Number.isFinite(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_SIZE_BYTES) {
+        return jsonResponse({ error: 'Image exceeds 5 MB limit' }, 400, req);
       }
     } else {
-      return jsonResponse({ error: 'Unsupported action' }, 400);
+      return jsonResponse({ error: 'Unsupported action' }, 400, req);
     }
 
     const accountId = Deno.env.get('R2_ACCOUNT_ID');
@@ -171,14 +198,14 @@ Deno.serve(async (req) => {
     const publicBaseUrl = (Deno.env.get('R2_PUBLIC_BASE_URL') ?? '').replace(/\/+$/, '');
 
     if (!accountId || !accessKeyId || !secretAccessKey || !publicBaseUrl) {
-      return jsonResponse({ error: 'Cloudflare R2 secrets are not configured on server' }, 503);
+      return jsonResponse({ error: 'Cloudflare R2 secrets are not configured on server' }, 503, req);
     }
 
     const ext = contentType === 'image/png' ? 'png' : contentType === 'image/jpeg' ? 'jpg' : 'webp';
     const objectKey =
-      action === 'DELETE' && typeof body.objectKey === 'string'
-        ? body.objectKey.replace(/^\/+/, '')
-        : `${folderPrefix}/${userData.user.id}/${crypto.randomUUID()}.${ext}`;
+      action === 'DELETE'
+        ? safeDeleteKey
+        : `${topFolder}/${userData.user.id}/${crypto.randomUUID()}.${ext}`;
 
     const uploadUrl = await createR2PresignedUrl({
       method: action === 'DELETE' ? 'DELETE' : 'PUT',
@@ -187,16 +214,22 @@ Deno.serve(async (req) => {
       secretAccessKey,
       bucket,
       objectKey,
-      contentType,
+      contentType: action === 'PUT' ? contentType : undefined,
     });
 
-    return jsonResponse({
-      uploadUrl,
-      objectKey,
-      publicUrl: `${publicBaseUrl}/${objectKey}`,
-      expiresInSeconds: 300,
-    });
+    return jsonResponse(
+      {
+        uploadUrl,
+        objectKey,
+        publicUrl: `${publicBaseUrl}/${objectKey}`,
+        requiredContentType: action === 'PUT' ? contentType : undefined,
+        expiresInSeconds: 300,
+      },
+      200,
+      req,
+    );
   } catch (err) {
-    return jsonResponse({ error: err instanceof Error ? err.message : 'R2 presign failed' }, 500);
+    console.error('[r2-presigned-upload]', err);
+    return jsonResponse({ error: 'Upload request failed' }, 500, req);
   }
 });

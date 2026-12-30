@@ -5,6 +5,8 @@ export {
   itemsOfKind,
   useCartStore,
 } from './model/cartStore';
+export { computeBill } from './model/billCalculator';
+export type { BillInput, BillSummary } from './model/billCalculator';
 export type {
   AddToCartOutcome,
   CartItem,

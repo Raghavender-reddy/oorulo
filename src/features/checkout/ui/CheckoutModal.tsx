@@ -22,8 +22,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { BuyerAddress, Order, PaymentMethod } from '@/entities/order';
 import { useAuth } from '@/features/auth';
-import { computeCartTotals, itemsOfKind, useCartStore } from '@/features/cart';
-import { cartDiscountPaise, useLiveOffers } from '@/features/offers';
+import { computeBill, itemsOfKind, useCartStore } from '@/features/cart';
+import { useLiveOffers } from '@/features/offers';
 import {
   isValidAddress,
   isValidDropPoint,
@@ -45,14 +45,25 @@ import {
   isWithinServiceHoursIst,
   type PlatformConfig,
 } from '@/shared/lib/platformConfig';
+import { getFreshDeviceFix } from '@/shared/lib/deviceLocation';
 import { isSupabaseConfigured } from '@/shared/lib/supabase';
 
-const SERVICE_SLOTS = [
-  'Today, 9:00 AM – 12:00 PM',
-  'Today, 12:00 PM – 4:00 PM',
-  'Today, 4:00 PM – 8:00 PM',
-  'Tomorrow, 9:00 AM – 12:00 PM',
-];
+function availableServiceSlots(now: Date = new Date()): string[] {
+  const istParts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    hour12: false,
+  }).formatToParts(now);
+  const rawHour = Number(istParts.find((p) => p.type === 'hour')?.value ?? '0');
+  const hour = Number.isFinite(rawHour) ? rawHour % 24 : 0;
+  const slots: string[] = [];
+  if (hour < 11) slots.push('Today, 9:00 AM – 12:00 PM');
+  if (hour < 15) slots.push('Today, 12:00 PM – 4:00 PM');
+  if (hour < 19) slots.push('Today, 4:00 PM – 8:00 PM');
+  slots.push('Tomorrow, 9:00 AM – 12:00 PM');
+  slots.push('Tomorrow, 12:00 PM – 4:00 PM');
+  return slots;
+}
 
 const DELIVERY_INSTRUCTIONS = [
   { id: 'leave-at-door', label: 'Leave at door', icon: DoorOpen },
@@ -93,8 +104,15 @@ export function CheckoutModal({
     : null;
   const clearCart = () => clearKind(checkoutKind);
   const [platformConfig, setPlatformConfig] = useState<PlatformConfig>(DEFAULT_PLATFORM_CONFIG);
-  const totals = computeCartTotals(items, shop, platformConfig);
   const liveOffers = useLiveOffers(shop?.townId);
+  const serviceSlots = useMemo(() => availableServiceSlots(), [isOpen]);
+  const totals = computeBill({
+    items,
+    shop,
+    platformConfig,
+    couponDiscountPaise: storeCouponDiscountPaise,
+    liveOffers,
+  });
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI_INTENT');
   const [deliveryMode, setDeliveryMode] = useState<'express' | 'schedule'>('express');
@@ -103,7 +121,8 @@ export function CheckoutModal({
   const [savedAddresses, setSavedAddresses] = useState<BuyerAddress[]>([]);
   const [addressesLoaded, setAddressesLoaded] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
-  const [serviceSlot, setServiceSlot] = useState(SERVICE_SLOTS[0] ?? 'Today, 9:00 AM – 12:00 PM');
+  const [serviceSlot, setServiceSlot] = useState(serviceSlots[0] ?? 'Tomorrow, 9:00 AM – 12:00 PM');
+  const [showDetailedBill, setShowDetailedBill] = useState(false);
   const [isSubmitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // Why the last attempt did not place an order: the server refused it, the shop is closed,
@@ -181,12 +200,16 @@ export function CheckoutModal({
     onClose();
   };
 
-  const couponDiscountPaise = Math.min(storeCouponDiscountPaise, totals.subtotalPaise);
-  const offerDiscountPaise = cartDiscountPaise(totals.subtotalPaise, liveOffers);
-  const grandTotalPaise = Math.max(
-    0,
-    totals.totalPaise - couponDiscountPaise - offerDiscountPaise,
-  );
+  const couponDiscountPaise = totals.couponDiscountPaise;
+  const offerDiscountPaise = totals.offerDiscountPaise;
+  const grandTotalPaise = totals.totalPaise;
+  const codOverLimit =
+    paymentMethod === 'COD' &&
+    platformConfig.codMaxPaise > 0 &&
+    grandTotalPaise > platformConfig.codMaxPaise;
+  const noPaymentMethodEnabled = !codEnabled && !upiEnabled;
+  const storeClosed =
+    !isWithinServiceHoursIst(platformConfig) && !capabilities.roles.includes('SUPER_ADMIN');
   const hasTemplateItems =
     Boolean(shop?.id.startsWith('template-')) ||
     items.some((item) => item.listingId.startsWith('template-'));
@@ -268,7 +291,54 @@ export function CheckoutModal({
 
     setSubmitting(true);
     try {
-      const requestKey = (idempotencyKey.current ??= crypto.randomUUID());
+      // Request a real fresh GPS fix when ordering for yourself (never spoof accuracy).
+      let deviceLat: number | null = null;
+      let deviceLng: number | null = null;
+      let deviceAccuracyM: number | null = null;
+      if (!forOther) {
+        const fix = await getFreshDeviceFix();
+        if (fix.ok) {
+          deviceLat = fix.value.lat;
+          deviceLng = fix.value.lng;
+          deviceAccuracyM = fix.value.accuracyM;
+        } else {
+          setErrorMsg(
+            `${fix.message} Enable location permission, or add a receiver name & phone in My addresses to order for someone else.`,
+          );
+          return;
+        }
+      }
+
+      const payloadSig = JSON.stringify({
+        townId: shop.townId,
+        addr: selectedAddress.id,
+        pm: paymentMethod,
+        coupon: storeCouponCode ?? '',
+        items: items.map((i) => [i.listingId, i.qty]),
+      });
+      const storedKey = (() => {
+        try {
+          const raw = sessionStorage.getItem('oorulo-pending-order-key');
+          if (raw) {
+            const parsed = JSON.parse(raw) as { key?: string; sig?: string };
+            if (parsed.key && parsed.sig === payloadSig) return parsed.key;
+          }
+        } catch {
+          // ignore storage errors
+        }
+        return null;
+      })();
+      const requestKey = storedKey ?? (idempotencyKey.current ??= crypto.randomUUID());
+      idempotencyKey.current = requestKey;
+      try {
+        sessionStorage.setItem(
+          'oorulo-pending-order-key',
+          JSON.stringify({ key: requestKey, sig: payloadSig }),
+        );
+      } catch {
+        // ignore storage errors
+      }
+
       setPlaceIssue(null);
       let res = await orderRepository.createOrderV3({
         townId: shop.townId,
@@ -282,11 +352,9 @@ export function CheckoutModal({
         paymentMethod,
         deliveryAddress,
         buyerPhone: resolvedPhone,
-        // Eligibility uses the address pin: for the customer's own address the pin stands in
-        // for the device point, so no phone location permission is needed.
-        deviceLat: forOther ? null : drop.lat,
-        deviceLng: forOther ? null : drop.lng,
-        deviceAccuracyM: forOther ? null : 1,
+        deviceLat,
+        deviceLng,
+        deviceAccuracyM,
         receiverName: forOther ? contactName : undefined,
         receiverPhone: forOther ? contactPhone : undefined,
         dropLat: drop.lat,
@@ -649,7 +717,7 @@ export function CheckoutModal({
               onChange={(e) => setServiceSlot(e.target.value)}
               className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink focus:border-[var(--color-brand)] focus:outline-none"
             >
-              {SERVICE_SLOTS.map((slot) => (
+              {serviceSlots.map((slot) => (
                 <option key={slot} value={slot}>
                   {slot}
                 </option>
@@ -836,21 +904,59 @@ export function CheckoutModal({
         </form>
 
         {/* Sticky Bottom Pay Bar */}
+        {showDetailedBill ? (
+          <div className="space-y-1.5 border-t border-line bg-tint/40 px-4 py-2.5 text-xs">
+            <div className="flex justify-between text-muted">
+              <span>Items subtotal</span>
+              <span className="font-bold text-ink">{formatPaiseToInr(totals.subtotalPaise)}</span>
+            </div>
+            <div className="flex justify-between text-muted">
+              <span>Delivery fee</span>
+              <span className="font-bold text-ink">
+                {totals.deliveryFeePaise === 0 ? 'FREE' : formatPaiseToInr(totals.deliveryFeePaise)}
+              </span>
+            </div>
+            {totals.appliedDiscountPaise > 0 ? (
+              <div className="flex justify-between text-brand">
+                <span>
+                  {totals.stackedDiscounts ? 'Offer + Coupon' : 'Discount applied'}
+                </span>
+                <span className="font-bold">-{formatPaiseToInr(totals.appliedDiscountPaise)}</span>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         <div className="flex items-center justify-between gap-3 border-t border-line bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <div>
             <p className="text-[11px] font-medium text-muted">To Pay</p>
             <p className="text-lg font-extrabold leading-tight text-ink">
               {formatPaiseToInr(grandTotalPaise)}
             </p>
-            <p className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--color-cta)]">
-              View detailed bill <ChevronDown className="h-3 w-3" aria-hidden="true" />
-            </p>
+            <button
+              type="button"
+              onClick={() => setShowDetailedBill((v) => !v)}
+              className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--color-cta)]"
+            >
+              {showDetailedBill ? 'Hide detailed bill' : 'View detailed bill'}{' '}
+              <ChevronDown
+                className={`h-3 w-3 transition-transform ${showDetailedBill ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
           </div>
 
           <button
             type="submit"
             form="mana-oori-checkout-form"
-            disabled={isSubmitting || !totals.minOrderMet || !selectedAddress}
+            disabled={
+              isSubmitting ||
+              !totals.minOrderMet ||
+              !selectedAddress ||
+              !user ||
+              storeClosed ||
+              codOverLimit ||
+              noPaymentMethodEnabled
+            }
             className="flex flex-col items-center justify-center rounded-2xl bg-[var(--color-brand)] px-5 py-2.5 text-white shadow-md transition hover:bg-[var(--color-cta)] disabled:opacity-50"
           >
             <span className="inline-flex items-center gap-1.5 text-sm font-extrabold">

@@ -495,7 +495,8 @@ export async function goLiveCatalogProduct(
     return { ok: false, error: rpcErr.message || 'Could not publish product.' };
   }
 
-  const hasStock = availableQty === null || availableQty === undefined || availableQty > 0;
+  // Never publish missing/null/zero stock as available on the storefront.
+  const hasStock = (availableQty ?? 0) > 0;
   const resolvedCatLabel = categoryName?.trim() || 'General';
   const syncRes = await syncStorefrontListingRecord({
     client,

@@ -88,9 +88,9 @@ function withOffer(row: ListingRow | undefined, offers: readonly LiveOffer[]): L
   return { ...row, price_paise: priced.price_paise };
 }
 
-export function useCartCheck(items: readonly CartItem[]) {
+export function useCartCheck(items: readonly CartItem[], townId?: string) {
   const configured = isSupabaseConfigured();
-  const offers = useLiveOffers();
+  const offers = useLiveOffers(townId);
   const ids = items.map((item) => item.listingId).sort();
   const foodShopIds = [
     ...new Set(items.filter(isFoodLine).map((item) => item.shopId).filter((id): id is string => !!id)),

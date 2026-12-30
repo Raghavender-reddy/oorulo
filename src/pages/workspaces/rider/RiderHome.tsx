@@ -124,17 +124,18 @@ export function RiderHome({ userId }: { readonly userId: string }) {
     ['COMPLETED', 'CANCELLED', 'FAILED'].includes(run.status),
   );
   const current = activeRuns[0] ?? null;
+  const currentRunId = current?.id ?? null;
   const inTransit = current?.status === 'IN_TRANSIT';
 
   // Share location automatically while a delivery is in progress.
+  // Depend on currentRunId (not object ref current) so 20s query refetches don't reset the 30s timer.
   useEffect(() => {
-    if (!inTransit || !current || !navigator.geolocation) return;
-    const runId = current.id;
+    if (!inTransit || !currentRunId || !navigator.geolocation) return;
     const send = () => {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           void client.rpc('record_delivery_location', {
-            p_run_id: runId,
+            p_run_id: currentRunId,
             p_lat: pos.coords.latitude,
             p_lng: pos.coords.longitude,
             p_speed_mps: pos.coords.speed,
@@ -148,7 +149,7 @@ export function RiderHome({ userId }: { readonly userId: string }) {
     send();
     const timer = window.setInterval(send, 30_000);
     return () => window.clearInterval(timer);
-  }, [inTransit, current, client]);
+  }, [inTransit, currentRunId, client]);
 
   const refresh = () =>
     Promise.all([

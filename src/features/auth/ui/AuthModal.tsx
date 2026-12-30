@@ -2,7 +2,7 @@ import { SignInScreen } from './SignInScreen';
 import { useAuth } from '../model/AuthProvider';
 
 export function AuthModal() {
-  const { isAuthModalOpen, authModalDefaultMode, closeAuthModal } = useAuth();
+  const { isAuthModalOpen, closeAuthModal } = useAuth();
 
   if (!isAuthModalOpen) {
     return null;
@@ -19,7 +19,7 @@ export function AuthModal() {
         variant="modal"
         onClose={closeAuthModal}
         onContinue={closeAuthModal}
-        initialStaffMode={authModalDefaultMode === 'signup' ? 'signup' : null}
+        initialStaffMode={null}
       />
     </div>
   );

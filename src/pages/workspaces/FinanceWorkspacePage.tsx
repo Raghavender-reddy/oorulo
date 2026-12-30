@@ -169,20 +169,33 @@ export function FinanceWorkspacePage() {
   const handleReverseJournal = async (journal: JournalRow) => {
     setFeedback(null);
     const { data: lines, error: linesErr } = await client
-      .from('journal_entries')
-      .select('account_code, debit_paise, credit_paise')
+      .from('financial_entries')
+      .select('debit_paise, credit_paise, account:financial_accounts(code)')
       .eq('journal_id', journal.id);
     if (linesErr || !lines || lines.length === 0) {
       setFeedback(linesErr?.message ?? 'Could not load original journal entries to reverse.');
       return;
     }
     const reversedEntries = (
-      lines as Array<{ account_code: string; debit_paise: number; credit_paise: number }>
-    ).map((entry) => ({
-      account_code: entry.account_code,
-      debit_paise: Number(entry.credit_paise ?? 0),
-      credit_paise: Number(entry.debit_paise ?? 0),
-    }));
+      lines as Array<{
+        debit_paise: number;
+        credit_paise: number;
+        account: { code?: string } | { code?: string }[] | null;
+      }>
+    )
+      .map((entry) => {
+        const code = Array.isArray(entry.account) ? entry.account[0]?.code : entry.account?.code;
+        return {
+          account_code: code ?? '',
+          debit_paise: Number(entry.credit_paise ?? 0),
+          credit_paise: Number(entry.debit_paise ?? 0),
+        };
+      })
+      .filter((entry) => entry.account_code.length > 0);
+    if (reversedEntries.length === 0) {
+      setFeedback('Original journal entries are missing account codes.');
+      return;
+    }
     const { error } = await client.rpc('post_financial_journal_atomic', {
       p_description: `Reversal of ${journal.journal_number}: ${journal.description}`,
       p_reference_type: 'REVERSAL',

@@ -36,7 +36,6 @@ export function AddressScreen({ town }: { readonly town: Town }) {
       <CheckoutModal
         isOpen
         onClose={() => navigate('/cart', { replace: true })}
-        onOrderPlaced={() => navigate('/orders', { replace: true })}
       />
     </CustomerScreen>
   );

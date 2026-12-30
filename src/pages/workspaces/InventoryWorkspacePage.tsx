@@ -751,6 +751,19 @@ export function InventoryWorkspacePage() {
       .update({ mrp_paise: row.mrpPaise, selling_price_paise: row.sellingPricePaise })
       .eq('id', match.variantId);
     if (error) return error.message;
+    // Sync updated prices directly to customer-facing listings (035 only mirrors stock_qty).
+    const { data: variantMeta } = await client
+      .from('product_variants')
+      .select('product_id')
+      .eq('id', match.variantId)
+      .maybeSingle();
+    if (variantMeta?.product_id) {
+      const { error: listErr } = await client
+        .from('listings')
+        .update({ mrp_paise: row.mrpPaise, price_paise: row.sellingPricePaise })
+        .eq('product_id', variantMeta.product_id as string);
+      if (listErr) return listErr.message;
+    }
     const delta = stockDelta(row, match);
     if (delta !== 0) {
       const warehouseId = await getActiveWarehouseId();
@@ -1080,37 +1093,20 @@ export function InventoryWorkspacePage() {
       setFeedback(err instanceof Error ? err.message : 'No warehouse configured for this town.');
       return;
     }
-    const { error } = await client.rpc('adjust_stock_atomic', {
+    const costPaise = costRaw.trim() ? Math.max(0, Math.round(Number(costRaw) * 100)) : null;
+    const { error } = await client.rpc('receive_stock_with_supplier', {
       p_warehouse_id: warehouseId,
       p_variant_id: variantId,
-      p_movement_type: 'INWARD',
-      p_qty_delta: qty,
+      p_qty: qty,
       p_reason: supplier.trim()
         ? `Inward from ${supplier.trim()}`
         : 'Stock received into warehouse',
+      p_supplier_name: supplier.trim() || null,
+      p_cost_paise: costPaise,
     });
     if (error) {
       setFeedback(error.message);
       return;
-    }
-    const costPaise = costRaw.trim() ? Math.max(0, Math.round(Number(costRaw) * 100)) : null;
-    if (supplier.trim() || costPaise !== null) {
-      const { data } = await client
-        .from('stock_movements')
-        .select('id')
-        .eq('variant_id', variantId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (data?.id) {
-        await client
-          .from('stock_movements')
-          .update({
-            supplier_name: supplier.trim() || null,
-            cost_paise: costPaise,
-          })
-          .eq('id', data.id);
-      }
     }
     // DB trigger trg_mirror_inventory_to_listing (migration 035) keeps listings.stock_qty in sync.
     setFeedback(`Received ${qty} unit(s)${supplier.trim() ? ` from ${supplier.trim()}` : ''}.`);
@@ -1511,61 +1507,65 @@ export function InventoryWorkspacePage() {
                           </button>
                         </>
                       ) : null}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isEditingThisRow) {
-                            setEditingRowId(null);
-                            setEditDraft(null);
-                          } else {
-                            startEditingRow(r);
-                          }
-                        }}
-                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_SECONDARY}`}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void publishProductRow(r)}
-                        className={`rounded-xl px-2.5 py-1.5 text-[11px] transition ${BTN_ACTION_GOLD}`}
-                      >
-                        Publish / Go Live
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void archiveProductRow(r)}
-                        className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_WARN}`}
-                      >
-                        <Archive className="h-3 w-3" />
-                        Archive
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void restoreProductRow(r)}
-                        className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_SECONDARY}`}
-                      >
-                        <RotateCcw className="h-3 w-3" />
-                        Restore
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void toggleVariantAvailability(r)}
-                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${
-                          r.variant?.is_active === false
-                            ? toggleStatusButtonClass(true)
-                            : BTN_WARN
-                        }`}
-                      >
-                        {r.variant?.is_active === false ? 'Enable / Restore' : 'Disable / OOS'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void deleteInventoryItem(r)}
-                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_DANGER}`}
-                      >
-                        Delete
-                      </button>
+                      {canAdjustStock ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isEditingThisRow) {
+                                setEditingRowId(null);
+                                setEditDraft(null);
+                              } else {
+                                startEditingRow(r);
+                              }
+                            }}
+                            className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_SECONDARY}`}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void publishProductRow(r)}
+                            className={`rounded-xl px-2.5 py-1.5 text-[11px] transition ${BTN_ACTION_GOLD}`}
+                          >
+                            Publish / Go Live
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void archiveProductRow(r)}
+                            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_WARN}`}
+                          >
+                            <Archive className="h-3 w-3" />
+                            Archive
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void restoreProductRow(r)}
+                            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_SECONDARY}`}
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            Restore
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void toggleVariantAvailability(r)}
+                            className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${
+                              r.variant?.is_active === false
+                                ? toggleStatusButtonClass(true)
+                                : BTN_WARN
+                            }`}
+                          >
+                            {r.variant?.is_active === false ? 'Enable / Restore' : 'Disable / OOS'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void deleteInventoryItem(r)}
+                            className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${BTN_DANGER}`}
+                          >
+                            Delete
+                          </button>
+                        </>
+                      ) : null}
                     </div>
                   </div>
                   {isEditingThisRow && editDraft ? (
@@ -2176,11 +2176,16 @@ export function InventoryWorkspacePage() {
                         <label className="flex shrink-0 items-center gap-1 text-[10px] font-bold text-muted">
                           Counted
                           <input
+                            key={`${activeCountId}-${item.id}`}
                             type="number"
                             min="0"
+                            disabled={
+                              (countsQuery.data ?? []).find((c) => c.id === activeCountId)?.status ===
+                              'POSTED'
+                            }
                             defaultValue={item.counted_qty ?? ''}
-                            onChange={(e) => void saveCountedQty(item.id, e.target.value)}
-                            className="w-16 rounded-lg border border-line px-2 py-1 text-xs"
+                            onBlur={(e) => void saveCountedQty(item.id, e.target.value)}
+                            className="w-16 rounded-lg border border-line px-2 py-1 text-xs disabled:bg-tint disabled:opacity-70"
                           />
                         </label>
                         <span

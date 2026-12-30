@@ -11,6 +11,7 @@ export interface LiveOffer {
   readonly sort_order: number;
   readonly listing_ids: readonly string[];
   readonly category_terms: readonly string[];
+  readonly stackable?: boolean;
 }
 
 interface PricedListing {

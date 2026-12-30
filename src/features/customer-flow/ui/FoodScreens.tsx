@@ -8,7 +8,7 @@ import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { ProductRowSkeleton } from '@/shared/ui/Skeleton';
 import {
-  isNonVegDish,
+  dishDietaryType,
   useFoodCatalog,
   type FoodRestaurant,
 } from '../model/useFoodCatalog';
@@ -189,8 +189,13 @@ export function FoodMenuScreen({
 
   const dishes = useMemo(() => {
     const all = restaurant?.dishes ?? [];
-    if (diet === 'veg') return all.filter((d) => !isNonVegDish(d));
-    if (diet === 'nonveg') return all.filter(isNonVegDish);
+    if (diet === 'veg') return all.filter((d) => dishDietaryType(d) === 'VEG');
+    if (diet === 'nonveg') {
+      return all.filter((d) => {
+        const dt = dishDietaryType(d);
+        return dt === 'NON_VEG' || dt === 'EGG';
+      });
+    }
     return all;
   }, [restaurant, diet]);
 
@@ -277,7 +282,9 @@ export function FoodMenuScreen({
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        {isFood ? <VegMark nonVeg={isNonVegDish(item)} /> : null}
+                        {isFood && dishDietaryType(item) !== null ? (
+                          <VegMark nonVeg={dishDietaryType(item) !== 'VEG'} />
+                        ) : null}
                         <p className="text-[13px] font-extrabold text-ink md:text-sm">{item.title}</p>
                       </div>
                       {item.description ? (

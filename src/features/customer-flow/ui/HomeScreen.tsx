@@ -121,7 +121,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
   });
   const serviceOn = (slug: string): boolean => {
     const row = servicesQuery.data?.find((svc) => svc.slug === slug);
-    return row ? row.is_enabled_globally : true;
+    return row ? row.is_enabled_globally : false;
   };
   const partnerCatalog = useFoodCatalog(town);
   const partnerServices = (['pharmacy', 'electronics', 'home_services'] as const).filter(

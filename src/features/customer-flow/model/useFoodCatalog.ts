@@ -75,9 +75,30 @@ export function restaurantStatus(
   return { open: true, closedNote: null };
 }
 
-const NON_VEG_RE = /\b(chicken|mutton|fish|prawn|prawns|egg|eggs|beef|pork|keema|non[\s-]?veg)\b/i;
+const NON_VEG_RE = /\b(chicken|mutton|fish|prawn|prawns|egg|eggs|beef|pork|keema|non[\s-]?veg|kodi|natukodi|royyalu|chapala|meka)\b/i;
 
-export function isNonVegDish(item: Pick<NearbyListing, 'title' | 'category' | 'description'>): boolean {
+export type DietaryType = 'VEG' | 'NON_VEG' | 'EGG';
+
+/**
+ * Returns the explicit server-verified dietary classification when present.
+ * Returns null if untagged so the UI NEVER falsely badges an untagged regional dish as green VEG.
+ */
+export function dishDietaryType(
+  item: Pick<NearbyListing, 'title' | 'category' | 'description'> & { readonly dietary_type?: string | null },
+): DietaryType | null {
+  const raw = item.dietary_type?.trim().toUpperCase();
+  if (raw === 'VEG' || raw === 'NON_VEG' || raw === 'EGG') {
+    return raw;
+  }
+  return null;
+}
+
+export function isNonVegDish(
+  item: Pick<NearbyListing, 'title' | 'category' | 'description'> & { readonly dietary_type?: string | null },
+): boolean {
+  const explicit = dishDietaryType(item);
+  if (explicit === 'NON_VEG' || explicit === 'EGG') return true;
+  if (explicit === 'VEG') return false;
   return NON_VEG_RE.test(`${item.title} ${item.category} ${item.description ?? ''}`);
 }
 

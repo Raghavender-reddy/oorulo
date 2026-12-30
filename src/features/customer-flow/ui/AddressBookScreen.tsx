@@ -207,9 +207,21 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
 
   const makeDefault = async (a: BuyerAddress) => {
     const client = getSupabaseClient();
-    await client.from('buyer_addresses').update({ is_default: false }).eq('user_id', user.id);
-    const { error: err } = await client.from('buyer_addresses').update({ is_default: true }).eq('id', a.id);
-    setMessage(err ? 'Could not change the default address.' : 'Default address changed.');
+    const { error: err } = await client
+      .from('buyer_addresses')
+      .update({ is_default: true })
+      .eq('id', a.id)
+      .eq('user_id', user.id);
+    if (err) {
+      setMessage('Could not change the default address.');
+      return;
+    }
+    await client
+      .from('buyer_addresses')
+      .update({ is_default: false })
+      .eq('user_id', user.id)
+      .neq('id', a.id);
+    setMessage('Default address changed.');
     await load();
   };
 
@@ -228,7 +240,7 @@ export function AddressBookScreen({ town }: { readonly town: Town }) {
       <ScreenHeader
         title="My addresses"
         subtitle={`${addresses.length} saved`}
-        onBack={() => navigate(backToCheckout ? `/t/${town.slug}/cart` : '/profile')}
+        onBack={() => navigate(backToCheckout ? '/cart' : '/profile')}
       />
       <div className="space-y-3 px-4 py-4 pb-28 md:mt-4 md:space-y-5 md:px-0 md:py-0">
         {message ? <p role="status" className="m-0 rounded-[14px] border border-success/40 bg-success-bg px-3 py-2 text-[12px] font-bold text-success">{message}</p> : null}

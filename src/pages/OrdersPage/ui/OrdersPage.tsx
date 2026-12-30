@@ -818,6 +818,21 @@ export function OrdersPage() {
                     </button>
                   ) : null}
 
+                  {order.status === 'DELIVERED' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTrackedOrderId(order.id);
+                        document
+                          .getElementById('live-tracking-card')
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-line px-3 py-2 text-xs font-extrabold text-ink"
+                    >
+                      Report problem
+                    </button>
+                  ) : null}
+
                   <button
                     type="button"
                     onClick={() => navigate(`/support?order=${encodeURIComponent(order.order_number)}`)}

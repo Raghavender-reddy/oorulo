@@ -136,14 +136,15 @@ export function WarehouseWorkspacePage() {
     },
   });
 
+  const activeTaskIds = (tasksQuery.data ?? []).map((t) => t.id);
   const pickItemsQuery = useQuery({
-    queryKey: ['warehouse-ws', 'pick-items'],
-    enabled: Boolean(user && capabilities.canAccessWarehouse),
+    queryKey: ['warehouse-ws', 'pick-items', activeTaskIds.join(',')],
+    enabled: Boolean(user && capabilities.canAccessWarehouse && activeTaskIds.length > 0),
     queryFn: async () => {
       const { data, error } = await client
         .from('order_pick_items')
         .select('id, pick_task_id, variant_id, item_title, expected_qty, picked_qty, is_damaged')
-        .limit(300);
+        .in('pick_task_id', activeTaskIds);
       if (error) throw error;
       return (data ?? []) as PickItemRow[];
     },
@@ -166,34 +167,56 @@ export function WarehouseWorkspacePage() {
     }
 
     if (nextStatus === 'PICKING' && targetTask?.order_id) {
-      await client
+      const { error: fErr } = await client
         .from('order_fulfillments')
         .update({ fulfillment_status: 'PICKING', updated_at: new Date().toISOString() })
         .eq('order_id', targetTask.order_id);
-      await client.rpc('transition_order_status', {
+      if (fErr) {
+        setFeedback(`Could not update fulfillment: ${fErr.message}`);
+        return;
+      }
+      const { error: oErr } = await client.rpc('transition_order_status', {
         p_order_id: targetTask.order_id,
         p_to_status: 'PREPARING',
         p_reason: 'Warehouse picking started',
       });
+      if (oErr) {
+        setFeedback(`Could not move order to preparing: ${oErr.message}`);
+        return;
+      }
     } else if (nextStatus === 'PACKED') {
-      await client.from('packing_tasks').upsert({
+      const { error: pErr } = await client.from('packing_tasks').upsert({
         pick_task_id: taskId,
         packed_by: user.id,
         package_count: 1,
         packed_at: new Date().toISOString(),
       });
+      if (pErr) {
+        setFeedback(`Could not save packing task: ${pErr.message}`);
+        return;
+      }
       if (targetTask?.order_id) {
-        await client
+        // Transition to READY_FOR_PICKUP so auto_assign_ready_legs picks up warehouse-packed orders.
+        const { error: fErr } = await client
           .from('order_fulfillments')
-          .update({ fulfillment_status: 'PACKED', updated_at: new Date().toISOString() })
-          .eq('order_id', targetTask.order_id);
+          .update({ fulfillment_status: 'READY_FOR_PICKUP', updated_at: new Date().toISOString() })
+          .eq('order_id', targetTask.order_id)
+          .in('fulfillment_status', ['PENDING', 'CONFIRMED', 'PICKING', 'PACKED']);
+        if (fErr) {
+          setFeedback(`Could not mark order ready for pickup: ${fErr.message}`);
+          return;
+        }
       }
     } else if (nextStatus === 'HANDED_OVER') {
-      await client.from('handover_records').insert({
+      const { error: hErr } = await client.from('handover_records').insert({
         pick_task_id: taskId,
         handed_over_by: user.id,
         handover_code: `HO-${Date.now().toString().slice(-4)}`,
       });
+      if (hErr) {
+        setFeedback(`Could not record handover: ${hErr.message}`);
+        return;
+      }
     }
 
     setFeedback(`Task moved to ${nextStatus}.`);

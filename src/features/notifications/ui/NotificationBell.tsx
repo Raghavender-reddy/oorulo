@@ -16,7 +16,7 @@ export function NotificationBell() {
   const { user } = useAuth();
   const [alerts, setAlerts] = useState<LiveAlert[]>([]);
   const [open, setOpen] = useState(false);
-  const [pushStatus, setPushStatus] = useState<string | null>(null);
+  const [pushStatus, setPushStatus] = useState<{ text: string; ok: boolean } | null>(null);
 
   useEffect(() => {
     if (!user || !isSupabaseConfigured()) {
@@ -70,9 +70,9 @@ export function NotificationBell() {
   const handleEnablePush = async () => {
     const res = await notificationProvider.registerDeviceToken(user.id);
     if (res.ok) {
-      setPushStatus('Order alerts enabled');
+      setPushStatus({ text: 'Push alerts enabled', ok: true });
     } else {
-      setPushStatus(res.error.message);
+      setPushStatus({ text: res.error.message, ok: false });
     }
   };
 
@@ -117,8 +117,13 @@ export function NotificationBell() {
           ) : null}
 
           {pushStatus ? (
-            <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-brand">
-              <Check className="h-3 w-3" /> {pushStatus}
+            <p
+              className={`mt-1.5 flex items-center gap-1 text-[11px] font-medium ${
+                pushStatus.ok ? 'text-brand' : 'text-muted'
+              }`}
+            >
+              {pushStatus.ok ? <Check className="h-3 w-3 shrink-0" /> : null}
+              <span>{pushStatus.text}</span>
             </p>
           ) : null}
 

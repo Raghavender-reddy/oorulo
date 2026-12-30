@@ -10,13 +10,15 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  computeCartTotals,
+  cartKindOf,
+  computeBill,
   computeMultiCategoryCartSummary,
   useCartStore,
 } from '@/features/cart';
 import { CheckoutModal } from '@/features/checkout';
+import { useLiveOffers } from '@/features/offers';
 import { useTownContext } from '@/features/town-discovery';
 import { listingRepository } from '@/shared/config/container';
 import { formatPaiseToInr } from '@/shared/lib/format';
@@ -41,7 +43,9 @@ export function CartDrawer() {
   } = useCartStore();
   const { activeTown } = useTownContext();
   const location = useLocation();
+  const navigate = useNavigate();
   const platformConfig = usePlatformConfig();
+  const liveOffers = useLiveOffers(activeTown?.id ?? shop?.townId);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [promoInput, setPromoInput] = useState(couponCode ?? '');
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -84,21 +88,21 @@ export function CartDrawer() {
     };
   }, [isDrawerOpen, shop?.id, items.length, reconcileWithListings]);
 
-  const totals = computeCartTotals(items, shop, platformConfig);
-  const multiSummary = computeMultiCategoryCartSummary(items, shop, couponDiscountPaise);
+  const totals = computeBill({
+    items,
+    shop,
+    platformConfig,
+    townFreeDeliveryAbovePaise: activeTown?.free_delivery_above_paise ?? 0,
+    couponDiscountPaise,
+    liveOffers,
+  });
+  const multiSummary = computeMultiCategoryCartSummary(items, shop, totals.appliedDiscountPaise);
   const hasUnavailableItem = items.some((item) => item.unavailable);
   const townName = activeTown?.name ?? 'Makthal';
-  const finalPayablePaise = Math.max(
-    0,
-    totals.totalPaise - Math.min(couponDiscountPaise, totals.subtotalPaise),
-  );
-  const freeDeliveryThreshold =
-    shop?.freeDeliveryAbovePaise && shop.freeDeliveryAbovePaise > 0
-      ? shop.freeDeliveryAbovePaise
-      : (activeTown?.free_delivery_above_paise ?? 0);
-  const freeDeliveryUnlocked = freeDeliveryThreshold > 0 && totals.deliveryFeePaise === 0;
-  const remainingForFreePaise =
-    freeDeliveryThreshold > 0 ? Math.max(0, freeDeliveryThreshold - totals.subtotalPaise) : 0;
+  const finalPayablePaise = totals.totalPaise;
+  const freeDeliveryThreshold = totals.freeDeliveryThresholdPaise;
+  const freeDeliveryUnlocked = totals.freeDeliveryUnlocked;
+  const remainingForFreePaise = totals.remainingForFreeDeliveryPaise;
 
   const handleApplyCouponCode = async (rawCode: string) => {
     const code = rawCode.trim().toUpperCase();
@@ -411,7 +415,15 @@ export function CartDrawer() {
                   disabled={!totals.minOrderMet || hasUnavailableItem}
                   onClick={() => {
                     const rows = useCartStore.getState().items;
-                    useCartStore.getState().setCheckoutKind(rows.length > 0 && rows.every((r) => r.serviceSlug === 'food') ? 'food' : 'grocery');
+                    const hasFood = rows.some((r) => cartKindOf(r) === 'food');
+                    const hasGrocery = rows.some((r) => cartKindOf(r) === 'grocery');
+                    if (hasFood && hasGrocery) {
+                      // Separate orders: send user to /cart so neither leg is silently dropped.
+                      setDrawerOpen(false);
+                      navigate('/cart');
+                      return;
+                    }
+                    useCartStore.getState().setCheckoutKind(hasFood ? 'food' : 'grocery');
                     setCheckoutOpen(true);
                   }}
                   className="flex w-full items-center justify-between rounded-2xl bg-[var(--color-brand)] px-4 py-3 text-left text-white shadow-md transition hover:bg-[var(--color-cta)] disabled:opacity-50"

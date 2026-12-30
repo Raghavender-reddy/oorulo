@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:functions": "deno check supabase/functions/r2-presigned-upload/index.ts supabase/functions/fcm-dispatch/index.ts supabase/functions/payment-webhook/index.ts supabase/functions/barcode-lookup/index.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",

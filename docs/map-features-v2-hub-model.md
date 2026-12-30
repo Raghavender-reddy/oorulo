@@ -8,12 +8,13 @@ requirements v2 (hub model)*.
 **Verified against:** repo `Raghavender-reddy/oorulo`, HEAD `799e9f6` (13 migrations).
 The original draft was written against `217c99b` and is stale.
 
-**Model decision (locked with owner):** each town has **one town-local shop** and
-delivers within **that shop's own radius** (default 5 km). New towns are onboarded by
-adding the same shop + radius. There is no separate `hubs` table and no `partners`
-table in phase 1. The customer storefront is **the Oorulo-owned hub shop only**;
-third-party shops in the seed data are not shown. Restaurants are a **service**
-(`services.slug = 'food'`) listed by that shop, not separate shops.
+**Model decision (updated in Phase 0 audit remediation, 2026-12-30):** each town has
+**one town-local Oorulo hub shop** (`shops.is_hub = true`) for Grocery, delivering within
+that shop's own radius (default 5 km), **plus separate partner shops** (`shops.is_hub = false`)
+for Food/Restaurants. Other partner verticals (`pharmacy`, `electronics`, `home_services`)
+are feature-flagged OFF globally (`services.is_enabled_globally = false`) via migration `047`
+until vertical-specific compliance flows (e.g., prescription upload) ship in Phase 1/2.
+There is no separate `hubs` table and no `partners` table in phase 1.
 
 ---
 

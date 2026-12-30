@@ -48,12 +48,13 @@ export class R2StorageAdapter implements IStorageProvider {
         fileType: 'image/webp',
       });
 
+      const contentType = compressed.type || 'image/webp';
       const { data: presignData, error: presignErr } = await this.client.functions.invoke(
         'r2-presigned-upload',
         {
           body: {
             action: 'PUT',
-            contentType: compressed.type || 'image/webp',
+            contentType,
             sizeBytes: compressed.size,
             folderPrefix,
           },
@@ -63,7 +64,9 @@ export class R2StorageAdapter implements IStorageProvider {
       if (!presignErr && presignData?.uploadUrl && presignData?.publicUrl) {
         const putRes = await fetch(presignData.uploadUrl as string, {
           method: 'PUT',
-          headers: { 'Content-Type': compressed.type || 'image/webp' },
+          headers: {
+            'Content-Type': String(presignData.requiredContentType || contentType),
+          },
           body: compressed,
         });
 
@@ -78,10 +81,21 @@ export class R2StorageAdapter implements IStorageProvider {
         });
       }
 
-      // Graceful fallback to Supabase Storage when R2 Edge Function secrets are not yet provisioned
+      // Only fall back to Supabase Storage when R2 is explicitly unconfigured (HTTP 503).
+      // Auth/permission/validation failures must surface to the caller instead of silently downgrading.
+      const errStatus = (presignErr as { context?: { status?: number } } | null)?.context?.status;
+      if (errStatus === 503) {
+        return this.fallback.uploadCompressedImage(file, folderPrefix);
+      }
+      if (errStatus === 401 || errStatus === 403) {
+        return err(new UnauthorizedError('You do not have permission to upload images to this folder.'));
+      }
+      if (presignErr) {
+        return err(new NetworkError(presignErr.message || 'Could not prepare image upload.'));
+      }
       return this.fallback.uploadCompressedImage(file, folderPrefix);
-    } catch {
-      return this.fallback.uploadCompressedImage(file, folderPrefix);
+    } catch (caught) {
+      return err(new NetworkError('Image upload failed. Please try again.', caught));
     }
   }
 }

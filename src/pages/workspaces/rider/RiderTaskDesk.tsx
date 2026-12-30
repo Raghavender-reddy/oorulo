@@ -19,6 +19,7 @@ export function RiderTaskDesk() {
   const queryClient = useQueryClient();
   const [method, setMethod] = useState<'COD_CASH' | 'UPI_DOOR'>('COD_CASH');
   const [amount, setAmount] = useState<Record<string, string>>({});
+  const [utrNote, setUtrNote] = useState<Record<string, string>>({});
   const [noShowFor, setNoShowFor] = useState<string | null>(null);
   const [reason, setReason] = useState<string>(NO_SHOW_REASONS[0]);
   const [message, setMessage] = useState<string | null>(null);
@@ -124,6 +125,18 @@ export function RiderTaskDesk() {
                     className="mt-1 block w-full rounded-lg border border-line px-2.5 py-1.5"
                   />
                 </label>
+                {method === 'UPI_DOOR' ? (
+                  <label className="block font-bold text-ink">
+                    UPI reference / last 4 digits of UTR
+                    <input
+                      type="text"
+                      placeholder="e.g. 4821"
+                      value={utrNote[t.order_id] ?? ''}
+                      onChange={(e) => setUtrNote((n) => ({ ...n, [t.order_id]: e.target.value }))}
+                      className="mt-1 block w-full rounded-lg border border-line px-2.5 py-1.5"
+                    />
+                  </label>
+                ) : null}
                 <button
                   type="button"
                   disabled={busy}
@@ -133,13 +146,18 @@ export function RiderTaskDesk() {
                       setMessage('Enter the amount you received.');
                       return;
                     }
+                    const note = (utrNote[t.order_id] ?? '').trim();
+                    if (method === 'UPI_DOOR' && note.length < 4) {
+                      setMessage('Enter the UPI reference / last 4 digits of the UTR.');
+                      return;
+                    }
                     void run(
                       () =>
                         client.rpc('rider_confirm_payment', {
                           p_order_id: t.order_id,
                           p_method: method,
                           p_amount_paise: paise,
-                          p_note: null,
+                          p_note: note || null,
                         }),
                       'Payment saved. Order delivered.',
                     );

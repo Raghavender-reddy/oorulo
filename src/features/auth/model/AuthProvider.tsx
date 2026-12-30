@@ -120,7 +120,7 @@ export function computeCapabilitiesFromContext(params: {
 
   const authorizedWorkspaces: WorkspaceMode[] = ['buyer'];
   if (isAdmin) authorizedWorkspaces.push('admin');
-  if (isSuperOrAdmin) authorizedWorkspaces.push('qa');
+  if (isSuperOrAdmin && import.meta.env.DEV) authorizedWorkspaces.push('qa');
   if (canAccessInventory) authorizedWorkspaces.push('inventory');
   if (canAccessWarehouse) authorizedWorkspaces.push('warehouse');
   if (canAccessDelivery) authorizedWorkspaces.push('delivery');

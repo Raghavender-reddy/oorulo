@@ -37,32 +37,39 @@ export function LocationCheckPage() {
     supabaseConfigured,
   } = useTownContext();
   const [phase, setPhase] = useState<Phase>('intro');
+  const [attemptStarted, setAttemptStarted] = useState(false);
   const [pinChecking, setPinChecking] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
 
   const town = activeTown ?? launchedTowns[0] ?? null;
 
   useEffect(() => {
-    if (phase !== 'locating') {
+    if (phase !== 'locating' || !attemptStarted) {
       return;
     }
     if (geoStatus === 'denied') {
+      setAttemptStarted(false);
       setPhase('denied');
     } else if (geoStatus === 'error') {
+      setAttemptStarted(false);
       setPhase('gps_off');
     }
-  }, [geoStatus, phase]);
+  }, [geoStatus, phase, attemptStarted]);
 
   const checkLocation = async () => {
+    setAttemptStarted(false);
     setPhase('locating');
     if (!supabaseConfigured) {
       setPhase(town ? 'inside' : 'outside');
       return;
     }
+    setAttemptStarted(true);
     const result = await resolveFromGps();
     if (result?.matched) {
+      setAttemptStarted(false);
       setPhase('inside');
     } else if (result) {
+      setAttemptStarted(false);
       setPhase('outside');
     }
   };
@@ -120,7 +127,19 @@ export function LocationCheckPage() {
     );
   }
 
-  if (phase === 'pick' && town) {
+  if (phase === 'pick') {
+    if (!town) {
+      return (
+        <LocOutScreen
+          townName={undefined}
+          radiusKm={radiusKm}
+          onCheckAgain={() => void checkLocation()}
+          onNotify={() => setWaitlistOpen(true)}
+          onPickPlace={() => setPhase('intro')}
+          onBrowse={startShopping}
+        />
+      );
+    }
     return (
       <LocPickScreen
         townName={town.name}

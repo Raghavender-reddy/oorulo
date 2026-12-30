@@ -61,6 +61,7 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
   const [listingIds, setListingIds] = useState<string[]>([]);
   const [find, setFind] = useState('');
   const [message, setMessage] = useState<string | null>(null);
+  const [messageTone, setMessageTone] = useState<'success' | 'error'>('success');
   const [clash, setClash] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -136,6 +137,7 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
         setMessage(null);
       } else {
         setClash(null);
+        setMessageTone('error');
         setMessage(error.code === '42501' ? 'You do not have permission to change offers.' : error.message);
       }
       return false;
@@ -150,20 +152,24 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
     setMessage(null);
     const num = Number(value);
     if (kind !== 'BANNER' && (!Number.isFinite(num) || num <= 0)) {
+      setMessageTone('error');
       setMessage('Enter a value above zero.');
       return;
     }
     if (kind === 'BANNER' && !image.trim()) {
+      setMessageTone('error');
       setMessage('A banner needs a picture link.');
       return;
     }
     if (isItemKind(kind) && listingIds.length + categoryIds.length === 0) {
+      setMessageTone('error');
       setMessage('Pick at least one product or category.');
       return;
     }
     const startIso = starts ? new Date(starts).toISOString() : null;
     const endIso = ends ? new Date(ends).toISOString() : null;
     if (startIso && endIso && endIso <= startIso) {
+      setMessageTone('error');
       setMessage('The end must be after the start.');
       return;
     }
@@ -261,9 +267,11 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
     if (!ok) return;
     const { error } = await client.rpc('delete_offer', { p_offer_id: o.id });
     if (error) {
+      setMessageTone('error');
       setMessage(error.message);
       return;
     }
+    setMessageTone('success');
     setMessage('Offer deleted.');
     refresh();
   };
@@ -279,7 +287,16 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
   return (
     <section aria-label="Offers" className="space-y-3 text-xs">
       {message ? (
-        <p role="status" className="m-0 rounded-xl border border-success/40 bg-success-bg px-3 py-2 font-bold text-success">{message}</p>
+        <p
+          role={messageTone === 'error' ? 'alert' : 'status'}
+          className={`m-0 rounded-xl border px-3 py-2 font-bold ${
+            messageTone === 'error'
+              ? 'border-error/40 bg-error-bg text-error'
+              : 'border-success/40 bg-success-bg text-success'
+          }`}
+        >
+          {message}
+        </p>
       ) : null}
       {clash ? (
         <p role="alert" className="m-0 rounded-xl border border-error/40 bg-error-bg px-3 py-2 font-bold text-error">{clash}</p>

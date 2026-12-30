@@ -159,6 +159,16 @@ export function LiveOrderTrackingCard({
   const [mapInfo, setMapInfo] = useState<OrderMapInfo | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
 
+  // Reset per-order live state immediately when switching tracked orders (no cross-order pin leak).
+  useEffect(() => {
+    setLiveCoords(null);
+    setRunIds([]);
+    setRider(null);
+    setMapInfo(null);
+    setThumbs({});
+    fittedPointsRef.current = 0;
+  }, [order?.id]);
+
   const handleShare = async () => {
     const num = order?.order_number ?? 'Order';
     const summary = `Oorulo Order #${num} · ${formatPaiseToInr(order?.total_paise ?? 0)}`;
@@ -278,7 +288,11 @@ export function LiveOrderTrackingCard({
             .filter((id): id is string => typeof id === 'string'),
         ),
       );
-      setRunIds(ids);
+      setRunIds((prev) => {
+        const nextKey = [...ids].sort().join(',');
+        const prevKey = [...prev].sort().join(',');
+        return nextKey === prevKey ? prev : ids;
+      });
       if (ids.length === 0) {
         return;
       }

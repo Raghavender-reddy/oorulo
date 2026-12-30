@@ -1,5 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
-import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
+import { jsonResponse, requirePost } from '../_shared/cors.ts';
+
+const ALLOWED_PROVIDERS = new Set(['UPI_GATEWAY', 'RAZORPAY', 'PHONEPE', 'MANUAL']);
+const MAX_CLOCK_SKEW_SECONDS = 300;
 
 function timingSafeEqualHex(a: string, b: string): boolean {
   if (a.length !== b.length || a.length === 0) return false;
@@ -26,111 +29,88 @@ async function verifyHmacSignature(secret: string, payload: string, signature: s
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
+  const pre = requirePost(req);
+  if (pre) return pre;
 
   try {
     const rawBody = await req.text();
     const webhookSecret = Deno.env.get('PAYMENT_WEBHOOK_SECRET');
     const signature = req.headers.get('x-webhook-signature') ?? '';
+    const timestampHeader = req.headers.get('x-webhook-timestamp');
 
     if (!webhookSecret) {
-      return jsonResponse({ error: 'Payment webhook gateway is not configured' }, 503);
+      return jsonResponse({ error: 'Payment webhook gateway is not configured' }, 503, req);
+    }
+
+    if (timestampHeader) {
+      const ts = Number(timestampHeader);
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (!Number.isFinite(ts) || Math.abs(nowSec - ts) > MAX_CLOCK_SKEW_SECONDS) {
+        return jsonResponse({ error: 'Webhook timestamp outside allowed window' }, 401, req);
+      }
     }
 
     if (!(await verifyHmacSignature(webhookSecret, rawBody, signature))) {
-      return jsonResponse({ error: 'Invalid webhook signature' }, 401);
+      return jsonResponse({ error: 'Invalid webhook signature' }, 401, req);
     }
 
-    const payload = JSON.parse(rawBody);
-    const provider = String(payload.provider ?? 'UPI_GATEWAY');
-    const eventId = String(payload.event_id ?? '');
-    const orderId = String(payload.order_id ?? '');
-    const paymentStatus = String(payload.status ?? '');
+    let payload: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(rawBody);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return jsonResponse({ error: 'Invalid JSON payload' }, 400, req);
+      }
+      payload = parsed as Record<string, unknown>;
+    } catch {
+      return jsonResponse({ error: 'Malformed JSON payload' }, 400, req);
+    }
 
-    if (!eventId || !orderId) {
-      return jsonResponse({ error: 'event_id and order_id are required' }, 400);
+    const provider = typeof payload.provider === 'string' ? payload.provider.toUpperCase() : 'UPI_GATEWAY';
+    const eventId = typeof payload.event_id === 'string' ? payload.event_id.trim() : '';
+    const orderId = typeof payload.order_id === 'string' ? payload.order_id.trim() : '';
+    const paymentStatus = typeof payload.status === 'string' ? payload.status.toUpperCase() : '';
+    const externalRef =
+      typeof payload.external_ref === 'string' && payload.external_ref.trim()
+        ? payload.external_ref.trim()
+        : eventId;
+    const amountPaise = Number(payload.amount_paise ?? NaN);
+
+    if (!ALLOWED_PROVIDERS.has(provider)) {
+      return jsonResponse({ error: 'Unsupported payment provider' }, 400, req);
+    }
+    if (!eventId || !orderId || !paymentStatus) {
+      return jsonResponse({ error: 'event_id, order_id, and status are required' }, 400, req);
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    if (!supabaseUrl || !serviceRoleKey) {
+      return jsonResponse({ error: 'Payment webhook backend is not configured' }, 503, req);
+    }
+
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
-
-    // Verify order exists & amount matches before recording idempotency event.
-    const { data: orderRow, error: orderErr } = await adminClient
-      .from('orders')
-      .select('id, total_paise, status, payment_status')
-      .eq('id', orderId)
-      .maybeSingle();
-
-    if (orderErr || !orderRow) {
-      return jsonResponse({ error: 'Order not found' }, 404);
-    }
-
-    const payloadAmount = Number(payload.amount_paise ?? NaN);
-    if (paymentStatus === 'CAPTURED' || paymentStatus === 'VERIFIED') {
-      if (!Number.isFinite(payloadAmount) || payloadAmount !== Number(orderRow.total_paise)) {
-        return jsonResponse({ error: 'Payment amount mismatch' }, 400);
-      }
-      if (orderRow.status === 'CANCELLED') {
-        return jsonResponse({ error: 'Cannot mark cancelled order as PAID' }, 409);
-      }
-    }
-
-    // Check duplicate event idempotently
-    const { data: existingEvent } = await adminClient
-      .from('payment_webhook_events')
-      .select('id')
-      .eq('provider', provider)
-      .eq('event_id', eventId)
-      .maybeSingle();
-    if (existingEvent) {
-      return jsonResponse({ idempotent: true, message: 'Event already processed' }, 200);
-    }
-
-    if (paymentStatus === 'CAPTURED' || paymentStatus === 'VERIFIED') {
-      const { error: pErr } = await adminClient
-        .from('payments')
-        .update({ status: 'VERIFIED', external_ref: payload.external_ref ?? eventId })
-        .eq('order_id', orderId);
-      if (pErr) return jsonResponse({ error: pErr.message }, 500);
-
-      const { error: oErr } = await adminClient
-        .from('orders')
-        .update({ payment_status: 'PAID' })
-        .eq('id', orderId)
-        .neq('status', 'CANCELLED');
-      if (oErr) return jsonResponse({ error: oErr.message }, 500);
-
-      const { error: txErr } = await adminClient.from('payment_transactions').insert({
-        order_id: orderId,
-        method: 'GATEWAY',
-        amount_paise: payloadAmount,
-        status: 'COMPLETED',
-        reference_note: String(payload.external_ref ?? eventId),
-      });
-      if (txErr) return jsonResponse({ error: txErr.message }, 500);
-    } else if (paymentStatus === 'FAILED') {
-      const { error: pErr } = await adminClient
-        .from('payments')
-        .update({ status: 'FAILED', external_ref: payload.external_ref ?? eventId })
-        .eq('order_id', orderId)
-        .neq('status', 'VERIFIED');
-      if (pErr) return jsonResponse({ error: pErr.message }, 500);
-    }
-
-    const { error: eventErr } = await adminClient.from('payment_webhook_events').insert({
-      provider,
-      event_id: eventId,
-      payload,
+    const { data: result, error: rpcErr } = await adminClient.rpc('process_payment_webhook_atomic', {
+      p_provider: provider,
+      p_event_id: eventId,
+      p_order_id: orderId,
+      p_status: paymentStatus,
+      p_amount_paise: Number.isFinite(amountPaise) ? Math.trunc(amountPaise) : null,
+      p_external_ref: externalRef,
+      p_payload: payload,
     });
-    if (eventErr && eventErr.code !== '23505') {
-      return jsonResponse({ error: eventErr.message }, 500);
+
+    if (rpcErr) {
+      console.error('[payment-webhook] rpc error', rpcErr);
+      const code = rpcErr.code ?? '';
+      if (code === 'P0004') return jsonResponse({ error: 'Order not found' }, 404, req);
+      if (code === 'P0002') return jsonResponse({ error: 'Invalid payment payload' }, 400, req);
+      if (code === 'P0009') return jsonResponse({ error: 'Order state conflict' }, 409, req);
+      return jsonResponse({ error: 'Webhook processing failed' }, 500, req);
     }
 
-    return jsonResponse({ processed: true, eventId, orderId });
+    return jsonResponse(result ?? { processed: true, eventId, orderId }, 200, req);
   } catch (err) {
-    return jsonResponse({ error: err instanceof Error ? err.message : 'Webhook error' }, 500);
+    console.error('[payment-webhook]', err);
+    return jsonResponse({ error: 'Webhook processing failed' }, 500, req);
   }
 });

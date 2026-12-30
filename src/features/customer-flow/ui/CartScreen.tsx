@@ -2,8 +2,8 @@ import { Minus, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Town } from '@/entities/town';
-import { cartDiscountPaise, useLiveOffers } from '@/features/offers';
-import { computeCartTotals, useCartStore, type CartItem, type CartKind } from '@/features/cart';
+import { useLiveOffers } from '@/features/offers';
+import { computeBill, useCartStore, type BillSummary, type CartItem, type CartKind } from '@/features/cart';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { resolveProductImageUrl } from '@/shared/lib/productImages';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
@@ -38,27 +38,40 @@ export function CartScreen({ town }: { readonly town: Town }) {
   const [couponError, setCouponError] = useState<string | null>(null);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const hours = useServiceHours();
-  const { checks } = useCartCheck(items);
+  const { checks } = useCartCheck(items, town.id);
 
   // Two separate carts: each one is its own order with its own fee, minimum and offer.
   const grocery = items.filter((item) => !isFoodLine(item));
   const food = items.filter(isFoodLine);
-  const totals = computeCartTotals(items, shop, hours.config);
   const liveOffers = useLiveOffers(town.id);
+  const totals = computeBill({
+    items,
+    shop,
+    platformConfig: hours.config,
+    townFreeDeliveryAbovePaise: town.free_delivery_above_paise ?? 0,
+    couponDiscountPaise,
+    liveOffers,
+  });
   const minOrderPaise = hours.config.minOrderPaise;
   const hubClosed = store.hub ? !store.hub.is_open : false;
-  const freeDeliveryThreshold = shop?.freeDeliveryAbovePaise ?? town.free_delivery_above_paise ?? 0;
+  const freeDeliveryThreshold = totals.freeDeliveryThresholdPaise;
 
   const summarise = (rows: CartItem[], kind: CartKind) => {
-    const t = computeCartTotals(rows, shop, hours.config);
-    const offerPaise = cartDiscountPaise(t.subtotalPaise, liveOffers);
+    const t = computeBill({
+      items: rows,
+      shop,
+      platformConfig: hours.config,
+      townFreeDeliveryAbovePaise: town.free_delivery_above_paise ?? 0,
+      couponDiscountPaise,
+      liveOffers,
+    });
     const closed = !hours.open || (kind === 'grocery' && hubClosed);
-    const shortfallPaise = Math.max(0, minOrderPaise - t.subtotalPaise);
+    const shortfallPaise = t.shortfallPaise;
     const blocked = rows.some((item) => {
       const status = checks.get(item.listingId)?.status;
       return status === 'unavailable' || status === 'restaurant_closed' || status === 'stock_changed';
     });
-    return { t, offerPaise, closed, shortfallPaise, blocked, canCheckout: rows.length > 0 && shortfallPaise === 0 && !closed && !blocked };
+    return { t, offerPaise: t.offerDiscountPaise, closed, shortfallPaise, blocked, canCheckout: rows.length > 0 && shortfallPaise === 0 && !closed && !blocked };
   };
   const groceryInfo = summarise(grocery, 'grocery');
   const foodInfo = summarise(food, 'food');
@@ -314,7 +327,7 @@ export function CartScreen({ town }: { readonly town: Town }) {
 }
 
 interface OrderInfo {
-  readonly t: ReturnType<typeof computeCartTotals>;
+  readonly t: BillSummary;
   readonly offerPaise: number;
   readonly closed: boolean;
   readonly shortfallPaise: number;
@@ -375,7 +388,18 @@ function OrderCart({
             <span className="text-muted">Delivery</span>
             <span className="font-extrabold text-ink">{formatPaiseToInr(t.deliveryFeePaise)}</span>
           </div>
-          {offerPaise > 0 ? (
+          {t.appliedDiscountPaise > 0 ? (
+            <div className="flex items-center justify-between border-t border-line py-2.5 text-sm">
+              <span className="text-muted">
+                {t.stackedDiscounts
+                  ? 'Offer + Coupon'
+                  : t.couponDiscountPaise >= t.offerDiscountPaise && t.couponDiscountPaise > 0
+                    ? 'Coupon discount'
+                    : 'Offer discount'}
+              </span>
+              <span className="font-extrabold text-brand">-{formatPaiseToInr(t.appliedDiscountPaise)}</span>
+            </div>
+          ) : offerPaise > 0 ? (
             <div className="flex items-center justify-between border-t border-line py-2.5 text-sm">
               <span className="text-muted">Offer</span>
               <span className="font-extrabold text-brand">-{formatPaiseToInr(offerPaise)}</span>
@@ -383,7 +407,7 @@ function OrderCart({
           ) : null}
           <div className="flex items-center justify-between border-t border-line py-2.5 text-base">
             <span className="font-extrabold text-ink">To pay</span>
-            <span className="font-extrabold text-ink">{formatPaiseToInr(t.totalPaise - offerPaise)}</span>
+            <span className="font-extrabold text-ink">{formatPaiseToInr(t.totalPaise)}</span>
           </div>
         </div>
       </div>

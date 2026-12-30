@@ -11,7 +11,7 @@ import { toggleStatusButtonClass } from '@/shared/ui/buttonStyles';
 import { CardListSkeleton, StatCardsSkeleton } from '@/shared/ui/Skeleton';
 
 export function TownAdminPage() {
-  const { user, openAuthModal } = useAuth();
+  const { user, capabilities, openAuthModal } = useAuth();
   const { activeTown } = useTownContext();
   const { storefronts, currentStorefront } = useOperatingStorefronts();
   const queryClient = useQueryClient();
@@ -23,7 +23,7 @@ export function TownAdminPage() {
 
   const summaryQuery = useQuery({
     queryKey: ['admin', 'summary', townId, user?.id],
-    enabled: user !== null && Boolean(townId),
+    enabled: user !== null && capabilities.isAdmin && Boolean(townId),
     queryFn: async () => {
       const res = await analyticsTracker.getTownSummary(townId);
       if (!res.ok) {
@@ -35,7 +35,7 @@ export function TownAdminPage() {
 
   const shopsQuery = useQuery({
     queryKey: ['admin', 'shops', townId, user?.id],
-    enabled: user !== null && Boolean(townId),
+    enabled: user !== null && capabilities.isAdmin && Boolean(townId),
     queryFn: async () => {
       const res = await shopRepository.listTownShopsForAdmin(townId);
       if (!res.ok) {
@@ -45,21 +45,25 @@ export function TownAdminPage() {
     },
   });
 
-  if (!user) {
+  if (!user || !capabilities.isAdmin) {
     return (
       <div className="rounded-2xl border border-line bg-white p-8 text-center shadow-xs">
         <ShieldAlert className="mx-auto h-10 w-10 text-brand" />
         <h1 className="mt-3 text-lg font-bold text-ink">Town Admin Console</h1>
         <p className="mt-1 text-xs text-muted">
-          Sign in with a Town Manager or Super Admin account to moderate shops and view analytics.
+          {user
+            ? 'Your account does not have Town Manager or Super Admin access.'
+            : 'Sign in with a Town Manager or Super Admin account to moderate shops and view analytics.'}
         </p>
-        <button
-          type="button"
-          onClick={() => openAuthModal('signin')}
-          className="mt-4 rounded-xl bg-cta px-5 py-2.5 text-sm font-semibold text-white"
-        >
-          Sign In
-        </button>
+        {!user ? (
+          <button
+            type="button"
+            onClick={() => openAuthModal('signin')}
+            className="mt-4 rounded-xl bg-cta px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            Sign In
+          </button>
+        ) : null}
       </div>
     );
   }

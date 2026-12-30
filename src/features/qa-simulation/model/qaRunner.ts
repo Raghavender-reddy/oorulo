@@ -578,6 +578,9 @@ export async function runQaScenario(
       }
 
       case 'QA-PAY-01': {
+        if (!import.meta.env.DEV) {
+          throw new Error('QA-PAY-01 is blocked outside development environments.');
+        }
         const { data: beforeRow } = await client
           .from('platform_settings')
           .select('value')
@@ -599,11 +602,14 @@ export async function runQaScenario(
             .single();
           assertCondition(checkOff?.value === false, 'Failed to persist cod_enabled = false');
         } finally {
-          await client.from('platform_settings').upsert({
+          const { error: restoreErr } = await client.from('platform_settings').upsert({
             key: 'cod_enabled',
             value: originalCod,
             updated_by: userId,
           });
+          if (restoreErr) {
+            logs.push(`CRITICAL: failed to restore cod_enabled=${String(originalCod)}: ${restoreErr.message}`);
+          }
         }
         logs.push(`Verified COD toggle false persisted & cleanly restored to ${String(originalCod)}.`);
         return buildResult(scenario, {
@@ -634,6 +640,9 @@ export async function runQaScenario(
       }
 
       case 'QA-SVC-01': {
+        if (!import.meta.env.DEV) {
+          throw new Error('QA-SVC-01 is blocked outside development environments.');
+        }
         const { data: towns } = await client.from('towns').select('id').eq('is_launched', true).limit(1);
         const townId = (towns?.[0]?.id as string | undefined) ?? 'a1000000-0000-4000-8000-000000000002';
         const { data: svc, error: svcErr } = await client
@@ -660,10 +669,13 @@ export async function runQaScenario(
               : availFalse;
           assertCondition(isAvail === false, 'Disabled service still reported available!');
         } finally {
-          await client
+          const { error: restoreErr } = await client
             .from('services')
             .update({ is_enabled_globally: originalState })
             .eq('id', svc.id as string);
+          if (restoreErr) {
+            logs.push(`CRITICAL: failed to restore pharmacy service state=${String(originalState)}: ${restoreErr.message}`);
+          }
         }
         logs.push(`Verified pharmacy disabled -> check_service_availability=false -> restored (${String(originalState)}).`);
         return buildResult(scenario, {

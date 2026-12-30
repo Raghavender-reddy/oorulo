@@ -86,16 +86,10 @@ export class SupabaseOrderRepository implements IOrderRepository {
         p_receiver_phone: v.receiverPhone ?? null,
       };
 
-      // v4 is v3 plus an idempotency key (migration 018). Until it is applied, fall back to v3.
-      // v5 adds the server-side offer discount (migration 025). Fall back step by step.
-      const withKey = { ...args, p_idempotency_key: v.idempotencyKey ?? null };
-      let { data, error } = await this.client.rpc('create_order_v5', withKey);
-      if (error && (error.code === 'PGRST202' || /create_order_v5/.test(error.message))) {
-        ({ data, error } = await this.client.rpc('create_order_v4', withKey));
-      }
-      if (error && (error.code === 'PGRST202' || /create_order_v4/.test(error.message))) {
-        ({ data, error } = await this.client.rpc('create_order_v3', args));
-      }
+      const { data, error } = await this.client.rpc('create_order_v5', {
+        ...args,
+        p_idempotency_key: v.idempotencyKey ?? null,
+      });
 
       if (error) {
         return err(mapPostgrestError(error, 'createOrderV3'));
@@ -451,13 +445,6 @@ export class SupabaseOrderRepository implements IOrderRepository {
     const v = parsedInput.data;
 
     try {
-      if (v.isDefault) {
-        await this.client
-          .from('buyer_addresses')
-          .update({ is_default: false })
-          .eq('user_id', userId);
-      }
-
       const { data, error } = await this.client
         .from('buyer_addresses')
         .insert({
@@ -479,6 +466,15 @@ export class SupabaseOrderRepository implements IOrderRepository {
 
       if (error) {
         return err(mapPostgrestError(error, 'saveAddress'));
+      }
+
+      // Only unset previous defaults AFTER the new row is safely inserted.
+      if (v.isDefault && data?.id) {
+        await this.client
+          .from('buyer_addresses')
+          .update({ is_default: false })
+          .eq('user_id', userId)
+          .neq('id', data.id);
       }
 
       const parsed = BuyerAddressSchema.safeParse(data);

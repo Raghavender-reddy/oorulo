@@ -188,8 +188,7 @@ export const useCartStore = create<CartStoreState>()(
         set({
           items: left,
           shop: left.length === 0 ? null : get().shop,
-          couponCode: null,
-          couponDiscountPaise: 0,
+          ...(left.length === 0 ? { couponCode: null, couponDiscountPaise: 0 } : {}),
         });
       },
       setDrawerOpen: (open) => set({ isDrawerOpen: open }),
@@ -205,6 +204,13 @@ export const useCartStore = create<CartStoreState>()(
         // Only prompt if adding food from a different restaurant than an existing food leg.
         // Non-food (grocery/retail/service) items must still all come from a single shop.
         if (state.items.length > 0) {
+          // Never mix items from two different towns in one cart.
+          if (state.shop?.townId && shop.townId && state.shop.townId !== shop.townId) {
+            return {
+              status: 'shop_conflict',
+              existingShopName: state.shop.name || 'another town',
+            };
+          }
           if (incomingService === 'food') {
             const existingFood = state.items.find(
               (i) => (i.serviceSlug ?? 'grocery') === 'food' && (i.shopId ?? state.shop?.id) !== incomingShopId,
@@ -255,8 +261,11 @@ export const useCartStore = create<CartStoreState>()(
         return { status: 'added' };
       },
       replaceCartWithItem: (shop, item, qty = 1) => {
+        if (item.listingType === 'PRODUCT' && item.stockQty <= 0) {
+          return;
+        }
         const cappedQty =
-          item.listingType === 'PRODUCT' ? Math.min(qty, Math.max(1, item.stockQty)) : qty;
+          item.listingType === 'PRODUCT' ? Math.min(Math.max(1, qty), item.stockQty) : qty;
         // Switching restaurant replaces only the restaurant cart; groceries stay.
         const kind = cartKindOf(item);
         const keep = get().items.filter((row) => cartKindOf(row) !== kind);
@@ -298,14 +307,15 @@ export const useCartStore = create<CartStoreState>()(
               return i;
             }
             const stockQty = patch.stockQty ?? i.stockQty;
+            const outOfStock = i.listingType === 'PRODUCT' && stockQty <= 0;
             const qty =
-              i.listingType === 'PRODUCT' ? Math.min(i.qty, Math.max(0, stockQty)) : i.qty;
+              i.listingType === 'PRODUCT' && !outOfStock ? Math.min(i.qty, stockQty) : i.qty;
             return {
               ...i,
               pricePaise: patch.pricePaise ?? i.pricePaise,
               stockQty,
               qty,
-              unavailable: i.listingType === 'PRODUCT' && stockQty <= 0 ? true : i.unavailable,
+              unavailable: outOfStock ? true : i.unavailable,
             };
           }),
         });
@@ -402,6 +412,7 @@ export const useCartStore = create<CartStoreState>()(
         items: state.items,
         couponCode: state.couponCode,
         couponDiscountPaise: state.couponDiscountPaise,
+        checkoutKind: state.checkoutKind,
       }),
     },
   ),

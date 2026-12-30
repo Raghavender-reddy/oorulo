@@ -61,14 +61,21 @@ export class FcmNotificationAdapter implements INotificationProvider {
     const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY;
 
     if (!apiKey || !projectId || !messagingSenderId || !appId || !vapidKey) {
-      // Graceful fallback when FCM keys aren't configured yet: in-app Realtime notifications remain active
-      return ok('in-app-realtime-enabled');
+      return err(
+        new ValidationError(
+          'Push alerts are not configured yet. In-app order updates still appear automatically.',
+        ),
+      );
     }
 
     try {
       const supported = await isFcmSupported();
       if (!supported) {
-        return ok('in-app-realtime-enabled');
+        return err(
+          new ValidationError(
+            'Background push alerts are unsupported on this browser. In-app updates remain active.',
+          ),
+        );
       }
 
       const app =

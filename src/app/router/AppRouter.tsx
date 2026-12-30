@@ -30,7 +30,11 @@ import { ShopDetailPage } from '@/pages/ShopDetailPage';
 import { SupportPage } from '@/pages/SupportPage/ui/SupportPage';
 import { TownAdminPage } from '@/pages/TownAdminPage';
 import { TownHomePage } from '@/pages/TownHomePage';
-import { UiKitPage } from '@/pages/UiKitPage';
+const LazyUiKitPage = lazy(() =>
+  import('@/pages/UiKitPage').then((m) => ({
+    default: m.UiKitPage,
+  })),
+);
 import { WelcomePage } from '@/pages/WelcomePage';
 import { RestaurantOwnerPage } from '@/pages/RestaurantOwnerPage';
 import { AdminWorkspacePage } from '@/pages/workspaces/AdminWorkspacePage';
@@ -83,7 +87,8 @@ function BottomNavBar() {
     !location.pathname.includes('/addresses') &&
     !location.pathname.includes('/address');
   const isSeller = location.pathname.startsWith('/seller') || location.pathname.startsWith('/restaurant');
-  const isAdmin = location.pathname.startsWith('/town-admin');
+  const isAdmin =
+    location.pathname.startsWith('/admin') || location.pathname.startsWith('/town-admin');
 
   const tabs: BottomNavItem[] = [
     {
@@ -288,7 +293,21 @@ export function AppRouter() {
             <Route path="/location" element={<LocationCheckPage />} />
             <Route
               path="/ui-kit"
-              element={import.meta.env.DEV || isSuperAdmin ? <UiKitPage /> : <Navigate to="/" replace />}
+              element={
+                import.meta.env.DEV || isSuperAdmin ? (
+                  <Suspense
+                    fallback={
+                      <p className="p-8 text-center text-sm font-bold text-muted">
+                        Loading workspace…
+                      </p>
+                    }
+                  >
+                    <LazyUiKitPage />
+                  </Suspense>
+                ) : (
+                  <Navigate to="/" replace />
+                )
+              }
             />
             <Route
               path="*"
