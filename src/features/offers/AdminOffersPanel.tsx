@@ -71,13 +71,8 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
         .from('offers')
         .select('id, kind, title, value, min_cart_paise, image_url, link_url, starts_at, ends_at, status, offer_targets(listing_id, category_id)')
         .order('created_at', { ascending: false });
-      if (!full.error) return (full.data ?? []) as unknown as OfferRow[];
-      const plain = await client
-        .from('offers')
-        .select('id, kind, title, value, min_cart_paise, image_url, link_url, starts_at, ends_at, status')
-        .order('created_at', { ascending: false });
-      if (plain.error) throw plain.error;
-      return ((plain.data ?? []) as unknown as OfferRow[]).map((o) => ({ ...o, offer_targets: [] }));
+      if (full.error) throw full.error;
+      return (full.data ?? []) as unknown as OfferRow[];
     },
   });
   const categoriesQuery = useQuery({

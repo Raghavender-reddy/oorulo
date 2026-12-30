@@ -6,7 +6,7 @@ export interface SignInFailScreenProps {
 }
 
 /**
- * R_SignInFail — Mana Oori sign-in failure screen.
+ * R_SignInFail — Oorulo sign-in failure screen.
  * Shown when Google OAuth cannot be started or an OAuth error returns to the app.
  */
 export function SignInFailScreen({ onTryAgain, onClose }: SignInFailScreenProps) {

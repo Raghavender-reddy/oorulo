@@ -192,14 +192,14 @@ export function AdminOrderDesk() {
       return;
     }
     // The order is on its way once a rider holds it.
-    await client.rpc('transition_order_status', {
+    const { error: statusErr } = await client.rpc('transition_order_status', {
       p_order_id: orderId,
       p_to_status: 'OUT_FOR_DELIVERY',
       p_reason: 'Rider assigned from the order desk',
     });
     setBusy(false);
     setAssigning(null);
-    setFeedback('Rider assigned.');
+    setFeedback(statusErr ? `Rider assigned, but status update failed: ${statusErr.message}` : 'Rider assigned.');
     refresh();
   };
 

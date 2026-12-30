@@ -15,10 +15,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
-        name: 'Mana Oori — Local Groceries & Food',
-        short_name: 'Mana Oori',
+        name: 'Oorulo — Local Groceries & Food',
+        short_name: 'Oorulo',
         description:
-          'Mana Oori — Fresh vegetables, dairy, staples & restaurant food delivered in your town.',
+          'Oorulo — Fresh vegetables, dairy, staples & restaurant food delivered in your town.',
         theme_color: '#006D6F',
         background_color: '#F4F9F9',
         display: 'standalone',
@@ -64,10 +64,10 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: /^https:\/\/.*\.supabase\.co\/storage\/v1\/object\/public\/.*/i,
+            urlPattern: /^https:\/\/.*\.(?:supabase\.co\/storage\/v1\/object\/public|r2\.dev)\/.*/i,
             handler: 'StaleWhileRevalidate',
             options: {
-              cacheName: 'supabase-media-images',
+              cacheName: 'media-images',
               expiration: {
                 maxEntries: 400,
                 maxAgeSeconds: 60 * 60 * 24 * 30,

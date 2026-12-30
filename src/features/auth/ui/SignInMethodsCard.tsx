@@ -36,7 +36,7 @@ export function SignInMethodsCard({ user }: { readonly user: User | null }) {
           /manual linking/i.test(linkError.message)
             ? 'Connecting Google is not switched on yet. Please ask the admin.'
             : /already/i.test(linkError.message)
-              ? 'That Google account already has its own Mana Oori account.'
+              ? 'That Google account already has its own Oorulo account.'
               : linkError.message,
         );
       }

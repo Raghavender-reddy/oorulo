@@ -93,7 +93,7 @@ export function StaffSignInSheet({ initialMode, onClose }: StaffSignInSheetProps
     const res = await signUpWithPassword({
       email,
       password,
-      fullName: fullName || 'Mana Oori Member',
+      fullName: fullName || 'Oorulo Member',
       phone,
       accountType,
     });

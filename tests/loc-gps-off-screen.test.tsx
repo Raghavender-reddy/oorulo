@@ -52,7 +52,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('R_GpsOff — Mana Oori GPS-off screen', () => {
+describe('R_GpsOff — Oorulo GPS-off screen', () => {
   it('renders the exact prototype layout, copy and Retry action', () => {
     const onRetry = vi.fn();
     const { container } = render(<LocGpsOffScreen onRetry={onRetry} />);

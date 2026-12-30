@@ -30,7 +30,7 @@ export function RestaurantKitchenDesk({ shopId }: { readonly shopId: string }) {
     refetchInterval: 15_000,
     queryFn: async () => {
       const { data, error } = await client.rpc('restaurant_tasks', { p_shop_id: shopId });
-      if (error) return [] as KitchenTask[];
+      if (error) throw error;
       return (data ?? []) as KitchenTask[];
     },
   });

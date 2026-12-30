@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Button } from './manaOoriKit';
 
 /**
- * Account / checkout primary CTA built on the shared Mana Oori button.
+ * Account / checkout primary CTA built on the shared Oorulo button.
  */
 export function KitPrimaryButton({
   children,
@@ -18,7 +18,7 @@ export function KitPrimaryButton({
 }
 
 /**
- * Account / checkout secondary CTA built on the shared Mana Oori button.
+ * Account / checkout secondary CTA built on the shared Oorulo button.
  */
 export function KitSecondaryButton({
   children,

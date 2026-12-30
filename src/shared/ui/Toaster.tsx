@@ -20,7 +20,7 @@ export interface ToastCardProps {
 }
 
 /**
- * Single floating toast alert card styled strictly with Mana Oori semantic tokens.
+ * Single floating toast alert card styled strictly with Oorulo semantic tokens.
  */
 export function ToastCard({ message, tone, onDismiss, className = '' }: ToastCardProps) {
   const Icon =

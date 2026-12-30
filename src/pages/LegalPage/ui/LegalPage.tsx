@@ -7,13 +7,13 @@ export function LegalPage() {
       <div className="space-y-5 rounded-3xl border border-line bg-white p-5 shadow-2xs md:p-8">
         <div className="flex items-center gap-2.5">
           <ShieldCheck className="h-5 w-5 text-brand" />
-          <h1 className="text-lg font-extrabold text-ink">Mana Oori Terms &amp; Privacy</h1>
+          <h1 className="text-lg font-extrabold text-ink">Oorulo Terms &amp; Privacy</h1>
         </div>
 
         <section className="space-y-1.5 text-xs leading-relaxed text-muted">
           <h2 className="text-sm font-bold text-ink">1. Service &amp; Ordering</h2>
           <p>
-            Mana Oori delivers groceries, fresh produce, and local restaurant food within your
+            Oorulo delivers groceries, fresh produce, and local restaurant food within your
             town&apos;s delivery area during daily operating hours. Product prices, taxes,
             offers, and stock are confirmed when you place your order.
           </p>

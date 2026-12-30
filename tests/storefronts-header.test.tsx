@@ -167,7 +167,7 @@ describe('Admin top-right Storefront selector', () => {
       <QueryClientProvider client={qc}>
         <MemoryRouter>
           <WorkspaceHeader
-            title="Mana Oori Admin Workspace"
+            title="Oorulo Admin Workspace"
             subtitle="Manage services & catalog"
             badgeText="Admin"
           />

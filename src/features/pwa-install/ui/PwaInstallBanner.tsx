@@ -11,7 +11,7 @@ export function PwaInstallBanner() {
           <div className="flex items-center gap-2.5 text-sm">
             <Download className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
             <span className="font-medium text-ink">
-              Install Mana Oori for faster offline-ready grocery delivery.
+              Install Oorulo for faster offline-ready grocery delivery.
             </span>
           </div>
           <button
@@ -37,7 +37,7 @@ export function PwaInstallBanner() {
           <div className="flex items-start gap-2.5 text-xs sm:text-sm">
             <Share className="mt-0.5 h-4 w-4 shrink-0 text-tint" aria-hidden="true" />
             <p className="leading-relaxed text-muted/40">
-              Add <span className="font-semibold text-white">Mana Oori</span> to your iPhone: tap{' '}
+              Add <span className="font-semibold text-white">Oorulo</span> to your iPhone: tap{' '}
               <span className="font-semibold text-tint">Share</span> then choose{' '}
               <span className="font-semibold text-white">&ldquo;Add to Home Screen&rdquo;</span>.
             </p>

@@ -5,7 +5,7 @@ import { DEFAULT_PLATFORM_CONFIG, isWithinServiceHoursIst } from '@/shared/lib/p
 const GROCERY_SHOP: CartShopMeta = {
   id: 'shop-grocery-warehouse',
   townId: 'a1000000-0000-4000-8000-000000000004',
-  name: 'Mana Oori Mart',
+  name: 'Oorulo Mart',
   slug: 'mana-oori-mart',
   minOrderPaise: 20000,
   deliveryFeePaise: 2000,

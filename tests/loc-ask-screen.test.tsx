@@ -52,7 +52,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('R_LocAsk — Mana Oori location permission screen', () => {
+describe('R_LocAsk — Oorulo location permission screen', () => {
   it('renders the exact prototype map, bottom sheet, copy and actions', () => {
     const onAllow = vi.fn();
     const onDeny = vi.fn();

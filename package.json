@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Mana Oori — Local groceries and restaurant food delivered in your town.",
+  "description": "Oorulo — Local groceries and restaurant food delivered in your town.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

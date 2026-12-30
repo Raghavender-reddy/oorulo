@@ -13,7 +13,7 @@ export interface SpinnerProps {
 }
 
 /**
- * Mana Oori loading ring (matches the R_Splash prototype).
+ * Oorulo loading ring (matches the R_Splash prototype).
  * The accessible label defaults to "Loading" and animation respects reduced motion.
  */
 export function Spinner({

@@ -109,15 +109,59 @@ Deno.serve(async (req) => {
     const action = body.action ?? 'PUT';
     const contentType = String(body.contentType ?? 'image/webp');
     const sizeBytes = Number(body.sizeBytes ?? 0);
-    const folderPrefix = String(body.folderPrefix ?? 'catalog').replace(/[^a-zA-Z0-9/_-]/g, '');
+    const rawFolder = String(body.folderPrefix ?? 'catalog').replace(/[^a-zA-Z0-9/_-]/g, '');
+    const folderPrefix = rawFolder.replace(/\.{2,}/g, '').replace(/^\/+|\/+$/g, '') || 'catalog';
 
-    if (action === 'PUT') {
+    const ALLOWED_FOLDERS = new Set(['catalog', 'products', 'shops', 'banners', 'offers', 'avatars', 'support']);
+    const topFolder = folderPrefix.split('/')[0] ?? '';
+    if (!ALLOWED_FOLDERS.has(topFolder)) {
+      return jsonResponse({ error: 'Invalid upload folder' }, 400);
+    }
+
+    const adminOnlyFolders = new Set(['catalog', 'products', 'banners', 'offers']);
+    const isAdminFolder = adminOnlyFolders.has(topFolder);
+
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    const adminClient = supabaseServiceKey ? createClient(supabaseUrl, supabaseServiceKey) : userClient;
+    const { data: callerRoles } = await adminClient
+      .from('user_roles')
+      .select('role_code')
+      .eq('user_id', userData.user.id)
+      .eq('is_active', true);
+    const staffRoles = new Set([
+      'SUPER_ADMIN',
+      'ADMIN',
+      'OPERATIONS_MANAGER',
+      'CATALOG_MANAGER',
+      'INVENTORY_MANAGER',
+    ]);
+    const isCatalogStaff =
+      Array.isArray(callerRoles) && callerRoles.some((r) => staffRoles.has(String(r.role_code)));
+
+    if (action === 'DELETE') {
+      if (typeof body.objectKey !== 'string' || !body.objectKey.trim()) {
+        return jsonResponse({ error: 'objectKey is required for DELETE' }, 400);
+      }
+      const normalizedKey = body.objectKey.replace(/^\/+/, '');
+      if (normalizedKey.includes('..')) {
+        return jsonResponse({ error: 'Invalid objectKey' }, 400);
+      }
+      const ownsObject = normalizedKey.includes(`/${userData.user.id}/`);
+      if (!ownsObject && !isCatalogStaff) {
+        return jsonResponse({ error: 'Forbidden: cannot delete another user or catalog object' }, 403);
+      }
+    } else if (action === 'PUT') {
+      if (isAdminFolder && !isCatalogStaff) {
+        return jsonResponse({ error: 'Forbidden: staff role required to upload to this folder' }, 403);
+      }
       if (!ALLOWED_TYPES.has(contentType)) {
         return jsonResponse({ error: 'Unsupported image type' }, 400);
       }
       if (sizeBytes <= 0 || sizeBytes > MAX_SIZE_BYTES) {
         return jsonResponse({ error: 'Image exceeds 5 MB limit' }, 400);
       }
+    } else {
+      return jsonResponse({ error: 'Unsupported action' }, 400);
     }
 
     const accountId = Deno.env.get('R2_ACCOUNT_ID');

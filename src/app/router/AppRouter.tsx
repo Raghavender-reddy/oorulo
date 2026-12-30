@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { Suspense, lazy, type ReactElement } from 'react';
 import {
   ClipboardList,
   Home,
@@ -37,7 +37,13 @@ import { AdminWorkspacePage } from '@/pages/workspaces/AdminWorkspacePage';
 import { DeliveryWorkspacePage } from '@/pages/workspaces/DeliveryWorkspacePage';
 import { FinanceWorkspacePage } from '@/pages/workspaces/FinanceWorkspacePage';
 import { InventoryWorkspacePage } from '@/pages/workspaces/InventoryWorkspacePage';
-import { QaWorkspacePage } from '@/pages/workspaces/QaWorkspacePage';
+const LazyQaWorkspacePage = import.meta.env.DEV
+  ? lazy(() =>
+      import('@/pages/workspaces/QaWorkspacePage').then((m) => ({
+        default: m.QaWorkspacePage,
+      })),
+    )
+  : null;
 import { SupportDeskPage } from '@/pages/workspaces/SupportDeskPage';
 import { WarehouseWorkspacePage } from '@/pages/workspaces/WarehouseWorkspacePage';
 import { SafeAreaShell } from '@/shared/ui/SafeAreaShell';
@@ -154,7 +160,7 @@ function BottomNavBar() {
       label: 'Admin',
       icon: <ShieldCheck className="h-5 w-5" aria-hidden="true" />,
       active: isAdmin,
-      onClick: () => navigate('/town-admin'),
+      onClick: () => navigate('/admin'),
     });
   }
 
@@ -187,7 +193,7 @@ export function AppRouter() {
     location.pathname.startsWith('/finance') ||
     location.pathname.startsWith('/support-desk') ||
     location.pathname.startsWith('/delivery') ||
-    location.pathname.startsWith('/restaurant') ||
+    location.pathname === '/restaurant' ||
     location.pathname.startsWith('/qa');
 
   const isOnboardingRoute =
@@ -198,10 +204,9 @@ export function AppRouter() {
 
   const isStoreDiscoveryRoute =
     !isOnboardingRoute &&
-    (location.pathname === '/' ||
-      location.pathname === '/home' ||
+    (location.pathname === '/home' ||
       location.pathname === '/cart' ||
-      location.pathname === '/address' ||
+      location.pathname.endsWith('/address') ||
       location.pathname.startsWith('/orders') ||
       location.pathname.startsWith('/restaurant/') ||
       (location.pathname.startsWith('/t/') && !location.pathname.includes('/shop/')));
@@ -251,10 +256,16 @@ export function AppRouter() {
             <Route
               path="/qa"
               element={
-                isLoading ? (
-                  <p className="p-8 text-center text-sm font-bold text-muted">Loading workspace…</p>
-                ) : isSuperAdmin ? (
-                  <QaWorkspacePage />
+                LazyQaWorkspacePage && isSuperAdmin ? (
+                  <Suspense
+                    fallback={
+                      <p className="p-8 text-center text-sm font-bold text-muted">
+                        Loading workspace…
+                      </p>
+                    }
+                  >
+                    <LazyQaWorkspacePage />
+                  </Suspense>
                 ) : (
                   <Navigate to="/" replace />
                 )

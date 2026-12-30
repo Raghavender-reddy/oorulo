@@ -12,7 +12,7 @@ export function AuthModal() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Sign in to Mana Oori"
+      aria-label="Sign in to Oorulo"
       className="fixed inset-0 z-[120] overflow-y-auto bg-bg md:flex md:items-center md:justify-center md:bg-ink/55 md:p-6"
     >
       <SignInScreen

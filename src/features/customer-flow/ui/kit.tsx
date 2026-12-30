@@ -72,7 +72,7 @@ export function StoreHeader({
   return (
     <Header
       kind="customer"
-      title="Mana Oori"
+      title="Oorulo"
       subtitle={
         <button
           type="button"

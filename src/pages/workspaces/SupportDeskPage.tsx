@@ -68,7 +68,7 @@ export function SupportDeskPage() {
   });
 
   if (!user || !capabilities.canAccessSupport) {
-    return <WorkspaceUnauthorized workspaceName="Mana Oori Customer Support Desk" />;
+    return <WorkspaceUnauthorized workspaceName="Oorulo Customer Support Desk" />;
   }
 
   const updateStatus = async (ticketId: string, status: string) => {
@@ -306,7 +306,7 @@ export function SupportDeskPage() {
                       type="text"
                       value={reply}
                       onChange={(e) => setReply(e.target.value)}
-                      placeholder="Reply as Mana Oori Support..."
+                      placeholder="Reply as Oorulo Support..."
                       className="min-w-0 flex-1 rounded-xl border border-line px-3 py-2 text-xs"
                     />
                     <button

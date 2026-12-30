@@ -51,7 +51,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('R_SignInFail — Mana Oori sign-in failed screen', () => {
+describe('R_SignInFail — Oorulo sign-in failed screen', () => {
   it('renders the exact failure layout, copy and retry action', () => {
     const onTryAgain = vi.fn();
     render(<SignInFailScreen onTryAgain={onTryAgain} />);

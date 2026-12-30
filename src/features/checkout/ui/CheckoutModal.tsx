@@ -79,6 +79,7 @@ export function CheckoutModal({
     shop: storeShop,
     items: allItems,
     checkoutKind,
+    couponCode: storeCouponCode,
     couponDiscountPaise: storeCouponDiscountPaise,
     clearKind,
     setDrawerOpen,
@@ -93,7 +94,7 @@ export function CheckoutModal({
   const clearCart = () => clearKind(checkoutKind);
   const [platformConfig, setPlatformConfig] = useState<PlatformConfig>(DEFAULT_PLATFORM_CONFIG);
   const totals = computeCartTotals(items, shop, platformConfig);
-  const liveOffers = useLiveOffers();
+  const liveOffers = useLiveOffers(shop?.townId);
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI_INTENT');
   const [deliveryMode, setDeliveryMode] = useState<'express' | 'schedule'>('express');
@@ -198,7 +199,7 @@ export function CheckoutModal({
 
     if (!isWithinServiceHoursIst(platformConfig) && !capabilities.roles.includes('SUPER_ADMIN')) {
       setErrorMsg(
-        `Mana Oori accepts orders daily between ${platformConfig.serviceStartIst} and ${platformConfig.serviceEndIst} IST.`,
+        `Oorulo accepts orders daily between ${platformConfig.serviceStartIst} and ${platformConfig.serviceEndIst} IST.`,
       );
       return;
     }
@@ -232,7 +233,7 @@ export function CheckoutModal({
 
     if (hasTemplateItems) {
       setErrorMsg(
-        'This catalogue is a preview. Browse the live Mana Oori store to place an order.',
+        'This catalogue is a preview. Browse the live Oorulo store to place an order.',
       );
       return;
     }
@@ -293,6 +294,7 @@ export function CheckoutModal({
         addressId: selectedAddress.id,
         serviceSlot: deliveryMode === 'schedule' ? serviceSlot : undefined,
         notes: instruction || undefined,
+        couponCode: storeCouponCode || undefined,
         idempotencyKey: requestKey,
       });
 
@@ -377,7 +379,7 @@ export function CheckoutModal({
 
   if (placedOrder) {
     const shopWhatsapp = placedOrder.shop?.phone_whatsapp ?? shop?.phoneWhatsapp ?? '';
-    const shopName = placedOrder.shop?.name ?? shop?.name ?? 'Mana Oori Store';
+    const shopName = placedOrder.shop?.name ?? shop?.name ?? 'Oorulo Store';
     const whatsappUrl = paymentGateway.buildWhatsAppOrderSlipUrl(
       placedOrder,
       shopWhatsapp,

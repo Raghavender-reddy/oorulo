@@ -1,5 +1,5 @@
 /**
- * R_LocFind — Mana Oori finding-location screen.
+ * R_LocFind — Oorulo finding-location screen.
  * Shown while the device GPS fix and delivery-area lookup are in progress.
  */
 export function LocFindScreen() {

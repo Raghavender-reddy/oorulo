@@ -5,7 +5,7 @@ export interface OfflineScreenProps {
 }
 
 /**
- * R_Offline — Mana Oori no internet screen.
+ * R_Offline — Oorulo no internet screen.
  * Full-screen replacement so a connectivity drop never leaves a blank screen.
  */
 export function OfflineScreen({ onRetry }: OfflineScreenProps) {

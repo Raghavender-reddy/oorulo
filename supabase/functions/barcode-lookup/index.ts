@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
       try {
         const res = await fetch(
           `${catalog.url}/api/v2/product/${encodeURIComponent(cleanBarcode)}.json`,
-          { headers: { 'User-Agent': 'OoruLo-PWA/1.0' } },
+          { headers: { 'User-Agent': 'Oorulo-PWA/1.0' }, signal: AbortSignal.timeout(5000) },
         );
         if (res.ok) {
           const json = await res.json();
@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
     try {
       const upcRes = await fetch(
         `https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(cleanBarcode)}`,
-        { headers: { 'User-Agent': 'OoruLo-PWA/1.0' } },
+        { headers: { 'User-Agent': 'Oorulo-PWA/1.0' }, signal: AbortSignal.timeout(5000) },
       );
       if (upcRes.ok) {
         const upcJson = await upcRes.json();

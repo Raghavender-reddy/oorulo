@@ -16,7 +16,7 @@ function expectEnglishOnly() {
   expect(text).not.toMatch(/oorulo/i);
 }
 
-describe('R_Offline — Mana Oori no internet screen', () => {
+describe('R_Offline — Oorulo no internet screen', () => {
   it('renders the exact prototype layout, copy and retry action', () => {
     const onRetry = vi.fn(() => false);
     render(<OfflineScreen onRetry={onRetry} />);

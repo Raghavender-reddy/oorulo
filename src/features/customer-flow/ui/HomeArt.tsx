@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 /**
- * Illustrative SVG artwork for the Mana Oori R_Home screen.
+ * Illustrative SVG artwork for the Oorulo R_Home screen.
  * Shapes and coordinates are taken from the R_Home prototype.
  */
 

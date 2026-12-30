@@ -6,7 +6,7 @@ export interface LocGpsOffScreenProps {
 }
 
 /**
- * R_GpsOff — Mana Oori GPS-off screen.
+ * R_GpsOff — Oorulo GPS-off screen.
  * Tells the customer to switch on phone location and retry the delivery-area check.
  */
 export function LocGpsOffScreen({ onRetry, onPickPlace, onBrowse }: LocGpsOffScreenProps) {

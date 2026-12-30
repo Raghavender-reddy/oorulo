@@ -75,7 +75,7 @@ export function restaurantStatus(
   return { open: true, closedNote: null };
 }
 
-const NON_VEG_RE = /(chicken|mutton|fish|prawn|egg|beef|pork|keema|non[\s-]?veg)/i;
+const NON_VEG_RE = /\b(chicken|mutton|fish|prawn|prawns|egg|eggs|beef|pork|keema|non[\s-]?veg)\b/i;
 
 export function isNonVegDish(item: Pick<NearbyListing, 'title' | 'category' | 'description'>): boolean {
   return NON_VEG_RE.test(`${item.title} ${item.category} ${item.description ?? ''}`);

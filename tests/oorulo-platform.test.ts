@@ -20,7 +20,7 @@ import {
 const OORULO_MART: CartShopMeta = {
   id: 'c1000000-0000-4000-8000-000000000001',
   townId: 'a1000000-0000-4000-8000-000000000002',
-  name: 'Mana Oori Mart',
+  name: 'Oorulo Mart',
   slug: 'mana-oori-mart',
   minOrderPaise: 9900,
   deliveryFeePaise: 2000,
@@ -29,7 +29,7 @@ const OORULO_MART: CartShopMeta = {
   upiId: 'manaoori@upi',
 };
 
-describe('Mana Oori Platform — RBAC, Multi-Category Cart, Inventory, Barcode & Finance', () => {
+describe('Oorulo Platform — RBAC, Multi-Category Cart, Inventory, Barcode & Finance', () => {
   describe('Multi-role RBAC workspace capabilities', () => {
     it('restricts standard CUSTOMER to buyer workspace only', () => {
       const caps = computeCapabilitiesFromContext({

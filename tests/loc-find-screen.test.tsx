@@ -52,7 +52,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('R_LocFind — Mana Oori finding-location screen', () => {
+describe('R_LocFind — Oorulo finding-location screen', () => {
   it('renders the exact prototype layout, spinner and copy', () => {
     render(<LocFindScreen />);
 

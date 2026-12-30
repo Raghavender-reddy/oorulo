@@ -92,7 +92,10 @@ export function CartDrawer() {
     0,
     totals.totalPaise - Math.min(couponDiscountPaise, totals.subtotalPaise),
   );
-  const freeDeliveryThreshold = shop?.freeDeliveryAbovePaise ?? activeTown?.free_delivery_above_paise ?? 0;
+  const freeDeliveryThreshold =
+    shop?.freeDeliveryAbovePaise && shop.freeDeliveryAbovePaise > 0
+      ? shop.freeDeliveryAbovePaise
+      : (activeTown?.free_delivery_above_paise ?? 0);
   const freeDeliveryUnlocked = freeDeliveryThreshold > 0 && totals.deliveryFeePaise === 0;
   const remainingForFreePaise =
     freeDeliveryThreshold > 0 ? Math.max(0, freeDeliveryThreshold - totals.subtotalPaise) : 0;
@@ -311,7 +314,7 @@ export function CartDrawer() {
                               </span>
                             </p>
                             <p className="text-[11px] text-muted">
-                              Validated against Mana Oori coupon rules
+                              Validated against Oorulo coupon rules
                             </p>
                           </div>
                         </div>

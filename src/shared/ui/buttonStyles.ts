@@ -1,5 +1,5 @@
 /**
- * Shared button role tokens built strictly on the Mana Oori @theme palette so
+ * Shared button role tokens built strictly on the Oorulo @theme palette so
  * form submits, publish/sync actions, neutral edits, enable/disable toggles,
  * and destructive actions look visually distinct across every workspace.
  */

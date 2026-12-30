@@ -471,11 +471,11 @@ export function AdminWorkspacePage() {
       const { data } = await client
         .from('platform_settings')
         .select('key, value')
-        .in('key', ['cod_enabled', 'upi_enabled', 'auto_assign_enabled']);
+        .in('key', ['cod_enabled', 'upi_enabled', 'auto_assign_riders']);
       const map: Record<string, boolean> = {
         cod_enabled: true,
         upi_enabled: true,
-        auto_assign_enabled: false,
+        auto_assign_riders: false,
       };
       for (const row of (data ?? []) as Array<{ key: string; value: unknown }>) {
         if (typeof row.value === 'boolean') map[row.key] = row.value;
@@ -608,7 +608,7 @@ export function AdminWorkspacePage() {
   });
 
   if (!user || !capabilities.isAdmin) {
-    return <WorkspaceUnauthorized workspaceName="Mana Oori Admin Workspace" />;
+    return <WorkspaceUnauthorized workspaceName="Oorulo Admin Workspace" />;
   }
 
   const saveServiceEdit = async () => {
@@ -1245,9 +1245,9 @@ export function AdminWorkspacePage() {
   };
 
   const toggleAutoAssign = async () => {
-    const next = !(paymentConfigQuery.data?.auto_assign_enabled ?? false);
+    const next = !(paymentConfigQuery.data?.auto_assign_riders ?? false);
     const { error } = await client.from('platform_settings').upsert({
-      key: 'auto_assign_enabled',
+      key: 'auto_assign_riders',
       value: next,
       updated_by: user.id,
     });
@@ -1258,7 +1258,7 @@ export function AdminWorkspacePage() {
     await client.rpc('log_audit_event', {
       p_action: next ? 'AUTO_ASSIGN_ENABLED' : 'AUTO_ASSIGN_DISABLED',
       p_entity_type: 'platform_setting',
-      p_entity_id: 'auto_assign_enabled',
+      p_entity_id: 'auto_assign_riders',
     });
     setFeedback(`Auto-assign ${next ? 'enabled' : 'disabled'}.`);
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'payment-config'] });
@@ -1388,7 +1388,7 @@ export function AdminWorkspacePage() {
   return (
     <div className="space-y-4 pb-8">
       <WorkspaceHeader
-        title="Mana Oori Admin Workspace"
+        title="Oorulo Admin Workspace"
         subtitle="Manage services, RBAC roles, coupons, platform settings & audit trail"
         badgeText="Admin"
       />
@@ -1452,18 +1452,20 @@ export function AdminWorkspacePage() {
               Open Town Moderation Console →
             </Link>
           </div>
-          <div className="rounded-2xl border border-line bg-tint/70 p-4 sm:col-span-2">
-            <p className="text-xs font-bold text-brand">Quality Assurance &amp; E2E Simulation</p>
-            <p className="mt-1 text-xs text-ink">
-              Execute automated multi-role workflows, DB/RLS integrity checks, geocoding tolerance checks &amp; export QA reports.
-            </p>
-            <Link
-              to="/qa"
-              className="mt-2 inline-block rounded-xl bg-cta px-3.5 py-2 text-xs font-bold text-white hover:bg-cta"
-            >
-              Open Quality Assurance → Workflow Simulation
-            </Link>
-          </div>
+          {import.meta.env.DEV ? (
+            <div className="rounded-2xl border border-line bg-tint/70 p-4 sm:col-span-2">
+              <p className="text-xs font-bold text-brand">Quality Assurance &amp; E2E Simulation</p>
+              <p className="mt-1 text-xs text-ink">
+                Execute automated multi-role workflows, DB/RLS integrity checks, geocoding tolerance checks &amp; export QA reports.
+              </p>
+              <Link
+                to="/qa"
+                className="mt-2 inline-block rounded-xl bg-cta px-3.5 py-2 text-xs font-bold text-white hover:bg-cta"
+              >
+                Open Quality Assurance → Workflow Simulation
+              </Link>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -2062,7 +2064,7 @@ export function AdminWorkspacePage() {
                 All Storefront Items ({(listingsQuery.data ?? []).length})
               </h2>
               <p className="text-[11px] text-muted">
-                All seeded and live grocery/restaurant items visible to customers on Mana Oori.
+                All seeded and live grocery/restaurant items visible to customers on Oorulo.
               </p>
             </div>
             <div className="space-y-2">
@@ -2484,10 +2486,10 @@ export function AdminWorkspacePage() {
                 onClick={() => void toggleAutoAssign()}
                 disabled={!capabilities.roles.includes('SUPER_ADMIN') && !capabilities.roles.includes('ADMIN')}
                 className={`rounded-xl px-3 py-1.5 text-xs transition ${toggleStatusButtonClass(
-                  Boolean(paymentConfigQuery.data?.auto_assign_enabled),
+                  Boolean(paymentConfigQuery.data?.auto_assign_riders),
                 )}`}
               >
-                {paymentConfigQuery.data?.auto_assign_enabled ? 'Auto-assign On' : 'Auto-assign Off'}
+                {paymentConfigQuery.data?.auto_assign_riders ? 'Auto-assign On' : 'Auto-assign Off'}
               </button>
             </div>
           </div>

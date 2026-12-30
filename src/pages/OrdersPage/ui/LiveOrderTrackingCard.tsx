@@ -161,7 +161,7 @@ export function LiveOrderTrackingCard({
 
   const handleShare = async () => {
     const num = order?.order_number ?? 'Order';
-    const summary = `Mana Oori Order #${num} · ${formatPaiseToInr(order?.total_paise ?? 0)}`;
+    const summary = `Oorulo Order #${num} · ${formatPaiseToInr(order?.total_paise ?? 0)}`;
     try {
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         await navigator.share({ title: `Order #${num}`, text: summary, url: window.location.href });
@@ -238,7 +238,7 @@ export function LiveOrderTrackingCard({
   }, [itemIds]);
 
   const orderNumber = order?.order_number ?? 'OL123456789';
-  const shopName = order?.shop?.name ?? 'Mana Oori Hub';
+  const shopName = order?.shop?.name ?? 'Oorulo Hub';
   const activeStep = getStepIndex(order?.status);
   const totalFormatted = formatPaiseToInr(order?.total_paise ?? 0);
   const active = order ? order.status !== 'DELIVERED' && order.status !== 'CANCELLED' : true;
@@ -491,7 +491,7 @@ export function LiveOrderTrackingCard({
                     ? 'Food is being prepared'
                     : 'Food order'}
               </p>
-              <p className="text-[11px] text-muted">Mana Oori Kitchen</p>
+              <p className="text-[11px] text-muted">Oorulo Kitchen</p>
             </div>
             <StepBar steps={FOOD_STEPS} active={activeStep} />
           </section>

@@ -78,7 +78,7 @@ export function CustomerAuthForm({ initialMode = 'signin' }: { readonly initialM
         const res = await signUpWithPassword({
           email: id,
           password,
-          fullName: name.trim() || 'Mana Oori Member',
+          fullName: name.trim() || 'Oorulo Member',
           phone: '',
           accountType: 'BUYER',
         });

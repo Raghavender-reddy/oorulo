@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe('REQ-01 — brand, theme and shared components', () => {
-  it('defines the Mana Oori Teal and Gold tokens and Plus Jakarta Sans with no legacy tokens', () => {
+  it('defines the Oorulo Teal and Gold tokens and Plus Jakarta Sans with no legacy tokens', () => {
     const css = readProjectFile('src/index.css');
     const expectedTokens: ReadonlyArray<[string, string]> = [
       ['--color-brand', '#006D6F'],
@@ -67,7 +67,7 @@ describe('REQ-01 — brand, theme and shared components', () => {
 
     const html = readProjectFile('index.html');
     expect(html).toMatch(/Plus(?:\+| )Jakarta(?:\+| )Sans/);
-    expect(html).toMatch(/<title>Mana Oori/);
+    expect(html).toMatch(/<title>Oorulo/);
     expect(html).toMatch(/name="theme-color"\s+content="#006D6F"/i);
 
     const scanFiles = [
@@ -91,25 +91,13 @@ describe('REQ-01 — brand, theme and shared components', () => {
     }
   });
 
-  it('ships Mana Oori branding only in user-visible source, metadata, and PWA manifest', () => {
+  it('ships Oorulo branding only in user-visible source, metadata, and PWA manifest', () => {
     const sourceFiles = collectSourceFiles(path.join(projectRoot, 'src'), ['.ts', '.tsx', '.css']);
     const forbiddenBrandPattern =
-      /OoruLo(?![A-Za-z])|TownMarket|mee oori|Your Ooru|local ooru|\booru\b|Bring OoruLo|Ooru Special|Traditional Ooru/i;
+      /Mana Oori|TownMarket|mee oori|Your Ooru|local ooru|\booru\b|Ooru Special|Traditional Ooru/i;
 
-    const cleanedSources = sourceFiles.map((file) => {
-      const content = fs
-        .readFileSync(file, 'utf8')
-        // Internal authorization symbols and persisted local-storage keys are
-        // retained for existing data compatibility; they are never shown in UI.
-        .replace(
-          /OoruLoRoleCode|OoruLoPermission|ALL_OORULO_PERMISSIONS/g,
-          '',
-        )
-        .replace(/oorulo[-_][a-z0-9_-]+/gi, '');
-      return { file, content };
-    });
-
-    for (const { file, content } of cleanedSources) {
+    for (const file of sourceFiles) {
+      const content = fs.readFileSync(file, 'utf8');
       expect(
         content,
         `${path.relative(projectRoot, file)} still references the old brand or wording`,
@@ -117,22 +105,22 @@ describe('REQ-01 — brand, theme and shared components', () => {
     }
 
     const viteConfig = readProjectFile('vite.config.ts');
-    expect(viteConfig).toMatch(/name:\s*'Mana Oori/);
-    expect(viteConfig).toMatch(/short_name:\s*'Mana Oori'/);
+    expect(viteConfig).toMatch(/name:\s*'Oorulo/);
+    expect(viteConfig).toMatch(/short_name:\s*'Oorulo'/);
     expect(viteConfig).toMatch(/theme_color:\s*'#006D6F'/);
-    expect(viteConfig).not.toMatch(/OoruLo/);
+    expect(viteConfig).not.toMatch(/Mana Oori|TownMarket/);
   });
 
   it('renders every shared component in every state on the live UiKitPage', () => {
     renderKit();
 
-    expect(screen.getByRole('heading', { name: 'Mana Oori Component Kit' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Oorulo Component Kit' })).toBeInTheDocument();
 
     // Header variants
-    expect(screen.getByRole('heading', { name: 'Mana Oori' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Oorulo' })).toBeInTheDocument();
     expect(screen.getByText('Home, Makthal')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Mana Oori Admin Workspace' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Mana Oori Partner Store' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Oorulo Admin Workspace' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Oorulo Partner Store' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Cart' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
 
@@ -157,7 +145,7 @@ describe('REQ-01 — brand, theme and shared components', () => {
     expect(screen.getByRole('button', { name: 'Checkout' })).toBeEnabled();
 
     // Text fields with hint and error states
-    expect(screen.getByLabelText('Full name')).toHaveValue('Mana Oori');
+    expect(screen.getByLabelText('Full name')).toHaveValue('Oorulo');
     expect(screen.getByText('Shown on your orders and profile.')).toBeInTheDocument();
     const email = screen.getByLabelText('Email address');
     expect(email).not.toHaveAttribute('aria-invalid', 'true');
@@ -202,7 +190,7 @@ describe('REQ-01 — brand, theme and shared components', () => {
     expect(screen.getByRole('switch', { name: 'Store pickup' })).toBeDisabled();
 
     // Card
-    expect(screen.getByRole('heading', { name: 'Mana Oori Mart' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Oorulo Mart' })).toBeInTheDocument();
     expect(screen.getByText('To pay')).toBeInTheDocument();
     expect(screen.getByText('₹270')).toBeInTheDocument();
 

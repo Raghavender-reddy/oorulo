@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
     }
 
     // 1. Insert in-app notification row (Realtime delivers immediately)
-    const { data: notifRow } = await adminClient
+    const { data: notifRow, error: notifErr } = await adminClient
       .from('notifications')
       .insert({
         user_id: targetUserId,
@@ -74,25 +74,37 @@ Deno.serve(async (req) => {
       .select('id')
       .single();
 
-    // 2. Check registered FCM tokens
-    const { data: tokens } = await adminClient
+    if (notifErr) {
+      return jsonResponse({ error: notifErr.message }, 500);
+    }
+
+    // 2. Check registered FCM tokens (external FCM HTTP v1 push not wired yet)
+    const { data: tokens, error: tokenErr } = await adminClient
       .from('push_tokens')
       .select('token, platform')
       .eq('user_id', targetUserId);
+    if (tokenErr) {
+      return jsonResponse({ error: tokenErr.message }, 500);
+    }
 
-    const fcmProjectId = Deno.env.get('FCM_PROJECT_ID');
-    const fcmClientEmail = Deno.env.get('FCM_CLIENT_EMAIL');
-    const fcmConfigured = Boolean(fcmProjectId && fcmClientEmail && Deno.env.get('FCM_PRIVATE_KEY'));
+    const fcmConfigured = Boolean(
+      Deno.env.get('FCM_PROJECT_ID') &&
+        Deno.env.get('FCM_CLIENT_EMAIL') &&
+        Deno.env.get('FCM_PRIVATE_KEY'),
+    );
 
-    await adminClient.from('notification_delivery_logs').insert({
+    const { error: logErr } = await adminClient.from('notification_delivery_logs').insert({
       notification_id: notifRow?.id ?? null,
       user_id: targetUserId,
-      channel: fcmConfigured && tokens && tokens.length > 0 ? 'FCM' : 'IN_APP',
+      channel: 'IN_APP',
       status: 'SENT',
       provider_response: fcmConfigured
-        ? `Queued for ${tokens?.length ?? 0} device(s)`
+        ? `In-app delivered; FCM external dispatch pending (${tokens?.length ?? 0} token(s))`
         : 'Delivered via Supabase Realtime in-app channel (FCM credentials not configured)',
     });
+    if (logErr) {
+      return jsonResponse({ error: logErr.message }, 500);
+    }
 
     return jsonResponse({
       delivered: true,

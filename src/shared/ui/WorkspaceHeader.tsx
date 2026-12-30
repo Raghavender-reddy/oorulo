@@ -229,7 +229,7 @@ export function WorkspaceUnauthorized({ workspaceName }: { readonly workspaceNam
       <p className="mt-1 text-xs text-muted">
         {user
           ? 'Your account does not currently hold the required role for this workspace. All privileged actions are enforced by PostgreSQL RLS.'
-          : 'Sign in with an authorized Mana Oori staff account to access this workspace.'}
+          : 'Sign in with an authorized Oorulo staff account to access this workspace.'}
       </p>
       {!user ? (
         <button

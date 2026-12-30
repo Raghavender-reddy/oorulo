@@ -53,7 +53,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('R_LocOut — Mana Oori outside delivery area screen', () => {
+describe('R_LocOut — Oorulo outside delivery area screen', () => {
   it('renders the exact prototype illustration, panel, copy and actions', () => {
     const onCheckAgain = vi.fn();
     const onNotify = vi.fn();

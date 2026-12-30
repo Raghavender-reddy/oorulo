@@ -22,8 +22,11 @@ interface PricedListing {
 
 /** Same rounding as the server: percent rounds down, an amount never goes below zero price. */
 export function unitDiscountPaise(offer: LiveOffer, pricePaise: number): number {
-  if (offer.kind === 'PERCENT_OFF') return Math.floor((pricePaise * offer.value) / 100);
-  if (offer.kind === 'AMOUNT_OFF') return Math.min(offer.value, pricePaise);
+  if (offer.kind === 'PERCENT_OFF') {
+    const pct = Math.min(Math.max(offer.value, 0), 100);
+    return Math.floor((pricePaise * pct) / 100);
+  }
+  if (offer.kind === 'AMOUNT_OFF') return Math.min(Math.max(offer.value, 0), pricePaise);
   return 0;
 }
 
@@ -56,7 +59,9 @@ export function cartDiscountPaise(subtotalPaise: number, offers: readonly LiveOf
     if (o.kind !== 'CART_PERCENT' && o.kind !== 'CART_AMOUNT') continue;
     if (subtotalPaise < o.min_cart_paise) continue;
     const d =
-      o.kind === 'CART_PERCENT' ? Math.floor((subtotalPaise * o.value) / 100) : Math.min(o.value, subtotalPaise);
+      o.kind === 'CART_PERCENT'
+        ? Math.floor((subtotalPaise * Math.min(Math.max(o.value, 0), 100)) / 100)
+        : Math.min(Math.max(o.value, 0), subtotalPaise);
     best = Math.max(best, d);
   }
   return best;

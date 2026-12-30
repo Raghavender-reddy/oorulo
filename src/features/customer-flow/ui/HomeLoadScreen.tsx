@@ -1,7 +1,7 @@
 const SKELETON_BLOCK = 'flex-none rounded-[14px] bg-[#E3EFEE]';
 
 /**
- * R_HomeLoad — Mana Oori home loading screen.
+ * R_HomeLoad — Oorulo home loading screen.
  * Shows the prototype page skeleton while the customer's home data loads.
  */
 export function HomeLoadScreen() {

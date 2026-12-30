@@ -319,7 +319,7 @@ export function InventoryWorkspacePage() {
   });
 
   if (!user || !capabilities.canAccessInventory) {
-    return <WorkspaceUnauthorized workspaceName="Mana Oori Inventory Workspace" />;
+    return <WorkspaceUnauthorized workspaceName="Oorulo Inventory Workspace" />;
   }
 
   const existingSkus = new Set(
@@ -398,7 +398,7 @@ export function InventoryWorkspacePage() {
     setTab('add');
     setWebSearchError(null);
     setWebResults([]);
-    setFeedback(`Scanned ${scan.format}: ${scan.code}. Searching Mana Oori & web databases...`);
+    setFeedback(`Scanned ${scan.format}: ${scan.code}. Searching Oorulo & web databases...`);
 
     const outcome = await lookupBarcodeAcrossSources(client, scan.code);
 
@@ -413,7 +413,7 @@ export function InventoryWorkspacePage() {
       setPackUnit(parsedPack.unit);
       setMrpInr(String((v.mrp_paise ?? 0) / 100));
       setPriceInr(String((v.selling_price_paise ?? 0) / 100));
-      setFeedback(`Loaded existing Mana Oori variant (${v.sku}). You can replenish stock below or in Stock & Levels.`);
+      setFeedback(`Loaded existing Oorulo variant (${v.sku}). You can replenish stock below or in Stock & Levels.`);
     } else if (outcome.found && outcome.draft) {
       applyExternalDraft(outcome.draft, scan.code);
     } else {
@@ -422,7 +422,7 @@ export function InventoryWorkspacePage() {
         syncAutoSku({ code: scan.code });
       }
       setFeedback(
-        `Barcode ${scan.code} not found in Mana Oori or Open Food/Beauty Facts. Use "Search Web & Load" by product name below or enter manually.`,
+        `Barcode ${scan.code} not found in Oorulo or Open Food/Beauty Facts. Use "Search Web & Load" by product name below or enter manually.`,
       );
     }
   };
@@ -467,37 +467,6 @@ export function InventoryWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['admin-ws', 'listings'] });
   };
 
-  const syncVariantStockToStorefront = async (variantId: string, nextStockQty: number) => {
-    const row = (inventoryQuery.data ?? []).find((r) => r.variant_id === variantId);
-    const product = row?.variant?.product;
-    const variant = row?.variant;
-    if (!row || !product?.id || !variant) return;
-    const catName =
-      activeCategories.find((c) => c.id === product.category_id)?.name ?? 'General';
-    const primaryImg =
-      product.images?.find((img) => img.is_primary)?.public_url ??
-      product.images?.[0]?.public_url ??
-      null;
-    const isProductLive = (product.is_active ?? true) && (variant.is_active ?? true);
-    await syncStorefrontListingRecord({
-      client,
-      productId: product.id,
-      variantId: row.variant_id,
-      title: product.name,
-      description: product.description,
-      categoryLabel: catName,
-      pricePaise: variant.selling_price_paise,
-      mrpPaise: variant.mrp_paise ?? variant.selling_price_paise,
-      unitLabel: variant.package_size,
-      imageUrl: primaryImg,
-      isAvailable: isProductLive && nextStockQty > 0,
-      stockQty: nextStockQty,
-      legacyListingId: product.legacy_listing_id,
-      townId: resolvedTownId,
-      hubId: resolvedHubId,
-    });
-  };
-
   const handleAdjust = async (
     variantId: string,
     movementType: 'INWARD' | 'REDUCTION' | 'DAMAGED' | 'EXPIRED',
@@ -523,15 +492,7 @@ export function InventoryWorkspacePage() {
       setFeedback(error.message);
       return;
     }
-    const currentRow = (inventoryQuery.data ?? []).find((r) => r.variant_id === variantId);
-    if (currentRow) {
-      const availChange =
-        movementType === 'INWARD'
-          ? Math.abs(delta)
-          : -Math.abs(delta);
-      const nextAvail = Math.max(0, currentRow.available_qty + availChange);
-      await syncVariantStockToStorefront(variantId, nextAvail);
-    }
+    // DB trigger trg_mirror_inventory_to_listing (migration 035) keeps listings.stock_qty in sync.
     setFeedback(`Stock updated (${movementType}: ${delta}).`);
     invalidateCatalogCaches();
   };
@@ -1151,10 +1112,7 @@ export function InventoryWorkspacePage() {
           .eq('id', data.id);
       }
     }
-    const currentRow = (inventoryQuery.data ?? []).find((r) => r.variant_id === variantId);
-    if (currentRow) {
-      await syncVariantStockToStorefront(variantId, Math.max(0, currentRow.available_qty + qty));
-    }
+    // DB trigger trg_mirror_inventory_to_listing (migration 035) keeps listings.stock_qty in sync.
     setFeedback(`Received ${qty} unit(s)${supplier.trim() ? ` from ${supplier.trim()}` : ''}.`);
     invalidateCatalogCaches();
     void queryClient.invalidateQueries({ queryKey: ['inventory-ws', 'movements'] });
@@ -1229,7 +1187,7 @@ export function InventoryWorkspacePage() {
   return (
     <div className="space-y-4 pb-8">
       <WorkspaceHeader
-        title="Mana Oori Inventory Workspace"
+        title="Oorulo Inventory Workspace"
         subtitle="Transaction-safe stock, barcode scanning, batches, expiry & R2 catalog images"
         badgeText="Inventory"
       />

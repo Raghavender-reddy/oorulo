@@ -6,7 +6,7 @@ export interface LocDeniedScreenProps {
 }
 
 /**
- * R_LocDenied — Mana Oori location permission denied screen.
+ * R_LocDenied — Oorulo location permission denied screen.
  * Explains that delivery-area checks need location permission and offers next steps.
  */
 export function LocDeniedScreen({

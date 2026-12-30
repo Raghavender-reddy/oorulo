@@ -118,7 +118,7 @@ export function DeliveryWorkspacePage() {
   });
 
   if (!user || !capabilities.canAccessDelivery) {
-    return <WorkspaceUnauthorized workspaceName="Mana Oori Delivery Fleet Workspace" />;
+    return <WorkspaceUnauthorized workspaceName="Oorulo Delivery Fleet Workspace" />;
   }
 
   if (!isSupervisor) {
@@ -499,19 +499,35 @@ export function DeliveryWorkspacePage() {
                         onClick={() =>
                           void (async () => {
                             const amountPaise = Math.max(0, Math.round(Number(collectionAmountInr || '0') * 100));
-                            const { data: runLegs } = await client
+                            if (collectionMethod !== 'PREPAID' && amountPaise <= 0) {
+                              setFeedback('Enter the amount collected before marking delivered.');
+                              return;
+                            }
+                            const { data: runLegs, error: legsErr } = await client
                               .from('delivery_run_fulfillments')
                               .select('fulfillment_id')
                               .eq('run_id', run.id)
                               .eq('is_active', true);
-
-                            for (const leg of (runLegs ?? []) as Array<{ fulfillment_id: string }>) {
-                              await client.rpc('confirm_delivery_collection', {
-                                p_fulfillment_id: leg.fulfillment_id,
+                            if (legsErr) {
+                              setFeedback(legsErr.message);
+                              return;
+                            }
+                            const activeLegs = (runLegs ?? []) as Array<{ fulfillment_id: string }>;
+                            const primaryLeg = activeLegs[0];
+                            if (primaryLeg) {
+                              const { error: collErr } = await client.rpc('confirm_delivery_collection', {
+                                p_fulfillment_id: primaryLeg.fulfillment_id,
                                 p_collected_method: collectionMethod,
                                 p_collected_paise: amountPaise,
-                                p_notes: collectionNotes || null,
+                                p_notes:
+                                  activeLegs.length > 1
+                                    ? `${collectionNotes ? `${collectionNotes} · ` : ''}Consolidated run (${activeLegs.length} legs)`
+                                    : collectionNotes || null,
                               });
+                              if (collErr) {
+                                setFeedback(collErr.message);
+                                return;
+                              }
                             }
                             const { error: completeErr } = await client.rpc('complete_delivery_run_atomic', {
                               p_run_id: run.id,

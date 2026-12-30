@@ -67,7 +67,7 @@ export function UiKitPage() {
   const [quantity, setQuantity] = useState(2);
   const [saved, setSaved] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [name, setName] = useState('Mana Oori');
+  const [name, setName] = useState('Oorulo');
   const [email, setEmail] = useState('');
   const [emailTouched, setEmailTouched] = useState(false);
 
@@ -121,10 +121,10 @@ export function UiKitPage() {
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-[11px] font-extrabold text-brand">
             <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-            Mana Oori shared UI
+            Oorulo shared UI
           </span>
           <h1 className="mt-2 text-2xl leading-tight font-extrabold text-ink">
-            Mana Oori Component Kit
+            Oorulo Component Kit
           </h1>
           <p className="mt-1 text-xs font-medium text-muted">
             Live interactive components and states used across every customer, partner, and staff
@@ -144,7 +144,7 @@ export function UiKitPage() {
         >
           <Header
             kind="customer"
-            title="Mana Oori"
+            title="Oorulo"
             subtitle={
               <span className="inline-flex items-center gap-1">
                 <MapPin className="h-3 w-3" aria-hidden="true" />
@@ -168,7 +168,7 @@ export function UiKitPage() {
 
           <Header
             kind="admin"
-            title="Mana Oori Admin Workspace"
+            title="Oorulo Admin Workspace"
             subtitle="Town operations & catalog"
             rightAction={
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10">
@@ -179,7 +179,7 @@ export function UiKitPage() {
 
           <Header
             kind="staff"
-            title="Mana Oori Partner Store"
+            title="Oorulo Partner Store"
             subtitle="Seller dashboard"
             statusBadge="PARTNER"
           />
@@ -187,7 +187,7 @@ export function UiKitPage() {
           <Header
             kind="screen"
             title="Cart"
-            subtitle="3 items from Mana Oori Hub"
+            subtitle="3 items from Oorulo Hub"
             onBack={() => navigate(-1)}
             rightAction={
               <span className="rounded-full bg-tint px-2.5 py-1 text-[11px] font-extrabold text-brand">
@@ -360,7 +360,7 @@ export function UiKitPage() {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="truncate text-sm font-extrabold text-ink">Mana Oori Mart</h3>
+                  <h3 className="truncate text-sm font-extrabold text-ink">Oorulo Mart</h3>
                   <Tag tone="teal">Open</Tag>
                 </div>
                 <p className="mt-0.5 text-xs font-medium text-muted">

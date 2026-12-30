@@ -29,7 +29,7 @@ export function RiderTaskDesk() {
     refetchInterval: 15_000,
     queryFn: async () => {
       const { data, error } = await client.rpc('rider_tasks');
-      if (error) return [] as RiderTask[];
+      if (error) throw error;
       return (data ?? []) as RiderTask[];
     },
   });

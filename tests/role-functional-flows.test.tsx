@@ -314,7 +314,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe('Each Mana Oori Role — Logged-In Functional Execution', () => {
+describe('Each Oorulo Role — Logged-In Functional Execution', () => {
   it('INVENTORY_MANAGER creates a product with barcode & initial stock and adjusts existing stock', async () => {
     loginAs(['INVENTORY_MANAGER']);
     renderWithQuery(<InventoryWorkspacePage />);
@@ -449,7 +449,7 @@ describe('Each Mana Oori Role — Logged-In Functional Execution', () => {
     loginAs(['CUSTOMER_SUPPORT']);
     const { unmount } = renderWithQuery(<SupportDeskPage />);
     fireEvent.click(await screen.findByText(/Missing tomato bag/i));
-    fireEvent.change(screen.getByPlaceholderText(/Reply as Mana Oori Support/i), {
+    fireEvent.change(screen.getByPlaceholderText(/Reply as Oorulo Support/i), {
       target: { value: 'Replacement dispatched' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Send/i }));

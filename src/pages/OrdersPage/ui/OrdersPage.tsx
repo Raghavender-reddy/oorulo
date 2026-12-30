@@ -379,7 +379,7 @@ export function OrdersPage() {
         .totals td{font-weight:600;border:none;padding-top:8px}
         .tag{margin-top:6px;display:inline-block;border:1px solid #4C6A6C;border-radius:4px;padding:2px 6px;font-size:9px}
       </style></head><body>
-      <h1>Mana Oori • ${escape(shopName)}</h1>
+      <h1>Oorulo • ${escape(shopName)}</h1>
       <div class="muted">Order ${escape(order.order_number)} • ${new Date(order.created_at).toLocaleString('en-IN')}</div>
       <div class="muted">${escape(order.delivery_address)} • ${escape(order.buyer_phone)}</div>
       <table><thead><tr><th>Item</th><th style="text-align:right">Amount</th></tr></thead>
@@ -390,7 +390,7 @@ export function OrdersPage() {
         <tr><td>Total</td><td style="text-align:right">${formatPaiseToInr(order.total_paise)}</td></tr>
       </table>
       <div class="tag">${escape(order.payment_method)} • ${escape(order.payment_status.replace(/_/g, ' '))}</div>
-      <p class="muted" style="margin-top:10px">Thank you for shopping local with Mana Oori.</p>
+      <p class="muted" style="margin-top:10px">Thank you for shopping local with Oorulo.</p>
       </body></html>`);
     win.document.close();
     win.focus();
@@ -448,7 +448,6 @@ export function OrdersPage() {
   const latestActiveOrder =
     orders.find((o) => o.id === trackedOrderId) ??
     orders.find((o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED') ??
-    orders[0] ??
     null;
 
   const dateLabel = (iso: string) => {
@@ -608,7 +607,7 @@ export function OrdersPage() {
           </div>
         ) : (
           orders.map((order) => {
-            const shopName = order.shop?.name ?? 'Mana Oori Hub';
+            const shopName = order.shop?.name ?? 'Oorulo Hub';
             const food = orderHasFood(order);
             const active = isActiveStatus(order.status);
             const phase = orderPhase(order.status);
@@ -867,7 +866,7 @@ export function OrdersPage() {
             <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
               <div>
                 <h3 className="text-base font-extrabold text-ink">
-                  Mana Oori · {receiptTarget.shopName}
+                  Oorulo · {receiptTarget.shopName}
                 </h3>
                 <p className="text-xs text-muted">
                   Order #{receiptTarget.order.order_number} ·{' '}
@@ -1043,7 +1042,7 @@ export function OrdersPage() {
         >
           <div className="w-full max-w-sm rounded-2xl bg-white p-5">
             <h3 className="text-base font-extrabold text-ink">
-              Rate {reviewOrder.shop?.name ?? 'Mana Oori'}
+              Rate {reviewOrder.shop?.name ?? 'Oorulo'}
             </h3>
             <div className="mt-3 flex gap-2">
               {[1, 2, 3, 4, 5].map((star) => (

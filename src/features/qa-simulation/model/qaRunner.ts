@@ -464,7 +464,7 @@ export async function runQaScenario(
           {
             id: 'shop-qa',
             townId: 'town-qa',
-            name: 'Mana Oori Mart',
+            name: 'Oorulo Mart',
             slug: 'mana-oori-mart',
             minOrderPaise: 9900,
             deliveryFeePaise: 2000,

@@ -34,7 +34,7 @@ export function CredentialsCard({
   readonly onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const text = `Mana Oori login\nPhone: ${phone}\nPassword: ${password}`;
+  const text = `Oorulo login\nPhone: ${phone}\nPassword: ${password}`;
   return (
     <div role="status" className="space-y-1.5 rounded-xl border-2 border-success/50 bg-success-bg p-3 text-xs text-ink">
       <p className="m-0 font-extrabold text-success">Account ready. Tell the person these details:</p>

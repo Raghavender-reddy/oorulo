@@ -79,7 +79,7 @@ export function SupportPage() {
     return (
       <div className="rounded-3xl border border-line bg-white p-8 text-center shadow-2xs">
         <Headphones className="mx-auto h-10 w-10 text-brand" />
-        <h1 className="mt-3 text-lg font-extrabold text-ink">Mana Oori Customer Support</h1>
+        <h1 className="mt-3 text-lg font-extrabold text-ink">Oorulo Customer Support</h1>
         <p className="mt-1 text-xs text-muted">
           Sign in to raise a support ticket or track your open order queries.
         </p>
@@ -241,7 +241,7 @@ export function SupportPage() {
                       }`}
                     >
                       <span className="block text-[10px] font-bold text-muted">
-                        {m.is_staff ? 'Mana Oori Support' : 'You'}
+                        {m.is_staff ? 'Oorulo Support' : 'You'}
                       </span>
                       {m.body}
                     </div>

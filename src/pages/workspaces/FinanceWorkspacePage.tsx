@@ -119,7 +119,7 @@ export function FinanceWorkspacePage() {
   });
 
   if (!user || !capabilities.canAccessFinance) {
-    return <WorkspaceUnauthorized workspaceName="Mana Oori Finance & Reconciliation" />;
+    return <WorkspaceUnauthorized workspaceName="Oorulo Finance & Reconciliation" />;
   }
 
   const handleRefundDecision = async (refundId: string, decision: 'APPROVED' | 'REJECTED' | 'PROCESSED') => {
@@ -168,15 +168,27 @@ export function FinanceWorkspacePage() {
 
   const handleReverseJournal = async (journal: JournalRow) => {
     setFeedback(null);
+    const { data: lines, error: linesErr } = await client
+      .from('journal_entries')
+      .select('account_code, debit_paise, credit_paise')
+      .eq('journal_id', journal.id);
+    if (linesErr || !lines || lines.length === 0) {
+      setFeedback(linesErr?.message ?? 'Could not load original journal entries to reverse.');
+      return;
+    }
+    const reversedEntries = (
+      lines as Array<{ account_code: string; debit_paise: number; credit_paise: number }>
+    ).map((entry) => ({
+      account_code: entry.account_code,
+      debit_paise: Number(entry.credit_paise ?? 0),
+      credit_paise: Number(entry.debit_paise ?? 0),
+    }));
     const { error } = await client.rpc('post_financial_journal_atomic', {
       p_description: `Reversal of ${journal.journal_number}: ${journal.description}`,
       p_reference_type: 'REVERSAL',
       p_reference_id: journal.id,
       p_reversal_of_id: journal.id,
-      p_entries: [
-        { account_code: '4010', debit_paise: 10000, credit_paise: 0 },
-        { account_code: '1010', debit_paise: 0, credit_paise: 10000 },
-      ],
+      p_entries: reversedEntries,
     });
     setFeedback(error ? error.message : `Posted reversal for ${journal.journal_number}.`);
     void queryClient.invalidateQueries({ queryKey: ['finance-ws', 'journals'] });

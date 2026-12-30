@@ -15,7 +15,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe('Mana Oori loading spinner', () => {
+describe('Oorulo loading spinner', () => {
   it('renders the prototype ring with accessible loading semantics', () => {
     render(<Spinner />);
 
@@ -43,7 +43,7 @@ describe('Mana Oori loading spinner', () => {
   });
 });
 
-describe('Mana Oori page skeletons', () => {
+describe('Oorulo page skeletons', () => {
   it('renders pulsing skeleton blocks that respect reduced motion', () => {
     render(<Skeleton className="h-4 w-20" />);
 

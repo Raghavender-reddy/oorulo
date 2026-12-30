@@ -285,7 +285,7 @@ export function TownProvider({ children }: TownProviderProps) {
       }
       const town = towns[0] ?? null;
       if (!town) {
-        setGeoErrorMessage('Mana Oori is not available in this town yet.');
+        setGeoErrorMessage('Oorulo is not available in this town yet.');
         return 'error';
       }
 

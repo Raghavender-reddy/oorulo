@@ -30,7 +30,7 @@ export interface StorefrontData {
 const FOOD_CATEGORY_RE = /(food|restaurant|biryani|tiffin|cafe|dosa|meal)/i;
 
 export function isFoodListing(listing: NearbyListing): boolean {
-  return FOOD_CATEGORY_RE.test(listing.category) || FOOD_CATEGORY_RE.test(listing.title);
+  return FOOD_CATEGORY_RE.test(listing.category);
 }
 
 /** A hub listing in the shape every customer screen already uses. */

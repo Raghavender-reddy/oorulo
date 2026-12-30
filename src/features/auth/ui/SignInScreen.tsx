@@ -47,7 +47,7 @@ export interface SignInScreenProps {
 }
 
 /**
- * R_SignIn — Mana Oori Google sign-in screen.
+ * R_SignIn — Oorulo Google sign-in screen.
  * Also used inside AuthModal so every customer sign-in surface shares one flow.
  */
 export function SignInScreen({

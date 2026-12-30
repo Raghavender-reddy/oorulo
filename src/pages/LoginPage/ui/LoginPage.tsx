@@ -3,7 +3,7 @@ import { SignInScreen } from '@/features/auth/ui/SignInScreen';
 import { WELCOME_SEEN_KEY } from '@/pages/WelcomePage/ui/WelcomePage';
 
 /**
- * R_SignIn — Mana Oori Google sign-in page.
+ * R_SignIn — Oorulo Google sign-in page.
  * Customers can sign in with Google or just browse. Staff (riders, restaurants, admins) use
  * /login?staff=1, so the staff option is not shown to customers.
  */

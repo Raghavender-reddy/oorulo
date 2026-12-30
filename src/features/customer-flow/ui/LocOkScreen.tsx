@@ -6,7 +6,7 @@ export interface LocOkScreenProps {
 }
 
 /**
- * R_LocOk — Mana Oori inside-delivery-area screen.
+ * R_LocOk — Oorulo inside-delivery-area screen.
  * Shows the illustrative hub map with the GPS-verified delivery-area confirmation.
  */
 export function LocOkScreen({ townName, radiusKm, onStartShopping }: LocOkScreenProps) {

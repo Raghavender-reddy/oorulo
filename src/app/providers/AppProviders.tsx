@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from '@/features/auth';
 import { TownProvider } from '@/features/town-discovery';
@@ -21,6 +21,14 @@ export function AppProviders({ children }: AppProvidersProps) {
         },
       }),
   );
+
+  useEffect(() => {
+    const handleSignOut = () => {
+      queryClient.clear();
+    };
+    window.addEventListener('manaoori:signout', handleSignOut);
+    return () => window.removeEventListener('manaoori:signout', handleSignOut);
+  }, [queryClient]);
 
   return (
     <ErrorBoundary>

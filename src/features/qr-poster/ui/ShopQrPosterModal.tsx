@@ -50,7 +50,7 @@ export function ShopQrPosterModal({
 
         <div className="mt-4 rounded-2xl border-4 border-brand bg-white p-6 text-center">
           <p className="text-xs font-extrabold tracking-widest text-brand uppercase">
-            Order Online • Mana Oori {townName}
+            Order Online • Oorulo {townName}
           </p>
           <h3 className="mt-2 text-2xl font-extrabold text-ink">{shopName}</h3>
           <p className="mt-1 text-xs text-muted">

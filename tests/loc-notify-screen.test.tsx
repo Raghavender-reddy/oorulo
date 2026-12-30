@@ -44,7 +44,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('R_LocNotify — Mana Oori area request saved screen', () => {
+describe('R_LocNotify — Oorulo area request saved screen', () => {
   it('renders the exact prototype layout, copy and Done action', () => {
     const onDone = vi.fn();
     const { container } = render(<LocNotifyScreen onDone={onDone} />);

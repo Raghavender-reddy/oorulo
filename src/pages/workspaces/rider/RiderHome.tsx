@@ -57,7 +57,7 @@ function mapsLink(stop: {
   }
   const query =
     stop.address.trim().toLowerCase() === 'hub'
-      ? 'Mana Oori Hub, Makthal, Telangana'
+      ? 'Oorulo Hub, Makthal, Telangana'
       : stop.address;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
@@ -190,20 +190,39 @@ export function RiderHome({ userId }: { readonly userId: string }) {
   };
 
   const confirmDelivered = async (runId: string) => {
-    setBusy(true);
     const amountPaise = Math.max(0, Math.round(Number(amount || '0') * 100));
-    const { data: legs } = await client
+    if (method !== 'PREPAID' && amountPaise <= 0) {
+      setFeedback('Enter the amount collected from the customer first.');
+      return;
+    }
+    setBusy(true);
+    const { data: legs, error: legsErr } = await client
       .from('delivery_run_fulfillments')
       .select('fulfillment_id')
       .eq('run_id', runId)
       .eq('is_active', true);
-    for (const leg of (legs ?? []) as Array<{ fulfillment_id: string }>) {
-      await client.rpc('confirm_delivery_collection', {
-        p_fulfillment_id: leg.fulfillment_id,
+    if (legsErr) {
+      setBusy(false);
+      setFeedback(legsErr.message);
+      return;
+    }
+    const activeLegs = (legs ?? []) as Array<{ fulfillment_id: string }>;
+    const primaryLeg = activeLegs[0];
+    if (primaryLeg) {
+      const { error: collErr } = await client.rpc('confirm_delivery_collection', {
+        p_fulfillment_id: primaryLeg.fulfillment_id,
         p_collected_method: method,
         p_collected_paise: amountPaise,
-        p_notes: note || null,
+        p_notes:
+          activeLegs.length > 1
+            ? `${note ? `${note} · ` : ''}Consolidated run (${activeLegs.length} legs)`
+            : note || null,
       });
+      if (collErr) {
+        setBusy(false);
+        setFeedback(collErr.message);
+        return;
+      }
     }
     const { error } = await client.rpc('complete_delivery_run_atomic', {
       p_run_id: runId,
@@ -300,7 +319,7 @@ export function RiderHome({ userId }: { readonly userId: string }) {
                         <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
                         <span>
                           {stop.address.trim().toLowerCase() === 'hub'
-                            ? 'Mana Oori Hub, Makthal, Telangana'
+                            ? 'Oorulo Hub, Makthal, Telangana'
                             : stop.address}
                         </span>
                       </p>
@@ -349,7 +368,7 @@ export function RiderHome({ userId }: { readonly userId: string }) {
                         <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
                         <span>
                           {stop.address.trim().toLowerCase() === 'hub'
-                            ? 'Mana Oori Hub, Makthal, Telangana'
+                            ? 'Oorulo Hub, Makthal, Telangana'
                             : stop.address}
                         </span>
                       </p>
@@ -388,7 +407,7 @@ export function RiderHome({ userId }: { readonly userId: string }) {
                     <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
                     <span>
                       {nextStop.address.trim().toLowerCase() === 'hub'
-                        ? 'Mana Oori Hub, Makthal, Telangana'
+                        ? 'Oorulo Hub, Makthal, Telangana'
                         : nextStop.address}
                       {hasCoords(nextStop) ? ' · GPS pin ready' : ''}
                     </span>

@@ -14,7 +14,7 @@ function markWelcomeSeen() {
 }
 
 /**
- * R_Splash — Mana Oori splash screen.
+ * R_Splash — Oorulo splash screen.
  * Brand-first, then hands over to sign-in (or the store for signed-in users).
  */
 export function WelcomePage() {
@@ -38,7 +38,7 @@ export function WelcomePage() {
     <Link
       to={destination}
       onClick={markWelcomeSeen}
-      aria-label="Open Mana Oori"
+      aria-label="Open Oorulo"
       className="flex min-h-dvh w-full flex-col items-center justify-center gap-4 bg-brand text-white"
     >
       <svg
@@ -55,7 +55,7 @@ export function WelcomePage() {
         <path d="M36 68l30-27 30 27v30H36z" fill="#006D6F" />
         <path d="M58 98V78h16v20" fill="#F5C451" />
       </svg>
-      <span className="text-[38px] leading-[normal] font-bold md:text-5xl">Mana Oori</span>
+      <span className="text-[38px] leading-[normal] font-bold md:text-5xl">Oorulo</span>
       <span className="text-[14px] leading-[normal] font-medium md:text-base">
         Grocery and food, delivered home
       </span>

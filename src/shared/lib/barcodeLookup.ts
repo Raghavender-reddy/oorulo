@@ -85,7 +85,7 @@ export async function lookupBarcodeAcrossSources(
     return { source: 'NONE', found: false, requiresReview: true, barcode: '' };
   }
 
-  // 1. Check Mana Oori internal product_barcodes directly first
+  // 1. Check Oorulo internal product_barcodes directly first
   try {
     const { data: internalMatch } = await client
       .from('product_barcodes')

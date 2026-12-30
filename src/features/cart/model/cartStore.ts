@@ -185,7 +185,12 @@ export const useCartStore = create<CartStoreState>()(
       setCheckoutKind: (kind) => set({ checkoutKind: kind }),
       clearKind: (kind) => {
         const left = get().items.filter((item) => cartKindOf(item) !== kind);
-        set({ items: left, shop: left.length === 0 ? null : get().shop });
+        set({
+          items: left,
+          shop: left.length === 0 ? null : get().shop,
+          couponCode: null,
+          couponDiscountPaise: 0,
+        });
       },
       setDrawerOpen: (open) => set({ isDrawerOpen: open }),
       applyCoupon: (code, discountPaise) =>
@@ -196,7 +201,7 @@ export const useCartStore = create<CartStoreState>()(
         const incomingService = item.serviceSlug ?? (item.listingType === 'SERVICE' ? 'home_services' : 'grocery');
         const incomingShopId = item.shopId ?? shop.id;
 
-        // Allow mixing Mana Oori Grocery Warehouse + Partner Restaurant Food in the same cart.
+        // Allow mixing Oorulo Grocery Warehouse + Partner Restaurant Food in the same cart.
         // Only prompt if adding food from a different restaurant than an existing food leg.
         // Non-food (grocery/retail/service) items must still all come from a single shop.
         if (state.items.length > 0) {
@@ -271,6 +276,7 @@ export const useCartStore = create<CartStoreState>()(
           set({
             items: filtered,
             shop: filtered.length === 0 ? null : state.shop,
+            ...(filtered.length === 0 ? { couponCode: null, couponDiscountPaise: 0 } : {}),
           });
           return;
         }
@@ -292,8 +298,15 @@ export const useCartStore = create<CartStoreState>()(
               return i;
             }
             const stockQty = patch.stockQty ?? i.stockQty;
-            const qty = i.listingType === 'PRODUCT' ? Math.min(i.qty, Math.max(1, stockQty)) : i.qty;
-            return { ...i, pricePaise: patch.pricePaise ?? i.pricePaise, stockQty, qty };
+            const qty =
+              i.listingType === 'PRODUCT' ? Math.min(i.qty, Math.max(0, stockQty)) : i.qty;
+            return {
+              ...i,
+              pricePaise: patch.pricePaise ?? i.pricePaise,
+              stockQty,
+              qty,
+              unavailable: i.listingType === 'PRODUCT' && stockQty <= 0 ? true : i.unavailable,
+            };
           }),
         });
       },
@@ -303,6 +316,7 @@ export const useCartStore = create<CartStoreState>()(
         set({
           items: filtered,
           shop: filtered.length === 0 ? null : state.shop,
+          ...(filtered.length === 0 ? { couponCode: null, couponDiscountPaise: 0 } : {}),
         });
       },
       reconcileWithListings: (listings) => {
@@ -312,11 +326,17 @@ export const useCartStore = create<CartStoreState>()(
         }
 
         const byId = new Map(listings.map((l) => [l.id, l]));
+        const shopIds = new Set(listings.map((l) => l.shop_id));
         const warnings: string[] = [];
         let changed = false;
 
         const nextItems = state.items.map((item) => {
           if (item.listingId.startsWith('template-')) {
+            return item;
+          }
+          // Skip items that belong to a different shop (e.g. partner restaurant food
+          // when rechecking against the grocery hub catalog).
+          if (item.shopId && shopIds.size > 0 && !shopIds.has(item.shopId)) {
             return item;
           }
           const live = byId.get(item.listingId);
@@ -372,7 +392,7 @@ export const useCartStore = create<CartStoreState>()(
         }
         return warnings;
       },
-      clearCart: () => set({ shop: null, items: [] }),
+      clearCart: () => set({ shop: null, items: [], couponCode: null, couponDiscountPaise: 0 }),
     }),
     {
       name: 'oorulo-cart-storage',
@@ -380,6 +400,8 @@ export const useCartStore = create<CartStoreState>()(
       partialize: (state) => ({
         shop: state.shop,
         items: state.items,
+        couponCode: state.couponCode,
+        couponDiscountPaise: state.couponDiscountPaise,
       }),
     },
   ),

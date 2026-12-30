@@ -14,9 +14,12 @@ export interface OfflineGateProps {
 export function OfflineGate({ children }: OfflineGateProps) {
   const { isOnline, recheck } = useOnlineStatus();
 
-  if (!isOnline) {
-    return <OfflineScreen onRetry={recheck} />;
-  }
-
-  return <>{children}</>;
+  return (
+    <>
+      <div className={isOnline ? undefined : 'hidden'} aria-hidden={!isOnline}>
+        {children}
+      </div>
+      {!isOnline ? <OfflineScreen onRetry={recheck} /> : null}
+    </>
+  );
 }

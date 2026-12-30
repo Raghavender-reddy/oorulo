@@ -11,7 +11,7 @@ export interface LocOutScreenProps {
 }
 
 /**
- * R_LocOut — Mana Oori outside-delivery-area screen.
+ * R_LocOut — Oorulo outside-delivery-area screen.
  * Shows the illustrative delivery illustration with retry and arrival-notice actions.
  */
 export function LocOutScreen({

@@ -52,7 +52,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('R_LocDenied — Mana Oori location permission denied screen', () => {
+describe('R_LocDenied — Oorulo location permission denied screen', () => {
   it('renders the exact prototype layout, copy and actions', () => {
     const onOpenSettings = vi.fn();
     const onTryAgain = vi.fn();

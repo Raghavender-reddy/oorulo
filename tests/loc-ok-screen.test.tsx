@@ -53,7 +53,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('R_LocOk — Mana Oori inside delivery area screen', () => {
+describe('R_LocOk — Oorulo inside delivery area screen', () => {
   it('renders the exact prototype map, bottom panel, copy and Start shopping action', () => {
     const onStartShopping = vi.fn();
     render(<LocOkScreen townName="Makthal" onStartShopping={onStartShopping} />);

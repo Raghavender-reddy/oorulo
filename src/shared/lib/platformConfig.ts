@@ -124,9 +124,9 @@ export function isWithinServiceHoursIst(
     timeZone: 'Asia/Kolkata',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
+    hourCycle: 'h23',
   });
-  const currentHm = formatter.format(now);
+  const currentHm = formatter.format(now).replace(/^24:/, '00:');
   return currentHm >= config.serviceStartIst && currentHm <= config.serviceEndIst;
 }
 

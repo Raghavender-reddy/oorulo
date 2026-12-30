@@ -118,7 +118,7 @@ export function ProfilePage() {
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-cta/15 text-cta">
             <User className="h-7 w-7" aria-hidden="true" />
           </span>
-          <h1 className="mt-3 text-lg font-extrabold text-ink">Sign in to Mana Oori</h1>
+          <h1 className="mt-3 text-lg font-extrabold text-ink">Sign in to Oorulo</h1>
           <p className="mt-1 text-xs text-muted">
             Save delivery addresses, track orders live, and reorder your favourites.
           </p>
@@ -140,7 +140,7 @@ export function ProfilePage() {
               </div>
               <div className="min-w-0 flex-1">
                 <h1 className="truncate text-base font-extrabold text-ink">
-                  {profile?.full_name ?? 'Mana Oori Member'}
+                  {profile?.full_name ?? 'Oorulo Member'}
                 </h1>
                 <p className="truncate text-xs text-muted">
                   {user.email} {profile?.phone ? `• ${profile.phone}` : ''}
@@ -355,11 +355,11 @@ export function ProfilePage() {
           <section className="rounded-3xl border border-line bg-cta/8 p-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-extrabold text-ink">Mana Oori Rewards</h2>
+                <h2 className="text-sm font-extrabold text-ink">Oorulo Rewards</h2>
                 <p className="text-[11px] text-muted">
                   {pointsPer100
-                    ? `${pointsPer100} point${pointsPer100 === 1 ? '' : 's'} per ₹100 delivered • 1 point = ₹1 off your next order`
-                    : 'Earn points on every delivered order and use them at checkout.'}
+                    ? `${pointsPer100} point${pointsPer100 === 1 ? '' : 's'} per ₹100 delivered`
+                    : 'Earn points on every delivered order.'}
                 </p>
               </div>
               <span className="rounded-full bg-white px-3 py-1 text-sm font-extrabold text-brand">
@@ -367,8 +367,7 @@ export function ProfilePage() {
               </span>
             </div>
             <p className="mt-2 text-[10px] text-muted">
-              Points are credited automatically when an order is delivered, and can be redeemed at
-              checkout.
+              Points are credited automatically when an order is delivered. Redemption coming soon.
             </p>
           </section>
 
@@ -415,7 +414,7 @@ export function ProfilePage() {
         <div className="flex items-center justify-between border-b border-line bg-white px-4 py-3">
           <div>
             <p className="text-xs font-extrabold text-ink">App Language</p>
-            <p className="text-[11px] text-muted">Choose your preferred display language</p>
+            <p className="text-[11px] text-muted">English active · Telugu &amp; Hindi coming soon</p>
           </div>
           <select
             aria-label="App Language"
@@ -429,11 +428,9 @@ export function ProfilePage() {
                 // ignore storage errors
               }
               setProfileMsg(
-                next === 'te'
-                  ? 'Language preference saved (Telugu).'
-                  : next === 'hi'
-                    ? 'Language preference saved (Hindi).'
-                    : 'Language preference saved (English).',
+                next === 'en'
+                  ? 'Language set to English.'
+                  : 'Preference saved. Full translations are coming soon; showing English for now.',
               );
             }}
             className="rounded-xl border border-line bg-tint px-2.5 py-1.5 text-xs font-bold text-ink"
@@ -496,7 +493,7 @@ export function ProfilePage() {
         />
         <KitListRow
           icon={<HelpCircle className="h-5 w-5" aria-hidden="true" />}
-          label="About Mana Oori"
+          label="About Oorulo"
           subtitle="Local groceries & restaurant food"
           onClick={() => navigate('/welcome')}
         />

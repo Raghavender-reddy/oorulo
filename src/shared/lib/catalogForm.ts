@@ -492,15 +492,7 @@ export async function goLiveCatalogProduct(
   });
 
   if (rpcErr) {
-    // Fallback when INVENTORY_MANAGER / town admin hits pre-022 SECURITY DEFINER check
-    // while RLS on public.products allows direct activation.
-    const { error: directErr } = await client
-      .from('products')
-      .update({ is_active: true })
-      .eq('id', productId);
-    if (directErr) {
-      return { ok: false, error: directErr.message || rpcErr.message };
-    }
+    return { ok: false, error: rpcErr.message || 'Could not publish product.' };
   }
 
   const hasStock = availableQty === null || availableQty === undefined || availableQty > 0;

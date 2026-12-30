@@ -237,8 +237,11 @@ export function HomeScreen({ town }: { readonly town: Town }) {
                 key={banner.id}
                 type="button"
                 onClick={() => {
-                  if (banner.link_url?.startsWith('/')) navigate(banner.link_url);
-                  else if (banner.link_url) window.open(banner.link_url, '_blank', 'noopener');
+                  if (banner.link_url?.startsWith('/') && !banner.link_url.startsWith('//')) {
+                    navigate(banner.link_url);
+                  } else if (banner.link_url && /^https?:\/\//i.test(banner.link_url)) {
+                    window.open(banner.link_url, '_blank', 'noopener,noreferrer');
+                  }
                 }}
                 className="relative h-[134px] w-[310px] shrink-0 overflow-hidden rounded-[24px] bg-gold text-left transition hover:shadow-md md:h-[168px] md:w-full"
               >
@@ -300,7 +303,7 @@ export function HomeScreen({ town }: { readonly town: Town }) {
             {hasFood && foodOn ? (
               <button
                 type="button"
-                onClick={() => navigate(`${base}?view=restaurants`)}
+                onClick={() => navigate(`${base}?view=food`)}
                 className="flex h-[134px] w-[310px] shrink-0 snap-start items-center justify-between rounded-[24px] bg-food p-4 text-left text-white transition hover:shadow-md md:h-[156px] md:w-full md:p-5"
               >
                 <span>

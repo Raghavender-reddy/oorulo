@@ -65,7 +65,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('R_SignIn — Mana Oori Google sign-in', () => {
+describe('R_SignIn — Oorulo Google sign-in', () => {
   it('renders the prototype layout, copy and support pills', () => {
     renderLogin();
 
@@ -230,7 +230,7 @@ describe('R_SignIn — Mana Oori Google sign-in', () => {
     const { unmount } = render(<AuthModal />);
 
     expect(
-      screen.getByRole('dialog', { name: 'Sign in to Mana Oori' }),
+      screen.getByRole('dialog', { name: 'Sign in to Oorulo' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Continue with Google' }),

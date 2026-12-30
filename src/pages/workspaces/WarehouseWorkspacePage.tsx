@@ -150,7 +150,7 @@ export function WarehouseWorkspacePage() {
   });
 
   if (!user || !capabilities.canAccessWarehouse) {
-    return <WorkspaceUnauthorized workspaceName="Mana Oori Warehouse Operations" />;
+    return <WorkspaceUnauthorized workspaceName="Oorulo Warehouse Operations" />;
   }
 
   const transitionTask = async (taskId: string, nextStatus: PickTaskRow['status']) => {
@@ -509,10 +509,26 @@ export function WarehouseWorkspacePage() {
         onDetected={(scan) => {
           const targetId = scannerTaskId;
           setScannerTaskId(null);
-          if (targetId) {
+          if (!targetId) return;
+          void (async () => {
+            const { data: match, error: lookupErr } = await client
+              .from('product_barcodes')
+              .select('variant_id')
+              .eq('barcode', scan.code.trim())
+              .maybeSingle();
+            if (lookupErr || !match?.variant_id) {
+              setFeedback(`Barcode ${scan.code} is not linked to any item in this pick task.`);
+              return;
+            }
+            const taskItems = (pickItemsQuery.data ?? []).filter((pi) => pi.pick_task_id === targetId);
+            const belongs = taskItems.some((pi) => pi.variant_id === match.variant_id);
+            if (!belongs) {
+              setFeedback(`Barcode ${scan.code} does not belong to this order's pick task.`);
+              return;
+            }
             setFeedback(`Verified barcode ${scan.code}.`);
             void transitionTask(targetId, 'VERIFIED');
-          }
+          })();
         }}
       />
     </div>

@@ -90,7 +90,7 @@ export function OrderStatusScreen({
   })();
 
   const total = formatPaiseToInr(order?.total_paise ?? 0);
-  const shopName = order?.shop?.name ?? 'Mana Oori Hub';
+  const shopName = order?.shop?.name ?? 'Oorulo Hub';
   const hasFood = (order?.items ?? []).some((i) => i.listing_type === 'SERVICE');
 
   useEffect(() => {
@@ -445,7 +445,7 @@ function TrackingState({
       {hasFood ? (
         <div className="rounded-2xl border border-food-bg bg-food-bg/40 p-3">
           <p className="text-[11px] font-extrabold text-food">Food is being prepared</p>
-          <p className="mt-0.5 text-[11px] text-muted">Mana Oori Kitchen</p>
+          <p className="mt-0.5 text-[11px] text-muted">Oorulo Kitchen</p>
         </div>
       ) : null}
 

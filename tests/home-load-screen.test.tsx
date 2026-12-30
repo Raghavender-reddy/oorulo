@@ -118,7 +118,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('R_HomeLoad — Mana Oori home loading screen', () => {
+describe('R_HomeLoad — Oorulo home loading screen', () => {
   it('renders the exact prototype skeleton layout without visible copy or actions', () => {
     const { container } = render(<HomeLoadScreen />);
 
@@ -220,7 +220,7 @@ describe('R_HomeLoad — Mana Oori home loading screen', () => {
     );
 
     expect(screen.getByRole('status', { name: 'Loading home' })).toBeInTheDocument();
-    expect(screen.queryByText('Mana Oori')).not.toBeInTheDocument();
+    expect(screen.queryByText('Oorulo')).not.toBeInTheDocument();
 
     storefrontState.current = {
       ...storefrontState.current,
@@ -238,7 +238,7 @@ describe('R_HomeLoad — Mana Oori home loading screen', () => {
     expect(
       screen.queryByRole('status', { name: 'Loading home' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText('Mana Oori')).toBeInTheDocument();
+    expect(screen.getByText('Oorulo')).toBeInTheDocument();
   });
 
   it('shows R_HomeLoad from the store-home route while auth or towns load', () => {

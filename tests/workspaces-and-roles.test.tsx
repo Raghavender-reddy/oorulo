@@ -110,17 +110,17 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('Mana Oori Screens — Role-Based Access & Functionality', () => {
+describe('Oorulo Screens — Role-Based Access & Functionality', () => {
   it('blocks standard CUSTOMER from all 6 staff workspaces', () => {
     setRole(['CUSTOMER']);
 
     const workspaces = [
-      { ui: <AdminWorkspacePage />, title: 'Mana Oori Admin Workspace' },
-      { ui: <InventoryWorkspacePage />, title: 'Mana Oori Inventory Workspace' },
-      { ui: <WarehouseWorkspacePage />, title: 'Mana Oori Warehouse Operations' },
-      { ui: <DeliveryWorkspacePage />, title: 'Mana Oori Delivery Fleet Workspace' },
-      { ui: <SupportDeskPage />, title: 'Mana Oori Customer Support Desk' },
-      { ui: <FinanceWorkspacePage />, title: 'Mana Oori Finance & Reconciliation' },
+      { ui: <AdminWorkspacePage />, title: 'Oorulo Admin Workspace' },
+      { ui: <InventoryWorkspacePage />, title: 'Oorulo Inventory Workspace' },
+      { ui: <WarehouseWorkspacePage />, title: 'Oorulo Warehouse Operations' },
+      { ui: <DeliveryWorkspacePage />, title: 'Oorulo Delivery Fleet Workspace' },
+      { ui: <SupportDeskPage />, title: 'Oorulo Customer Support Desk' },
+      { ui: <FinanceWorkspacePage />, title: 'Oorulo Finance & Reconciliation' },
     ];
 
     for (const ws of workspaces) {
@@ -224,7 +224,7 @@ describe('Mana Oori Screens — Role-Based Access & Functionality', () => {
     cleanup();
 
     renderWithProviders(<LegalPage />);
-    expect(screen.getByText(/Mana Oori Terms & Privacy/i)).toBeInTheDocument();
+    expect(screen.getByText(/Oorulo Terms & Privacy/i)).toBeInTheDocument();
   });
 
   it('supports manual barcode entry in BarcodeScannerModal', () => {
@@ -252,7 +252,7 @@ describe('Mana Oori Screens — Role-Based Access & Functionality', () => {
       {
         id: 'template-mana-oori',
         townId: 't-1',
-        name: 'Mana Oori Mart',
+        name: 'Oorulo Mart',
         slug: 'mana-oori-mart',
         minOrderPaise: 9900,
         deliveryFeePaise: 0,

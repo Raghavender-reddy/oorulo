@@ -41,9 +41,9 @@ describe('R_Splash — WelcomePage', () => {
   it('renders the exact splash copy, logo, loading spinner and sign-in link', () => {
     renderSplash();
 
-    const link = screen.getByRole('link', { name: 'Open Mana Oori' });
+    const link = screen.getByRole('link', { name: 'Open Oorulo' });
     expect(link).toHaveAttribute('href', '/location');
-    expect(screen.getByText('Mana Oori')).toBeInTheDocument();
+    expect(screen.getByText('Oorulo')).toBeInTheDocument();
     expect(screen.getByText('Grocery and food, delivered home')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Loading' })).toBeInTheDocument();
     expect(screen.queryByText('Tap to continue')).not.toBeInTheDocument();
@@ -53,7 +53,7 @@ describe('R_Splash — WelcomePage', () => {
   it('remembers the visit and opens sign-in when tapped', () => {
     renderSplash();
 
-    fireEvent.click(screen.getByRole('link', { name: 'Open Mana Oori' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Open Oorulo' }));
 
     expect(sessionStorage.getItem(WELCOME_SEEN_KEY)).toBe('1');
     expect(screen.getByText('Sign in screen')).toBeInTheDocument();
@@ -63,7 +63,7 @@ describe('R_Splash — WelcomePage', () => {
     authState.user = { id: 'u-1', email: 'name@example.com' };
     renderSplash();
 
-    const link = screen.getByRole('link', { name: 'Open Mana Oori' });
+    const link = screen.getByRole('link', { name: 'Open Oorulo' });
     expect(link).toHaveAttribute('href', '/home');
 
     fireEvent.click(link);
@@ -93,7 +93,7 @@ describe('R_Splash — WelcomePage', () => {
       vi.advanceTimersByTime(5000);
     });
 
-    expect(screen.getByText('Mana Oori')).toBeInTheDocument();
+    expect(screen.getByText('Oorulo')).toBeInTheDocument();
     expect(screen.queryByText('Sign in screen')).not.toBeInTheDocument();
   });
 });

@@ -4,7 +4,7 @@ export interface LocAskScreenProps {
 }
 
 /**
- * R_LocAsk — Mana Oori location permission prompt.
+ * R_LocAsk — Oorulo location permission prompt.
  * Shows the illustrative delivery-area map with the bottom permission sheet.
  */
 export function LocAskScreen({ onAllow, onDeny }: LocAskScreenProps) {

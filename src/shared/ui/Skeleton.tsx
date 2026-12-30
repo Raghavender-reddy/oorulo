@@ -5,7 +5,7 @@ export interface SkeletonProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * Base Mana Oori skeleton block. Uses a quiet pulse and respects reduced-motion.
+ * Base Oorulo skeleton block. Uses a quiet pulse and respects reduced-motion.
  */
 export function Skeleton({ className = '', ...props }: SkeletonProps) {
   return (

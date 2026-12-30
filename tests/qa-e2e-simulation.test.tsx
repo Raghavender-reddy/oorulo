@@ -210,7 +210,7 @@ function renderWrapped(ui: React.ReactElement) {
   );
 }
 
-describe('Mana Oori Automated QA, Geo Accuracy & Cross-Role Wiring', () => {
+describe('Oorulo Automated QA, Geo Accuracy & Cross-Role Wiring', () => {
   beforeEach(() => {
     rpcCalls.length = 0;
     tableOps.length = 0;

@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   public override componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('[Mana Oori ErrorBoundary]', error, info.componentStack);
+    console.error('[Oorulo ErrorBoundary]', error, info.componentStack);
   }
 
   private readonly handleReload = () => {
@@ -47,7 +47,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-cta px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              Reload Mana Oori
+              Reload Oorulo
             </button>
           </div>
         </div>

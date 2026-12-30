@@ -3,7 +3,7 @@ export interface LocNotifyScreenProps {
 }
 
 /**
- * R_LocNotify — Mana Oori area request saved screen.
+ * R_LocNotify — Oorulo area request saved screen.
  * Confirms that the customer will be notified when delivery reaches their area.
  */
 export function LocNotifyScreen({ onDone }: LocNotifyScreenProps) {

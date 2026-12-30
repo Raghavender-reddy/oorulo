@@ -5,7 +5,7 @@ export interface ManaOoriLogoProps {
 }
 
 /**
- * Brand logo mark for Mana Oori:
+ * Brand logo mark for Oorulo:
  * teal grocery cart topped with a home roof & gold map pin inside the basket.
  */
 export function ManaOoriLogo({
@@ -67,7 +67,7 @@ export function ManaOoriLogo({
             compact ? 'text-base' : 'text-2xl'
           }`}
         >
-          Mana Oori
+          Oorulo
         </span>
         {showTagline ? (
           <span
