@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { isAndroidWebView, isNativeApp, nativeBridgeSummary } from '@/shared/lib/nativeApp';
+import { isAndroidWebView, isNativeApp } from '@/shared/lib/nativeApp';
 import { formatPaiseToInr } from '@/shared/lib/format';
 import { formatServiceHoursRange, usePlatformConfig } from '@/shared/lib/platformConfig';
 import { Spinner } from '@/shared/ui/Spinner';
@@ -194,7 +194,6 @@ export function SignInScreen({
             Continue with Google
           </button>
         ) : null}
-        <BuildTag />
 
         <div className="my-4 flex items-center gap-3 text-[12px] font-bold text-muted">
           <span className="h-px flex-1 bg-line" />
@@ -411,16 +410,6 @@ function SheetShell({
         {children}
       </div>
     </div>
-  );
-}
-
-/** Tiny line that shows which build is running and whether it is inside the Android app. */
-function BuildTag() {
-  const mode = isNativeApp() ? 'app' : isAndroidWebView() ? 'app, no bridge' : 'web';
-  return (
-    <span className="mt-1 block text-center text-[10px] text-muted">
-      {`Build ${typeof __BUILD_ID__ === 'string' ? __BUILD_ID__.slice(-6) : 'dev'} - ${mode}${isAndroidWebView() ? ` (${nativeBridgeSummary()})` : ''}`}
-    </span>
   );
 }
 
