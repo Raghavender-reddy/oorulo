@@ -18,7 +18,7 @@ interface PushPlugin {
     vibration?: boolean;
   }) => Promise<void>;
   addListener: (
-    event: 'registration' | 'registrationError' | 'pushNotificationActionPerformed',
+    event: 'registration' | 'registrationError' | 'pushNotificationReceived' | 'pushNotificationActionPerformed',
     cb: (data: never) => void,
   ) => Promise<PluginHandle>;
 }
@@ -48,6 +48,7 @@ function pushPlugin(): PushPlugin | null {
 export async function registerNativePush(
   saveToken: (token: string) => Promise<void>,
   openLink: (url: string) => void,
+  showInApp?: (title: string, body: string) => void,
 ): Promise<() => void> {
   const push = pushPlugin();
   if (!push) return () => undefined;
@@ -60,6 +61,12 @@ export async function registerNativePush(
     );
     handles.push(
       await push.addListener('registrationError', (() => undefined) as (data: never) => void),
+    );
+    // Android does not draw a system notification while the app is open, so show it inside the app.
+    handles.push(
+      await push.addListener('pushNotificationReceived', ((data: { title?: string; body?: string }) => {
+        if (data?.title) showInApp?.(data.title, data.body ?? '');
+      }) as (data: never) => void),
     );
     handles.push(
       await push.addListener('pushNotificationActionPerformed', ((data: {

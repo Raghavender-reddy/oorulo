@@ -22,6 +22,7 @@ import {
   openInSystemBrowser,
 } from '@/shared/lib/nativeApp';
 import { registerNativePush } from '@/shared/lib/nativePush';
+import { useToastStore } from '@/shared/ui/toastStore';
 import { getSupabaseClient, isSupabaseConfigured } from '@/shared/lib/supabase';
 
 export type WorkspaceMode =
@@ -433,6 +434,9 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       },
       (url) => {
         window.location.assign(url);
+      },
+      (title, body) => {
+        useToastStore.getState().pushToast(body ? `${title}: ${body}` : title, 'success');
       },
     ).then((remove) => {
       if (cancelled) {
