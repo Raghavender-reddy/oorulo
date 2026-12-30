@@ -122,27 +122,29 @@ async function sendToApps(
     return 0;
   }
   let sent = 0;
-  for (const t of tokens) {
-    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        message: {
-          token: t.token,
-          notification: { title, body },
-          data: { url, tag },
-          android: { priority: 'HIGH', notification: { channel_id: 'orders', tag, sound: 'default' } },
-        },
-      }),
-    });
-    if (res.ok) {
-      sent += 1;
-    } else {
-      const text = await res.text();
-      errors.push(`fcm-${res.status}`);
-      if (res.status === 404 || text.includes('UNREGISTERED')) await admin.from('push_tokens').delete().eq('id', t.id);
-    }
-  }
+  await Promise.all(
+    tokens.map(async (t) => {
+      const res = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: {
+            token: t.token,
+            notification: { title, body },
+            data: { url, tag },
+            android: { priority: 'HIGH', notification: { channel_id: 'orders', tag, sound: 'default' } },
+          },
+        }),
+      });
+      if (res.ok) {
+        sent += 1;
+      } else {
+        const text = await res.text();
+        errors.push(`fcm-${res.status}`);
+        if (res.status === 404 || text.includes('UNREGISTERED')) await admin.from('push_tokens').delete().eq('id', t.id);
+      }
+    }),
+  );
   return sent;
 }
 
@@ -180,24 +182,26 @@ Deno.serve(async (req) => {
   );
 
   const { data: subs } = await admin.from('push_subscriptions').select('id, endpoint, p256dh, auth').eq('user_id', user_id);
-  const url = type === 'DELIVERY_UPDATE' || type === 'DELIVERY' ? '/delivery' : '/orders';
+  const url = type === 'DELIVERY_UPDATE' || type === 'DELIVERY' ? '/delivery' : type === 'PROMO' ? '/' : '/orders';
   const payload = JSON.stringify({ title, body, url, tag: reference_id ?? type ?? 'mana-oori' });
 
   let sent = 0;
   const errors: string[] = [];
-  for (const s of subs ?? []) {
-    try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
-        TTL: 3600,
-        urgency: 'high',
-      });
-      sent += 1;
-    } catch (e) {
-      const code = (e as { statusCode?: number }).statusCode;
-      errors.push(String(code ?? (e as Error).message));
-      if (code === 404 || code === 410) await admin.from('push_subscriptions').delete().eq('id', s.id);
-    }
-  }
+  await Promise.all(
+    (subs ?? []).map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
+          TTL: 3600,
+          urgency: 'high',
+        });
+        sent += 1;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        errors.push(String(code ?? (e as Error).message));
+        if (code === 404 || code === 410) await admin.from('push_subscriptions').delete().eq('id', s.id);
+      }
+    }),
+  );
   const appSent = await sendToApps(admin, user_id, title, body ?? '', url, String(reference_id ?? type ?? 'mana-oori'), errors);
   return new Response(JSON.stringify({ sent, appSent, errors }), { headers: { ...cors, 'Content-Type': 'application/json' } });
 });

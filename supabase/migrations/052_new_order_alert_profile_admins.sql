@@ -14,7 +14,7 @@ BEGIN
     UNION
     SELECT p.id
     FROM public.profiles p
-    WHERE p.role IN ('SUPER_ADMIN', 'ADMIN', 'OPERATIONS_MANAGER')
+    WHERE p.role::text IN ('SUPER_ADMIN', 'ADMIN', 'OPERATIONS_MANAGER')
   LOOP
     PERFORM public.enqueue_notification(
       r.user_id, 'New order received',

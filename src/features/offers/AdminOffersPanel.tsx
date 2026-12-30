@@ -3,6 +3,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { storageProvider } from '@/shared/config/container';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { confirmDialog } from '@/shared/ui/ConfirmDialog';
+import { BroadcastAlertCard } from './BroadcastAlertCard';
 import { conflictTitle, offerSummary, type OfferKind } from './offerMath';
 
 interface OfferRow {
@@ -332,6 +333,7 @@ export function AdminOffersPanel({ townId }: { readonly townId: string | null })
 
   return (
     <section aria-label="Offers" className="space-y-3 text-xs">
+      <BroadcastAlertCard />
       {message ? (
         <p role="status" className="m-0 rounded-xl border border-success/40 bg-success-bg px-3 py-2 font-bold text-success">{message}</p>
       ) : null}
