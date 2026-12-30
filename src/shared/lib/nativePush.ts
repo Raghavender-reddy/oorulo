@@ -28,6 +28,25 @@ interface CapacitorGlobal {
   registerPlugin?: <T>(name: string) => T;
 }
 
+interface LocalPlugin {
+  requestPermissions: () => Promise<{ display: string }>;
+  schedule: (o: {
+    notifications: { id: number; title: string; body: string; channelId: string; extra?: Record<string, string> }[];
+  }) => Promise<unknown>;
+  addListener: (event: 'localNotificationActionPerformed', cb: (data: never) => void) => Promise<PluginHandle>;
+}
+
+function localPlugin(): LocalPlugin | null {
+  const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
+  try {
+    const ready = cap?.Plugins?.LocalNotifications;
+    if (ready) return ready as LocalPlugin;
+    return cap?.registerPlugin ? cap.registerPlugin<LocalPlugin>('LocalNotifications') : null;
+  } catch {
+    return null;
+  }
+}
+
 function pushPlugin(): PushPlugin | null {
   if (typeof window === 'undefined') return null;
   const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
@@ -65,9 +84,41 @@ export async function registerNativePush(
     // Android does not draw a system notification while the app is open, so show it inside the app.
     handles.push(
       await push.addListener('pushNotificationReceived', ((data: { title?: string; body?: string }) => {
-        if (data?.title) showInApp?.(data.title, data.body ?? '');
+        const d = data as { title?: string; body?: string; data?: { url?: string } };
+        if (!d?.title) return;
+        const local = localPlugin();
+        if (!local) {
+          showInApp?.(d.title, d.body ?? '');
+          return;
+        }
+        // Draw a real system notification even though the app is open.
+        local
+          .schedule({
+            notifications: [
+              {
+                id: Math.floor(Date.now() % 2000000000),
+                title: d.title,
+                body: d.body ?? '',
+                channelId: 'orders',
+                extra: { url: d.data?.url ?? '/' },
+              },
+            ],
+          })
+          .catch(() => showInApp?.(d.title ?? '', d.body ?? ''));
       }) as (data: never) => void),
     );
+    const local = localPlugin();
+    if (local) {
+      handles.push(
+        await local.addListener('localNotificationActionPerformed', ((data: {
+          notification?: { extra?: { url?: string } };
+        }) => {
+          const url = data?.notification?.extra?.url;
+          if (url && url.startsWith('/')) openLink(url);
+        }) as (data: never) => void),
+      );
+      await local.requestPermissions().catch(() => undefined);
+    }
     handles.push(
       await push.addListener('pushNotificationActionPerformed', ((data: {
         notification?: { data?: { url?: string } };
