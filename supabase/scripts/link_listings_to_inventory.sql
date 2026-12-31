@@ -33,7 +33,7 @@ BEGIN
 
   -- 2. one variant each
   INSERT INTO public.product_variants (product_id, sku, variant_name, unit_of_measure, package_size, mrp_paise, selling_price_paise, tax_bps, is_active)
-  SELECT p.id, 'SEED-' || upper(substr(l.id::text, 1, 8)), l.unit_label, 'unit', l.unit_label,
+  SELECT p.id, 'SEED-' || upper(replace(l.id::text, '-', '')), l.unit_label, 'unit', l.unit_label,
          COALESCE(l.mrp_paise, l.price_paise), l.price_paise, 0, true
     FROM public.products p
     JOIN public.listings l ON l.id = p.legacy_listing_id
