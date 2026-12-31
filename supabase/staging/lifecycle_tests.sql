@@ -212,7 +212,7 @@ DECLARE
   town uuid; hub uuid; cust uuid; adm uuid; rider_u uuid; partner uuid; wh uuid;
   l2 uuid; v2 uuid; lat float8 := 16.5011; lng float8 := 77.5133;
   r jsonb; oid uuid; fid uuid; run uuid; st text; pay text; n int;
-  cc text; ca text; cr text; phys0 int; res0 int; res1 int; v_status text;
+  tot bigint; cc text; ca text; cr text; phys0 int; res0 int; res1 int; v_status text;
 BEGIN
   SELECT id INTO town FROM public.towns WHERE slug='makthal';
   SELECT id INTO hub FROM public.shops WHERE is_hub AND town_id=town;
@@ -233,6 +233,7 @@ BEGIN
   RESET ROLE;
   oid := (r->>'id')::uuid;
   SELECT id INTO fid FROM public.order_fulfillments WHERE order_id=oid LIMIT 1;
+  SELECT total_paise INTO tot FROM public.orders WHERE id=oid;
   PERFORM pg_temp.rec('rider: order has a fulfillment leg', fid IS NOT NULL);
 
   -- cannot hand a PENDING order to a rider
@@ -274,7 +275,7 @@ BEGIN
   -- the customer must not be able to confirm their own delivery and mark it paid
   BEGIN
     PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
-    PERFORM public.confirm_delivery_collection(fid, 'COD_CASH', 100, 'self');
+    PERFORM public.confirm_delivery_collection(fid, 'COD_CASH', tot, 'self');
     RESET ROLE;
     SELECT payment_status::text INTO pay FROM public.orders WHERE id=oid;
     PERFORM pg_temp.rec('security: customer cannot confirm own delivery or payment', false, 'allowed, payment='||pay);
@@ -291,7 +292,7 @@ BEGIN
 
   BEGIN
     PERFORM set_config('request.jwt.claims', cr, true); SET LOCAL ROLE authenticated;
-    PERFORM public.confirm_delivery_collection(fid, 'COD_CASH', 27000, 'collected');
+    PERFORM public.confirm_delivery_collection(fid, 'COD_CASH', tot, 'collected');
     RESET ROLE;
     SELECT status::text, payment_status::text INTO st, pay FROM public.orders WHERE id=oid;
     PERFORM pg_temp.rec('rider: delivery with COD collection marks order DELIVERED and PAID', st='DELIVERED' AND pay='PAID', st||' / '||pay);
@@ -299,7 +300,7 @@ BEGIN
 
   BEGIN
     PERFORM set_config('request.jwt.claims', cr, true); SET LOCAL ROLE authenticated;
-    PERFORM public.confirm_delivery_collection(fid, 'COD_CASH', 27000, 'again');
+    PERFORM public.confirm_delivery_collection(fid, 'COD_CASH', tot, 'again');
     RESET ROLE; PERFORM pg_temp.rec('rider: payment cannot be recorded twice', false, 'accepted');
   EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('rider: payment cannot be recorded twice', true, SQLERRM); END;
 
