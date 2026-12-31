@@ -31,15 +31,11 @@ jobs:
             echo "skip=1" >> "$GITHUB_ENV"
             exit 0
           fi
-          # Safe diagnostics: never prints the password.
-          u="$STAGING_DB_URL"
-          scheme="${u%%://*}"
-          rest="${u#*://}"
-          creds="${rest%%@*}"
-          user="${creds%%:*}"
-          hostpart="${rest#*@}"
-          echo "length=${#u} scheme=$scheme user=$user host=${hostpart%%/*}"
-          case "$u" in *"["*|*"]"*) echo "::warning::value still contains square brackets" ;; esac
+          # Shape check only. Nothing from the value is ever printed (the repo is public, so logs are public).
+          case "$STAGING_DB_URL" in
+            postgresql://*|postgres://*) echo "Value looks like a connection string." ;;
+            *) echo "::error::STAGING_DB_URL is not a full postgresql:// connection string (paste the whole Session pooler URI)."; exit 1 ;;
+          esac
           case "$STAGING_DB_URL" in
             *"$PROD_REF"*) echo "::error::STAGING_DB_URL points at production. Refusing."; exit 1 ;;
             *"$STAGING_REF"*) echo "Staging project confirmed." ;;
