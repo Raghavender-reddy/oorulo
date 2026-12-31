@@ -282,6 +282,13 @@ BEGIN
 
   SELECT physical_qty, reserved_qty INTO phys0, res0 FROM public.inventory WHERE warehouse_id=wh AND variant_id=(SELECT pv.id FROM public.product_variants pv JOIN public.products p ON p.id=pv.product_id WHERE p.legacy_listing_id=l2);
 
+  -- wrong amount must be refused (rider cannot under-report cash)
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cr, true); SET LOCAL ROLE authenticated;
+    PERFORM public.confirm_delivery_collection(fid, 'COD_CASH', 100, 'short');
+    RESET ROLE; PERFORM pg_temp.rec('rider: collected amount must match order total', false, 'accepted');
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('rider: collected amount must match order total', true, SQLERRM); END;
+
   BEGIN
     PERFORM set_config('request.jwt.claims', cr, true); SET LOCAL ROLE authenticated;
     PERFORM public.confirm_delivery_collection(fid, 'COD_CASH', 27000, 'collected');
@@ -289,6 +296,12 @@ BEGIN
     SELECT status::text, payment_status::text INTO st, pay FROM public.orders WHERE id=oid;
     PERFORM pg_temp.rec('rider: delivery with COD collection marks order DELIVERED and PAID', st='DELIVERED' AND pay='PAID', st||' / '||pay);
   EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('rider: delivery with COD collection marks order DELIVERED and PAID', false, SQLERRM); END;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cr, true); SET LOCAL ROLE authenticated;
+    PERFORM public.confirm_delivery_collection(fid, 'COD_CASH', 27000, 'again');
+    RESET ROLE; PERFORM pg_temp.rec('rider: payment cannot be recorded twice', false, 'accepted');
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('rider: payment cannot be recorded twice', true, SQLERRM); END;
 
   SELECT reserved_qty INTO res1 FROM public.inventory WHERE warehouse_id=wh AND variant_id=(SELECT pv.id FROM public.product_variants pv JOIN public.products p ON p.id=pv.product_id WHERE p.legacy_listing_id=l2);
   PERFORM pg_temp.rec('rider: stock consumed when delivered through the rider path', res1 = res0 - 8, format('reserved %s->%s', res0, res1));
