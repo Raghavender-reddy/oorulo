@@ -12,6 +12,10 @@ BEGIN
   UPDATE auth.users SET encrypted_password = crypt(gen_random_uuid()::text, gen_salt('bf'))
    WHERE email = 'hub.makthal@oorulo.local';
 
+  -- auth.users survives the schema reset, so clear earlier test users first
+  DELETE FROM auth.users WHERE phone IN ('9000000101','9000000102','9000000103','919000000101','919000000102','919000000103')
+     OR email LIKE '900000010%@%' OR email LIKE '91900000010%@%';
+
   v_cust  := public.create_phone_user('9000000101', 'Test Customer', gen_random_uuid()::text);
   v_adm   := public.create_phone_user('9000000102', 'Test Admin',    gen_random_uuid()::text);
   v_rider := public.create_phone_user('9000000103', 'Test Rider',    gen_random_uuid()::text);
