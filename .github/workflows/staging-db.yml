@@ -31,6 +31,15 @@ jobs:
             echo "skip=1" >> "$GITHUB_ENV"
             exit 0
           fi
+          # Safe diagnostics: never prints the password.
+          u="$STAGING_DB_URL"
+          scheme="${u%%://*}"
+          rest="${u#*://}"
+          creds="${rest%%@*}"
+          user="${creds%%:*}"
+          hostpart="${rest#*@}"
+          echo "length=${#u} scheme=$scheme user=$user host=${hostpart%%/*}"
+          case "$u" in *"["*|*"]"*) echo "::warning::value still contains square brackets" ;; esac
           case "$STAGING_DB_URL" in
             *"$PROD_REF"*) echo "::error::STAGING_DB_URL points at production. Refusing."; exit 1 ;;
             *"$STAGING_REF"*) echo "Staging project confirmed." ;;
