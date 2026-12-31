@@ -77,7 +77,7 @@ BEGIN
     PERFORM public.transition_order_status(oid2, 'CONFIRMED', 'self confirm');
     RESET ROLE;
     PERFORM pg_temp.rec('security: customer cannot confirm own order', false, 'it was allowed');
-  EXCEPTION WHEN OTHERS THEN
+  EXCEPTION WHEN assert_failure OR others THEN
     RESET ROLE;
     PERFORM pg_temp.rec('security: customer cannot confirm own order', true, SQLERRM);
   END;
@@ -95,7 +95,7 @@ BEGIN
     RESET ROLE;
     SELECT status::text INTO st FROM public.orders WHERE id=oid2;
     PERFORM pg_temp.rec('rule: customer cannot cancel after confirmation', st <> 'CANCELLED', st);
-  EXCEPTION WHEN OTHERS THEN
+  EXCEPTION WHEN assert_failure OR others THEN
     RESET ROLE;
     PERFORM pg_temp.rec('rule: customer cannot cancel after confirmation', true, SQLERRM);
   END;
@@ -109,7 +109,7 @@ BEGIN
     RESET ROLE;
     SELECT status::text INTO st FROM public.orders WHERE id=oid2;
     PERFORM pg_temp.rec('flow: PENDING to DELIVERED through every step', st='DELIVERED', st);
-  EXCEPTION WHEN OTHERS THEN
+  EXCEPTION WHEN assert_failure OR others THEN
     RESET ROLE;
     PERFORM pg_temp.rec('flow: PENDING to DELIVERED through every step', false, SQLERRM);
   END;
@@ -123,72 +123,72 @@ BEGIN
     PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',
       jsonb_build_array(jsonb_build_object('listing_id', l1, 'qty', 10, 'service_slug', 'food')),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
     RESET ROLE; PERFORM pg_temp.rec('rule: food item cannot ride in a grocery order', false, 'accepted');
-  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('rule: food item cannot ride in a grocery order', true, SQLERRM); END;
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('rule: food item cannot ride in a grocery order', true, SQLERRM); END;
 
   BEGIN
     PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
     PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',
       jsonb_build_array(jsonb_build_object('listing_id', l1, 'qty', 1)),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
     RESET ROLE; PERFORM pg_temp.rec('rule: below Rs 200 minimum is refused', false, 'accepted');
-  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('rule: below Rs 200 minimum is refused', true, SQLERRM); END;
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('rule: below Rs 200 minimum is refused', true, SQLERRM); END;
 
   BEGIN
     PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
     PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',
       jsonb_build_array(jsonb_build_object('listing_id', l1, 'qty', 0)),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
     RESET ROLE; PERFORM pg_temp.rec('rule: zero quantity is refused', false, 'accepted');
-  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('rule: zero quantity is refused', true, SQLERRM); END;
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('rule: zero quantity is refused', true, SQLERRM); END;
 
   BEGIN
     PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
     PERFORM public.create_order_v5(town,'COD',lat,lng,20,17.9,78.9,'far away','9000000101',items,NULL,NULL,NULL,NULL,'Mom','9000000000',gen_random_uuid());
     RESET ROLE; PERFORM pg_temp.rec('rule: drop point outside delivery area is refused', false, 'accepted');
-  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('rule: drop point outside delivery area is refused', true, SQLERRM); END;
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('rule: drop point outside delivery area is refused', true, SQLERRM); END;
 
   BEGIN
     PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
     PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',
       jsonb_build_array(jsonb_build_object('listing_id', l1, 'qty', 100000)),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
     RESET ROLE; PERFORM pg_temp.rec('rule: ordering more than the stock is refused', false, 'accepted');
-  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('rule: ordering more than the stock is refused', true, SQLERRM); END;
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('rule: ordering more than the stock is refused', true, SQLERRM); END;
 
   -- 6. Permissions
   BEGIN
     PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
     PERFORM public.reserve_stock_atomic(wh, v1, 1, oid);
     RESET ROLE; PERFORM pg_temp.rec('security: customer cannot reserve stock directly', false, 'allowed');
-  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot reserve stock directly', true, SQLERRM); END;
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot reserve stock directly', true, SQLERRM); END;
 
   BEGIN
     PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
     PERFORM public.enqueue_notification(adm, 'fake', 'fake', 'PROMO', NULL::text);
     RESET ROLE; PERFORM pg_temp.rec('security: customer cannot inject notifications', false, 'allowed');
-  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot inject notifications', true, SQLERRM); END;
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot inject notifications', true, SQLERRM); END;
 
   BEGIN
     SET LOCAL ROLE anon;
     PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',items,NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
     RESET ROLE; PERFORM pg_temp.rec('security: guest cannot place an order', false, 'allowed');
-  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('security: guest cannot place an order', true, SQLERRM); END;
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: guest cannot place an order', true, SQLERRM); END;
 
   BEGIN
     PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
     UPDATE public.profiles SET role = 'SELLER' WHERE id = cust;
     GET DIAGNOSTICS n = ROW_COUNT;
     RESET ROLE; PERFORM pg_temp.rec('security: customer cannot change own role', false, 'rows='||n);
-  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot change own role', true, SQLERRM); END;
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot change own role', true, SQLERRM); END;
 
   BEGIN
     PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
     PERFORM public.write_off_expired_stock(wh);
     RESET ROLE; PERFORM pg_temp.rec('security: customer cannot write off stock', false, 'allowed');
-  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot write off stock', true, SQLERRM); END;
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot write off stock', true, SQLERRM); END;
 
   BEGIN
     PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
     PERFORM public.create_phone_user('9000000999', 'Squatter', 'password123');
     RESET ROLE; PERFORM pg_temp.rec('security: customer cannot create accounts for other numbers', false, 'allowed');
-  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot create accounts for other numbers', true, SQLERRM); END;
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot create accounts for other numbers', true, SQLERRM); END;
 END $$;
 
 SELECT n, CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS result, name, left(detail, 110) AS detail FROM results ORDER BY n;
