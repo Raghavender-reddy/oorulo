@@ -206,6 +206,94 @@ BEGIN
   EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot delete an order', true, SQLERRM); END;
 END $$;
 
+-- Rider and payment-collection flow
+DO $$
+DECLARE
+  town uuid; hub uuid; cust uuid; adm uuid; rider_u uuid; partner uuid; wh uuid;
+  l2 uuid; v2 uuid; lat float8 := 16.5011; lng float8 := 77.5133;
+  r jsonb; oid uuid; fid uuid; run uuid; st text; pay text; n int;
+  cc text; ca text; cr text; phys0 int; res0 int; res1 int; v_status text;
+BEGIN
+  SELECT id INTO town FROM public.towns WHERE slug='makthal';
+  SELECT id INTO hub FROM public.shops WHERE is_hub AND town_id=town;
+  SELECT id INTO wh FROM public.warehouses WHERE town_id=town LIMIT 1;
+  SELECT id INTO cust FROM public.profiles WHERE phone='9000000101';
+  SELECT id INTO adm FROM public.profiles WHERE phone='9000000102';
+  SELECT id INTO rider_u FROM public.profiles WHERE phone='9000000103';
+  SELECT id INTO partner FROM public.delivery_partners WHERE user_id=rider_u;
+  SELECT id INTO l2 FROM public.listings WHERE shop_id=hub AND title='Onion' LIMIT 1;
+  cc := json_build_object('sub',cust,'role','authenticated')::text;
+  ca := json_build_object('sub',adm,'role','authenticated')::text;
+  cr := json_build_object('sub',rider_u,'role','authenticated')::text;
+  PERFORM pg_temp.rec('rider setup: test rider has a delivery partner record', partner IS NOT NULL);
+
+  PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+  r := public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'Test address','9000000101',
+        jsonb_build_array(jsonb_build_object('listing_id', l2, 'qty', 8)),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+  RESET ROLE;
+  oid := (r->>'id')::uuid;
+  SELECT id INTO fid FROM public.order_fulfillments WHERE order_id=oid LIMIT 1;
+  PERFORM pg_temp.rec('rider: order has a fulfillment leg', fid IS NOT NULL);
+
+  -- cannot hand a PENDING order to a rider
+  BEGIN
+    PERFORM set_config('request.jwt.claims', ca, true); SET LOCAL ROLE authenticated;
+    PERFORM public.admin_assign_rider(oid, partner);
+    RESET ROLE; PERFORM pg_temp.rec('rider: cannot assign a rider to a PENDING order', false, 'allowed');
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('rider: cannot assign a rider to a PENDING order', true, SQLERRM); END;
+
+  PERFORM set_config('request.jwt.claims', ca, true); SET LOCAL ROLE authenticated;
+  PERFORM public.transition_order_status(oid, 'CONFIRMED', 'ok');
+  RESET ROLE;
+
+  -- customer cannot assign riders
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+    PERFORM public.admin_assign_rider(oid, partner);
+    RESET ROLE; PERFORM pg_temp.rec('security: customer cannot assign a rider', false, 'allowed');
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot assign a rider', true, SQLERRM); END;
+
+  PERFORM set_config('request.jwt.claims', ca, true); SET LOCAL ROLE authenticated;
+  run := public.admin_assign_rider(oid, partner);
+  RESET ROLE;
+  PERFORM pg_temp.rec('rider: admin assigns a rider and a run is created', run IS NOT NULL);
+
+  -- someone else cannot drive this run
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+    PERFORM public.rider_picked_up(run);
+    RESET ROLE; PERFORM pg_temp.rec('security: another user cannot mark pickup on this run', false, 'allowed');
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: another user cannot mark pickup on this run', true, SQLERRM); END;
+
+  PERFORM set_config('request.jwt.claims', cr, true); SET LOCAL ROLE authenticated;
+  PERFORM public.rider_picked_up(run);
+  RESET ROLE;
+  SELECT status::text INTO st FROM public.delivery_runs WHERE id=run;
+  PERFORM pg_temp.rec('rider: pickup moves run to IN_TRANSIT', st='IN_TRANSIT', st);
+
+  -- the customer must not be able to confirm their own delivery and mark it paid
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+    PERFORM public.confirm_delivery_collection(fid, 'COD_CASH', 100, 'self');
+    RESET ROLE;
+    SELECT payment_status::text INTO pay FROM public.orders WHERE id=oid;
+    PERFORM pg_temp.rec('security: customer cannot confirm own delivery or payment', false, 'allowed, payment='||pay);
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot confirm own delivery or payment', true, SQLERRM); END;
+
+  SELECT physical_qty, reserved_qty INTO phys0, res0 FROM public.inventory WHERE warehouse_id=wh AND variant_id=(SELECT pv.id FROM public.product_variants pv JOIN public.products p ON p.id=pv.product_id WHERE p.legacy_listing_id=l2);
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cr, true); SET LOCAL ROLE authenticated;
+    PERFORM public.confirm_delivery_collection(fid, 'COD_CASH', 27000, 'collected');
+    RESET ROLE;
+    SELECT status::text, payment_status::text INTO st, pay FROM public.orders WHERE id=oid;
+    PERFORM pg_temp.rec('rider: delivery with COD collection marks order DELIVERED and PAID', st='DELIVERED' AND pay='PAID', st||' / '||pay);
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('rider: delivery with COD collection marks order DELIVERED and PAID', false, SQLERRM); END;
+
+  SELECT reserved_qty INTO res1 FROM public.inventory WHERE warehouse_id=wh AND variant_id=(SELECT pv.id FROM public.product_variants pv JOIN public.products p ON p.id=pv.product_id WHERE p.legacy_listing_id=l2);
+  PERFORM pg_temp.rec('rider: stock consumed when delivered through the rider path', res1 = res0 - 8, format('reserved %s->%s', res0, res1));
+END $$;
+
 SELECT n, CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS result, name, left(detail, 110) AS detail FROM results ORDER BY n;
 
 DO $$
