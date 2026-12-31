@@ -1,0 +1,201 @@
+-- STAGING ONLY. Order lifecycle and permission checks. Each check is recorded; the file fails at the end if any failed.
+CREATE TEMP TABLE results (n serial, name text, ok boolean, detail text);
+GRANT ALL ON results TO PUBLIC;
+GRANT USAGE, SELECT ON SEQUENCE results_n_seq TO PUBLIC;
+
+CREATE OR REPLACE FUNCTION pg_temp.rec(p_name text, p_ok boolean, p_detail text DEFAULT '') RETURNS void
+LANGUAGE sql AS $$ INSERT INTO results(name, ok, detail) VALUES (p_name, p_ok, p_detail) $$;
+
+DO $$
+DECLARE
+  town uuid; hub uuid; cust uuid; adm uuid; wh uuid;
+  l1 uuid; l2 uuid; v1 uuid; v2 uuid;
+  lat float8 := 16.5011; lng float8 := 77.5133;
+  items jsonb; r jsonb; r2 jsonb; oid uuid; oid2 uuid; idem uuid := gen_random_uuid();
+  phys0 int; res0 int; phys1 int; res1 int; st text; n int; msg text;
+  claims_c text; claims_a text;
+BEGIN
+  SELECT id INTO town FROM public.towns WHERE slug='makthal';
+  SELECT id INTO hub FROM public.shops WHERE is_hub AND town_id=town;
+  SELECT id INTO wh FROM public.warehouses WHERE town_id=town LIMIT 1;
+  SELECT id INTO cust FROM public.profiles WHERE phone='9000000101';
+  SELECT id INTO adm  FROM public.profiles WHERE phone='9000000102';
+  claims_c := json_build_object('sub',cust,'role','authenticated')::text;
+  claims_a := json_build_object('sub',adm,'role','authenticated')::text;
+
+  SELECT id INTO l1 FROM public.listings WHERE shop_id=hub AND title='Tomato' LIMIT 1;
+  SELECT id INTO l2 FROM public.listings WHERE shop_id=hub AND title='Onion' LIMIT 1;
+  SELECT pv.id INTO v1 FROM public.product_variants pv JOIN public.products p ON p.id=pv.product_id WHERE p.legacy_listing_id=l1;
+  SELECT pv.id INTO v2 FROM public.product_variants pv JOIN public.products p ON p.id=pv.product_id WHERE p.legacy_listing_id=l2;
+  PERFORM pg_temp.rec('setup: seeded listings, variants, stock exist', l1 IS NOT NULL AND v1 IS NOT NULL AND v2 IS NOT NULL);
+  SELECT physical_qty, reserved_qty INTO phys0, res0 FROM public.inventory WHERE warehouse_id=wh AND variant_id=v1;
+
+  -- 1. Place an order as the customer (10 x Tomato 25.00 = 250.00 + 20.00 delivery)
+  items := jsonb_build_array(jsonb_build_object('listing_id', l1, 'qty', 10));
+  PERFORM set_config('request.jwt.claims', claims_c, true);
+  SET LOCAL ROLE authenticated;
+  r := public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'Test address','9000000101',items,NULL,NULL,NULL,NULL,NULL,NULL,idem);
+  RESET ROLE;
+  oid := (r->>'id')::uuid;
+  PERFORM pg_temp.rec('order: total is subtotal plus flat 20 delivery', (r->>'total_paise')::bigint = 27000, r::text);
+  SELECT physical_qty, reserved_qty INTO phys1, res1 FROM public.inventory WHERE warehouse_id=wh AND variant_id=v1;
+  PERFORM pg_temp.rec('order: stock reserved once', res1 = res0 + 10 AND phys1 = phys0, format('reserved %s->%s physical %s->%s', res0, res1, phys0, phys1));
+
+  -- 2. Same idempotency key must not create a second order
+  PERFORM set_config('request.jwt.claims', claims_c, true);
+  SET LOCAL ROLE authenticated;
+  r2 := public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'Test address','9000000101',items,NULL,NULL,NULL,NULL,NULL,NULL,idem);
+  RESET ROLE;
+  SELECT count(*) INTO n FROM public.orders WHERE buyer_id=cust AND idempotency_key=idem;
+  PERFORM pg_temp.rec('idempotency: repeat returns same order, no second reservation', (r2->>'id')::uuid = oid AND n = 1
+    AND (SELECT reserved_qty FROM public.inventory WHERE warehouse_id=wh AND variant_id=v1) = res0 + 10, r2::text);
+
+  -- 3. Customer cancels while PENDING: stock must go back exactly once
+  PERFORM set_config('request.jwt.claims', claims_c, true);
+  SET LOCAL ROLE authenticated;
+  PERFORM public.customer_cancel_order(oid, 'test cancel');
+  RESET ROLE;
+  SELECT status::text INTO st FROM public.orders WHERE id=oid;
+  SELECT physical_qty, reserved_qty INTO phys1, res1 FROM public.inventory WHERE warehouse_id=wh AND variant_id=v1;
+  PERFORM pg_temp.rec('cancel: order is CANCELLED', st='CANCELLED', st);
+  PERFORM pg_temp.rec('cancel: stock restored exactly once', res1 = res0 AND phys1 = phys0, format('reserved %s (want %s) physical %s (want %s)', res1, res0, phys1, phys0));
+
+  -- 4. Full happy path: customer orders, admin confirms, prepares, sends, delivers
+  PERFORM set_config('request.jwt.claims', claims_c, true);
+  SET LOCAL ROLE authenticated;
+  r := public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'Test address','9000000101',
+        jsonb_build_array(jsonb_build_object('listing_id', l2, 'qty', 8)),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+  RESET ROLE;
+  oid2 := (r->>'id')::uuid;
+  SELECT physical_qty, reserved_qty INTO phys0, res0 FROM public.inventory WHERE warehouse_id=wh AND variant_id=v2;
+  PERFORM pg_temp.rec('flow: second order created and onion stock reserved', res0 >= 8, format('reserved %s', res0));
+
+  -- customer cannot confirm their own order
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_c, true);
+    SET LOCAL ROLE authenticated;
+    PERFORM public.transition_order_status(oid2, 'CONFIRMED', 'self confirm');
+    RESET ROLE;
+    PERFORM pg_temp.rec('security: customer cannot confirm own order', false, 'it was allowed');
+  EXCEPTION WHEN OTHERS THEN
+    RESET ROLE;
+    PERFORM pg_temp.rec('security: customer cannot confirm own order', true, SQLERRM);
+  END;
+
+  PERFORM set_config('request.jwt.claims', claims_a, true);
+  SET LOCAL ROLE authenticated;
+  PERFORM public.transition_order_status(oid2, 'CONFIRMED', 'ok');
+  RESET ROLE;
+
+  -- after confirmation the customer can no longer cancel
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_c, true);
+    SET LOCAL ROLE authenticated;
+    PERFORM public.customer_cancel_order(oid2, 'too late');
+    RESET ROLE;
+    SELECT status::text INTO st FROM public.orders WHERE id=oid2;
+    PERFORM pg_temp.rec('rule: customer cannot cancel after confirmation', st <> 'CANCELLED', st);
+  EXCEPTION WHEN OTHERS THEN
+    RESET ROLE;
+    PERFORM pg_temp.rec('rule: customer cannot cancel after confirmation', true, SQLERRM);
+  END;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_a, true);
+    SET LOCAL ROLE authenticated;
+    PERFORM public.transition_order_status(oid2, 'PREPARING', 'packing');
+    PERFORM public.transition_order_status(oid2, 'OUT_FOR_DELIVERY', 'on the way');
+    PERFORM public.transition_order_status(oid2, 'DELIVERED', 'done');
+    RESET ROLE;
+    SELECT status::text INTO st FROM public.orders WHERE id=oid2;
+    PERFORM pg_temp.rec('flow: PENDING to DELIVERED through every step', st='DELIVERED', st);
+  EXCEPTION WHEN OTHERS THEN
+    RESET ROLE;
+    PERFORM pg_temp.rec('flow: PENDING to DELIVERED through every step', false, SQLERRM);
+  END;
+  SELECT physical_qty, reserved_qty INTO phys1, res1 FROM public.inventory WHERE warehouse_id=wh AND variant_id=v2;
+  PERFORM pg_temp.rec('flow: delivered stock leaves the shelf and is not left reserved', res1 = res0 - 8 AND phys1 = phys0 - 8,
+    format('reserved %s->%s physical %s->%s (want reserved %s physical %s)', res0, res1, phys0, phys1, res0-8, phys0-8));
+
+  -- 5. Rules the server must enforce
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
+    PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',
+      jsonb_build_array(jsonb_build_object('listing_id', l1, 'qty', 10, 'service_slug', 'food')),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+    RESET ROLE; PERFORM pg_temp.rec('rule: food item cannot ride in a grocery order', false, 'accepted');
+  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('rule: food item cannot ride in a grocery order', true, SQLERRM); END;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
+    PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',
+      jsonb_build_array(jsonb_build_object('listing_id', l1, 'qty', 1)),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+    RESET ROLE; PERFORM pg_temp.rec('rule: below Rs 200 minimum is refused', false, 'accepted');
+  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('rule: below Rs 200 minimum is refused', true, SQLERRM); END;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
+    PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',
+      jsonb_build_array(jsonb_build_object('listing_id', l1, 'qty', 0)),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+    RESET ROLE; PERFORM pg_temp.rec('rule: zero quantity is refused', false, 'accepted');
+  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('rule: zero quantity is refused', true, SQLERRM); END;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
+    PERFORM public.create_order_v5(town,'COD',lat,lng,20,17.9,78.9,'far away','9000000101',items,NULL,NULL,NULL,NULL,'Mom','9000000000',gen_random_uuid());
+    RESET ROLE; PERFORM pg_temp.rec('rule: drop point outside delivery area is refused', false, 'accepted');
+  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('rule: drop point outside delivery area is refused', true, SQLERRM); END;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
+    PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',
+      jsonb_build_array(jsonb_build_object('listing_id', l1, 'qty', 100000)),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+    RESET ROLE; PERFORM pg_temp.rec('rule: ordering more than the stock is refused', false, 'accepted');
+  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('rule: ordering more than the stock is refused', true, SQLERRM); END;
+
+  -- 6. Permissions
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
+    PERFORM public.reserve_stock_atomic(wh, v1, 1, oid);
+    RESET ROLE; PERFORM pg_temp.rec('security: customer cannot reserve stock directly', false, 'allowed');
+  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot reserve stock directly', true, SQLERRM); END;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
+    PERFORM public.enqueue_notification(adm, 'fake', 'fake', 'PROMO', NULL::text);
+    RESET ROLE; PERFORM pg_temp.rec('security: customer cannot inject notifications', false, 'allowed');
+  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot inject notifications', true, SQLERRM); END;
+
+  BEGIN
+    SET LOCAL ROLE anon;
+    PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',items,NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+    RESET ROLE; PERFORM pg_temp.rec('security: guest cannot place an order', false, 'allowed');
+  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('security: guest cannot place an order', true, SQLERRM); END;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
+    UPDATE public.profiles SET role = 'SELLER' WHERE id = cust;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RESET ROLE; PERFORM pg_temp.rec('security: customer cannot change own role', false, 'rows='||n);
+  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot change own role', true, SQLERRM); END;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
+    PERFORM public.write_off_expired_stock(wh);
+    RESET ROLE; PERFORM pg_temp.rec('security: customer cannot write off stock', false, 'allowed');
+  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot write off stock', true, SQLERRM); END;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
+    PERFORM public.create_phone_user('9000000999', 'Squatter', 'password123');
+    RESET ROLE; PERFORM pg_temp.rec('security: customer cannot create accounts for other numbers', false, 'allowed');
+  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot create accounts for other numbers', true, SQLERRM); END;
+END $$;
+
+SELECT n, CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS result, name, left(detail, 110) AS detail FROM results ORDER BY n;
+
+DO $$
+DECLARE bad int;
+BEGIN
+  SELECT count(*) INTO bad FROM results WHERE NOT ok;
+  IF bad > 0 THEN RAISE EXCEPTION '% lifecycle checks failed', bad; END IF;
+END $$;
