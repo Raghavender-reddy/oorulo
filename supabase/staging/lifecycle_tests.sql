@@ -189,6 +189,21 @@ BEGIN
     PERFORM public.create_phone_user('9000000999', 'Squatter', 'password123');
     RESET ROLE; PERFORM pg_temp.rec('security: customer cannot create accounts for other numbers', false, 'allowed');
   EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot create accounts for other numbers', true, SQLERRM); END;
+
+  -- 7. Customers must not edit orders directly (payment, totals, status, delete)
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
+    UPDATE public.orders SET payment_status='PAID', total_paise=100 WHERE id=oid2;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RESET ROLE; PERFORM pg_temp.rec('security: customer cannot mark own order paid or change total', n = 0, 'rows='||n);
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot mark own order paid or change total', true, SQLERRM); END;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', claims_c, true); SET LOCAL ROLE authenticated;
+    DELETE FROM public.orders WHERE id=oid2;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RESET ROLE; PERFORM pg_temp.rec('security: customer cannot delete an order', n = 0, 'rows='||n);
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot delete an order', true, SQLERRM); END;
 END $$;
 
 SELECT n, CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS result, name, left(detail, 110) AS detail FROM results ORDER BY n;
