@@ -78,6 +78,14 @@ BEGIN
     IF v_shops <> 1 THEN
       RAISE EXCEPTION 'Order food from one restaurant at a time' USING ERRCODE = 'P0003';
     END IF;
+    IF EXISTS (
+      SELECT 1 FROM jsonb_array_elements(p_items) i
+      JOIN public.listings l ON l.id = (i->>'listing_id')::uuid
+      JOIN public.shops s ON s.id = l.shop_id
+      WHERE s.is_hub = true
+    ) THEN
+      RAISE EXCEPTION 'This item is not a restaurant dish' USING ERRCODE = 'P0003';
+    END IF;
   END IF;
 
   v_result := public.create_order_v4(
