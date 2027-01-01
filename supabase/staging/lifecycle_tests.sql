@@ -393,6 +393,91 @@ BEGIN
   EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('switch: switching back on allows orders again', false, SQLERRM); END;
 END $$;
 
+-- Restaurant owner and rider flow for a food order
+DO $$
+DECLARE
+  town uuid; cust uuid; adm uuid; own1 uuid; own2 uuid; rider_u uuid; partner uuid; lf1 uuid;
+  cc text; ca text; c1 text; c2 text; cr text; r jsonb; oid uuid; oid2 uuid; fid uuid; fid2 uuid; run uuid; tot bigint;
+  st text; pay text; lat float8 := 16.5011; lng float8 := 77.5133;
+BEGIN
+  SELECT id INTO town FROM public.towns WHERE slug='makthal';
+  SELECT id INTO cust FROM public.profiles WHERE phone='9000000101';
+  SELECT id INTO adm FROM public.profiles WHERE phone='9000000102';
+  SELECT id INTO rider_u FROM public.profiles WHERE phone='9000000103';
+  SELECT id INTO own1 FROM public.profiles WHERE phone='9000000104';
+  SELECT id INTO own2 FROM public.profiles WHERE phone='9000000105';
+  SELECT id INTO partner FROM public.delivery_partners WHERE user_id=rider_u;
+  SELECT id INTO lf1 FROM public.listings WHERE title='Test Chicken Biryani';
+  cc := json_build_object('sub',cust,'role','authenticated')::text;
+  ca := json_build_object('sub',adm,'role','authenticated')::text;
+  c1 := json_build_object('sub',own1,'role','authenticated')::text;
+  c2 := json_build_object('sub',own2,'role','authenticated')::text;
+  cr := json_build_object('sub',rider_u,'role','authenticated')::text;
+
+  PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+  r := public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'Test address','9000000101',
+    jsonb_build_array(jsonb_build_object('listing_id', lf1, 'qty', 1, 'service_slug', 'food')),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+  RESET ROLE;
+  oid := (r->>'id')::uuid; tot := (r->>'total_paise')::bigint;
+  SELECT id INTO fid FROM public.order_fulfillments WHERE order_id=oid;
+
+  -- people who do not own the restaurant cannot touch the leg
+  BEGIN
+    PERFORM set_config('request.jwt.claims', c2, true); SET LOCAL ROLE authenticated;
+    PERFORM public.transition_fulfillment_leg(fid, 'CONFIRMED', NULL);
+    RESET ROLE; PERFORM pg_temp.rec('security: another restaurant cannot accept this order', false, 'allowed');
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: another restaurant cannot accept this order', true, SQLERRM); END;
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+    PERFORM public.transition_fulfillment_leg(fid, 'CONFIRMED', NULL);
+    RESET ROLE; PERFORM pg_temp.rec('security: customer cannot accept their own restaurant order', false, 'allowed');
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot accept their own restaurant order', true, SQLERRM); END;
+
+  -- owner walks the kitchen steps
+  BEGIN
+    PERFORM set_config('request.jwt.claims', c1, true); SET LOCAL ROLE authenticated;
+    PERFORM public.transition_fulfillment_leg(fid, 'CONFIRMED', NULL);
+    PERFORM public.transition_fulfillment_leg(fid, 'PREPARING', NULL);
+    PERFORM public.transition_fulfillment_leg(fid, 'READY_FOR_PICKUP', NULL);
+    RESET ROLE;
+    SELECT status::text INTO st FROM public.orders WHERE id=oid;
+    PERFORM pg_temp.rec('food: owner accepts, prepares, marks ready; order shows PREPARING', st='PREPARING', st);
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('food: owner accepts, prepares, marks ready; order shows PREPARING', false, SQLERRM); END;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', c1, true); SET LOCAL ROLE authenticated;
+    PERFORM public.transition_fulfillment_leg(fid, 'DELIVERED', NULL);
+    RESET ROLE; PERFORM pg_temp.rec('security: restaurant owner cannot mark own order delivered', false, 'allowed');
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: restaurant owner cannot mark own order delivered', true, SQLERRM); END;
+
+  -- admin hands the ready food to a rider, rider delivers and collects cash
+  PERFORM set_config('request.jwt.claims', ca, true); SET LOCAL ROLE authenticated;
+  run := public.assign_delivery_run_atomic(partner, ARRAY[fid], 'SEPARATE');
+  RESET ROLE;
+  PERFORM pg_temp.rec('food: admin assigns a rider to the ready restaurant leg', run IS NOT NULL);
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cr, true); SET LOCAL ROLE authenticated;
+    PERFORM public.rider_picked_up(run);
+    PERFORM public.confirm_delivery_collection(fid, 'COD_CASH', tot, 'collected');
+    RESET ROLE;
+    SELECT status::text, payment_status::text INTO st, pay FROM public.orders WHERE id=oid;
+    PERFORM pg_temp.rec('food: rider delivers and collects; order DELIVERED and PAID', st='DELIVERED' AND pay='PAID', st||' / '||pay);
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('food: rider delivers and collects; order DELIVERED and PAID', false, SQLERRM); END;
+
+  -- a restaurant that rejects the order must not leave the customer waiting forever
+  PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+  r := public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'Test address','9000000101',
+    jsonb_build_array(jsonb_build_object('listing_id', lf1, 'qty', 1, 'service_slug', 'food')),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+  RESET ROLE;
+  oid2 := (r->>'id')::uuid;
+  SELECT id INTO fid2 FROM public.order_fulfillments WHERE order_id=oid2;
+  PERFORM set_config('request.jwt.claims', c1, true); SET LOCAL ROLE authenticated;
+  PERFORM public.transition_fulfillment_leg(fid2, 'REJECTED', 'closed today');
+  RESET ROLE;
+  SELECT status::text INTO st FROM public.orders WHERE id=oid2;
+  PERFORM pg_temp.rec('food: restaurant rejection cancels the customer order', st='CANCELLED', st);
+END $$;
+
 SELECT n, CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS result, name, left(detail, 110) AS detail FROM results ORDER BY n;
 
 DO $$
