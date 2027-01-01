@@ -356,6 +356,43 @@ BEGIN
   EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('food: two restaurants in one order is refused', true, SQLERRM); END;
 END $$;
 
+-- Admin on/off switches must be enforced by the server
+DO $$
+DECLARE town uuid; hub uuid; cust uuid; lf1 uuid; lg uuid; cc text; lat float8 := 16.5011; lng float8 := 77.5133; ok boolean;
+BEGIN
+  SELECT id INTO town FROM public.towns WHERE slug='makthal';
+  SELECT id INTO hub FROM public.shops WHERE is_hub AND town_id=town;
+  SELECT id INTO cust FROM public.profiles WHERE phone='9000000101';
+  SELECT id INTO lf1 FROM public.listings WHERE title='Test Chicken Biryani';
+  SELECT id INTO lg FROM public.listings WHERE shop_id=hub AND title='Tomato' LIMIT 1;
+  cc := json_build_object('sub',cust,'role','authenticated')::text;
+
+  UPDATE public.services SET is_enabled_globally=false WHERE slug='food';
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+    PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',
+      jsonb_build_array(jsonb_build_object('listing_id', lf1, 'qty', 1, 'service_slug', 'food')),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+    RESET ROLE; PERFORM pg_temp.rec('switch: disabled restaurants service refuses food orders', false, 'accepted');
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('switch: disabled restaurants service refuses food orders', true, SQLERRM); END;
+  UPDATE public.services SET is_enabled_globally=true WHERE slug='food';
+
+  UPDATE public.service_configs SET is_enabled=false WHERE town_id=town AND service_id=(SELECT id FROM public.services WHERE slug='grocery');
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+    PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',
+      jsonb_build_array(jsonb_build_object('listing_id', lg, 'qty', 10)),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+    RESET ROLE; PERFORM pg_temp.rec('switch: grocery switched off for the town refuses grocery orders', false, 'accepted');
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('switch: grocery switched off for the town refuses grocery orders', true, SQLERRM); END;
+  UPDATE public.service_configs SET is_enabled=true WHERE town_id=town AND service_id=(SELECT id FROM public.services WHERE slug='grocery');
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+    PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',
+      jsonb_build_array(jsonb_build_object('listing_id', lg, 'qty', 10)),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+    RESET ROLE; PERFORM pg_temp.rec('switch: switching back on allows orders again', true);
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('switch: switching back on allows orders again', false, SQLERRM); END;
+END $$;
+
 SELECT n, CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS result, name, left(detail, 110) AS detail FROM results ORDER BY n;
 
 DO $$
