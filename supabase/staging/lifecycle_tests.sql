@@ -308,6 +308,54 @@ BEGIN
   PERFORM pg_temp.rec('rider: stock consumed when delivered through the rider path', res1 = res0 - 8, format('reserved %s->%s', res0, res1));
 END $$;
 
+-- Restaurant (food) orders: one restaurant per order, never mixed with grocery
+DO $$
+DECLARE
+  town uuid; hub uuid; cust uuid; lf1 uuid; lf2 uuid; lg uuid; wh uuid; r jsonb; oid uuid;
+  lat float8 := 16.5011; lng float8 := 77.5133; legs text; inv_before int; inv_after int; n int; oshop uuid;
+  cc text;
+BEGIN
+  SELECT id INTO town FROM public.towns WHERE slug='makthal';
+  SELECT id INTO hub FROM public.shops WHERE is_hub AND town_id=town;
+  SELECT id INTO wh FROM public.warehouses WHERE town_id=town LIMIT 1;
+  SELECT id INTO cust FROM public.profiles WHERE phone='9000000101';
+  SELECT id INTO lf1 FROM public.listings WHERE title='Test Chicken Biryani';
+  SELECT id INTO lf2 FROM public.listings WHERE title='Test Masala Dosa';
+  SELECT id INTO lg FROM public.listings WHERE shop_id=hub AND title='Tomato' LIMIT 1;
+  cc := json_build_object('sub',cust,'role','authenticated')::text;
+  PERFORM pg_temp.rec('food setup: restaurant dishes exist', lf1 IS NOT NULL AND lf2 IS NOT NULL);
+  SELECT COALESCE(sum(reserved_qty),0) INTO inv_before FROM public.inventory;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+    r := public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'Test address','9000000101',
+      jsonb_build_array(jsonb_build_object('listing_id', lf1, 'qty', 1, 'service_slug', 'food')),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+    RESET ROLE;
+    oid := (r->>'id')::uuid;
+    SELECT string_agg(service_slug||':'||leg_type, ',') INTO legs FROM public.order_fulfillments WHERE order_id=oid;
+    PERFORM pg_temp.rec('food: single-restaurant order is accepted with a restaurant leg', legs = 'food:RESTAURANT_FOOD' AND (r->>'total_paise')::bigint = 27000, legs||' total='||(r->>'total_paise'));
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('food: single-restaurant order is accepted with a restaurant leg', false, SQLERRM); END;
+
+  SELECT COALESCE(sum(reserved_qty),0) INTO inv_after FROM public.inventory;
+  PERFORM pg_temp.rec('food: restaurant order does not touch hub stock', inv_after = inv_before, format('%s -> %s', inv_before, inv_after));
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+    PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',
+      jsonb_build_array(jsonb_build_object('listing_id', lf1, 'qty', 1, 'service_slug', 'food'),
+                        jsonb_build_object('listing_id', lg, 'qty', 10)),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+    RESET ROLE; PERFORM pg_temp.rec('food: grocery plus food in one order is refused', false, 'accepted');
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('food: grocery plus food in one order is refused', true, SQLERRM); END;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+    PERFORM public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'x','9000000101',
+      jsonb_build_array(jsonb_build_object('listing_id', lf1, 'qty', 1, 'service_slug', 'food'),
+                        jsonb_build_object('listing_id', lf2, 'qty', 1, 'service_slug', 'food')),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+    RESET ROLE; PERFORM pg_temp.rec('food: two restaurants in one order is refused', false, 'accepted');
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('food: two restaurants in one order is refused', true, SQLERRM); END;
+END $$;
+
 SELECT n, CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS result, name, left(detail, 110) AS detail FROM results ORDER BY n;
 
 DO $$
