@@ -52,11 +52,14 @@ BEGIN
   WHERE id = p_fulfillment_id
   RETURNING * INTO v_leg;
 
+  -- a prepaid delivery takes no money, so there is nothing to record (the table does not allow a PREPAID method)
+  IF v_method <> 'PREPAID' THEN
   INSERT INTO public.payment_transactions (
     order_id, fulfillment_id, method, amount_paise, status, collected_by, reference_note
   ) VALUES (
     v_leg.order_id, p_fulfillment_id, v_method, v_amount, 'COMPLETED', auth.uid(), p_notes
   );
+  END IF;
 
   UPDATE public.orders
   SET payment_status = 'PAID', updated_at = now()
