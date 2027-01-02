@@ -39,6 +39,7 @@ export function LocationCheckPage() {
   const [phase, setPhase] = useState<Phase>('intro');
   const [pinChecking, setPinChecking] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
+  const [checkedNote, setCheckedNote] = useState<string | null>(null);
 
   const town = activeTown ?? launchedTowns[0] ?? null;
 
@@ -63,6 +64,13 @@ export function LocationCheckPage() {
     if (result?.matched) {
       setPhase('inside');
     } else if (result) {
+      const km = result.distance_km;
+      const time = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      setCheckedNote(
+        km !== null && km !== undefined
+          ? `Checked at ${time}: you are about ${Math.round(km)} km from the hub.`
+          : `Checked at ${time}: your location is outside our area.`,
+      );
       setPhase('outside');
     } else {
       // No fix at all. Never sit on the spinner: the status effect above only fires when the
@@ -123,6 +131,7 @@ export function LocationCheckPage() {
       <LocOutScreen
         townName={town?.name}
         radiusKm={radiusKm}
+        checkedNote={checkedNote}
         onCheckAgain={() => void checkLocation()}
         onNotify={() => setWaitlistOpen(true)}
         onPickPlace={town ? () => setPhase('pick') : undefined}
