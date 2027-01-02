@@ -478,6 +478,90 @@ BEGIN
   PERFORM pg_temp.rec('food: restaurant rejection cancels the customer order', st='CANCELLED', st);
 END $$;
 
+-- Prepaid (manual UPI verified) order and the rider desk function
+DO $$
+DECLARE
+  town uuid; hub uuid; cust uuid; adm uuid; rider_u uuid; partner uuid; l2 uuid; oid uuid; oid3 uuid; fid uuid; run uuid; tot bigint;
+  cc text; ca text; cr text; r jsonb; st text; pay text; lat float8 := 16.5011; lng float8 := 77.5133;
+BEGIN
+  SELECT id INTO town FROM public.towns WHERE slug='makthal';
+  SELECT id INTO hub FROM public.shops WHERE is_hub AND town_id=town;
+  SELECT id INTO cust FROM public.profiles WHERE phone='9000000101';
+  SELECT id INTO adm FROM public.profiles WHERE phone='9000000102';
+  SELECT id INTO rider_u FROM public.profiles WHERE phone='9000000103';
+  SELECT id INTO partner FROM public.delivery_partners WHERE user_id=rider_u;
+  SELECT id INTO l2 FROM public.listings WHERE shop_id=hub AND title='Onion' LIMIT 1;
+  cc := json_build_object('sub',cust,'role','authenticated')::text;
+  ca := json_build_object('sub',adm,'role','authenticated')::text;
+  cr := json_build_object('sub',rider_u,'role','authenticated')::text;
+
+  PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+  r := public.create_order_v5(town,'UPI_QR',lat,lng,20,lat,lng,'Test address','9000000101',
+        jsonb_build_array(jsonb_build_object('listing_id', l2, 'qty', 8)),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+  RESET ROLE;
+  oid := (r->>'id')::uuid; tot := (r->>'total_paise')::bigint;
+  SELECT id INTO fid FROM public.order_fulfillments WHERE order_id=oid;
+
+  -- customer can say "I paid" but cannot mark it PAID
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+    PERFORM public.mark_order_payment_status(oid, 'PENDING_VERIFICATION');
+    RESET ROLE; PERFORM pg_temp.rec('upi: customer can flag payment as pending verification', true);
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('upi: customer can flag payment as pending verification', false, SQLERRM); END;
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+    PERFORM public.mark_order_payment_status(oid, 'PAID');
+    RESET ROLE; PERFORM pg_temp.rec('security: customer cannot mark a UPI order PAID', false, 'allowed');
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('security: customer cannot mark a UPI order PAID', true, SQLERRM); END;
+
+  -- admin verifies the UPI payment, confirms the order and hands it to the rider
+  PERFORM set_config('request.jwt.claims', ca, true); SET LOCAL ROLE authenticated;
+  PERFORM public.mark_order_payment_status(oid, 'PAID');
+  PERFORM public.transition_order_status(oid, 'CONFIRMED', 'ok');
+  run := public.admin_assign_rider(oid, partner);
+  RESET ROLE;
+  SELECT payment_status::text INTO pay FROM public.orders WHERE id=oid;
+  PERFORM pg_temp.rec('upi: admin marks verified payment PAID', pay='PAID', pay);
+
+  PERFORM set_config('request.jwt.claims', cr, true); SET LOCAL ROLE authenticated;
+  PERFORM public.rider_picked_up(run);
+  RESET ROLE;
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cr, true); SET LOCAL ROLE authenticated;
+    PERFORM public.rider_confirm_payment(oid, 'UPI_DOOR', 0, NULL);
+    RESET ROLE;
+    SELECT status::text INTO st FROM public.orders WHERE id=oid;
+    PERFORM pg_temp.rec('upi: rider delivers an already paid order without collecting money', st='DELIVERED'
+      AND NOT EXISTS (SELECT 1 FROM public.payment_transactions WHERE order_id=oid AND amount_paise>0), st);
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('upi: rider delivers an already paid order without collecting money', false, SQLERRM); END;
+
+  -- COD through the rider desk function: wrong amount refused, exact amount accepted
+  PERFORM set_config('request.jwt.claims', cc, true); SET LOCAL ROLE authenticated;
+  r := public.create_order_v5(town,'COD',lat,lng,20,lat,lng,'Test address','9000000101',
+        jsonb_build_array(jsonb_build_object('listing_id', l2, 'qty', 8)),NULL,NULL,NULL,NULL,NULL,NULL,gen_random_uuid());
+  RESET ROLE;
+  oid3 := (r->>'id')::uuid; tot := (r->>'total_paise')::bigint;
+  PERFORM set_config('request.jwt.claims', ca, true); SET LOCAL ROLE authenticated;
+  PERFORM public.transition_order_status(oid3, 'CONFIRMED', 'ok');
+  run := public.admin_assign_rider(oid3, partner);
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claims', cr, true); SET LOCAL ROLE authenticated;
+  PERFORM public.rider_picked_up(run);
+  RESET ROLE;
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cr, true); SET LOCAL ROLE authenticated;
+    PERFORM public.rider_confirm_payment(oid3, 'COD_CASH', 100, NULL);
+    RESET ROLE; PERFORM pg_temp.rec('rider desk: wrong cash amount is refused', false, 'accepted');
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('rider desk: wrong cash amount is refused', true, SQLERRM); END;
+  BEGIN
+    PERFORM set_config('request.jwt.claims', cr, true); SET LOCAL ROLE authenticated;
+    PERFORM public.rider_confirm_payment(oid3, 'COD_CASH', tot, NULL);
+    RESET ROLE;
+    SELECT status::text, payment_status::text INTO st, pay FROM public.orders WHERE id=oid3;
+    PERFORM pg_temp.rec('rider desk: exact cash amount delivers the order and marks it PAID', st='DELIVERED' AND pay='PAID', st||' / '||pay);
+  EXCEPTION WHEN assert_failure OR others THEN RESET ROLE; PERFORM pg_temp.rec('rider desk: exact cash amount delivers the order and marks it PAID', false, SQLERRM); END;
+END $$;
+
 SELECT n, CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS result, name, left(detail, 110) AS detail FROM results ORDER BY n;
 
 DO $$
