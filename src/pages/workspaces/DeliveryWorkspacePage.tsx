@@ -506,12 +506,16 @@ export function DeliveryWorkspacePage() {
                               .eq('is_active', true);
 
                             for (const leg of (runLegs ?? []) as Array<{ fulfillment_id: string }>) {
-                              await client.rpc('confirm_delivery_collection', {
+                              const { error: collectErr } = await client.rpc('confirm_delivery_collection', {
                                 p_fulfillment_id: leg.fulfillment_id,
                                 p_collected_method: collectionMethod,
                                 p_collected_paise: amountPaise,
                                 p_notes: collectionNotes || null,
                               });
+                              if (collectErr) {
+                                setFeedback(collectErr.message);
+                                return;
+                              }
                             }
                             const { error: completeErr } = await client.rpc('complete_delivery_run_atomic', {
                               p_run_id: run.id,

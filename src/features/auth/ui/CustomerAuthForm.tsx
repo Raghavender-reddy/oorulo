@@ -9,9 +9,6 @@ const inputClass =
   'w-full rounded-xl border border-line bg-white px-3.5 py-3 text-sm text-ink focus:border-brand focus:outline-none';
 
 function describeProblem(message: string): string {
-  if (message.includes('USER_EXISTS')) {
-    return 'This number already has an account. Please sign in instead.';
-  }
   if (message.includes('Invalid login credentials')) {
     return 'Wrong phone, email or password. Please try again.';
   }
@@ -63,7 +60,7 @@ export function CustomerAuthForm({ initialMode = 'signin' }: { readonly initialM
     setError(null);
     setNotice(null);
     const id = identifier.trim();
-    if (!isEmail && id.replace(/\D/g, '').length < 10) {
+    if (mode === 'signin' && !isEmail && id.replace(/\D/g, '').length < 10) {
       setError('Enter a 10 digit phone number or an email address.');
       return;
     }
@@ -75,34 +72,24 @@ export function CustomerAuthForm({ initialMode = 'signin' }: { readonly initialM
         return;
       }
 
-      if (isEmail) {
-        const res = await signUpWithPassword({
-          email: id,
-          password,
-          fullName: name.trim() || 'Mana Oori Member',
-          phone: '',
-          accountType: 'BUYER',
-        });
-        if (res.error) {
-          setError(describeProblem(res.error));
-        } else if (res.needsConfirmation) {
-          setNotice(`We sent a confirmation link to ${id}. Open it, then sign in.`);
-          setMode('signin');
-        }
+      if (!isEmail) {
+        setError('To create an account, use Google sign-in or enter your email address.');
         return;
       }
-
-      const { error: rpcError } = await getSupabaseClient().rpc('signup_phone_customer', {
-        p_phone: id,
-        p_name: name.trim(),
-        p_password: password,
+      const res = await signUpWithPassword({
+        email: id,
+        password,
+        fullName: name.trim() || 'Mana Oori Member',
+        phone: '',
+        accountType: 'BUYER',
       });
-      if (rpcError) {
-        setError(describeProblem(rpcError.message));
-        return;
+      if (res.error) {
+        setError(describeProblem(res.error));
+      } else if (res.needsConfirmation) {
+        setNotice(`We sent a confirmation link to ${id}. Open it, then sign in.`);
+        setMode('signin');
       }
-      const err = await signInWithPassword(staffLoginId(id), password);
-      if (err) setError(describeProblem(err));
+      return;
     } finally {
       setBusy(false);
     }
@@ -143,7 +130,7 @@ export function CustomerAuthForm({ initialMode = 'signin' }: { readonly initialM
             setError(null);
             setNotice(null);
           }}
-          placeholder="Phone number or email"
+          placeholder={mode === 'signup' ? 'Email address' : 'Phone number or email'}
           autoComplete="username"
           inputMode="email"
           className={inputClass}

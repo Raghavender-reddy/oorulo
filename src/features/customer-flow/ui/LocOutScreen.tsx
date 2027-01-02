@@ -2,6 +2,8 @@ export interface LocOutScreenProps {
   readonly townName?: string | null;
   /** Delivery radius reported by the server; defaults to the 5 km pilot value. */
   readonly radiusKm?: number | null;
+  /** Result of the latest check, so a retry visibly does something. */
+  readonly checkedNote?: string | null;
   readonly onCheckAgain: () => void;
   readonly onNotify: () => void;
   /** Order for someone in the town: choose their place on the map instead of GPS. */
@@ -17,6 +19,7 @@ export interface LocOutScreenProps {
 export function LocOutScreen({
   townName,
   radiusKm,
+  checkedNote,
   onCheckAgain,
   onNotify,
   onPickPlace,
@@ -76,6 +79,11 @@ export function LocOutScreen({
         <p className="m-0 text-[14px] leading-[normal] text-muted">
           We deliver only within {radiusLabel} of the {hubName} hub.
         </p>
+        {checkedNote ? (
+          <p role="status" className="m-0 text-[13px] leading-[normal] font-bold text-brand">
+            {checkedNote}
+          </p>
+        ) : null}
       </div>
 
       <div className="flex flex-none flex-col gap-2 bg-white px-4 pt-2.5 pb-3.5 shadow-[0_-6px_18px_rgba(6,40,43,0.07)]">

@@ -1,0 +1,92 @@
+name: Staging DB rebuild
+
+# Rebuilds the STAGING Supabase database from supabase/migrations to prove a fresh install works.
+# Never touches production: the connection string must belong to the staging project.
+on:
+  push:
+    branches: [release/production-readiness]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/staging/**'
+      - 'supabase/scripts/**'
+      - '.github/workflows/staging-db.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    env:
+      STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+      STAGING_REF: lhckcisycswgharubgvi
+      PROD_REF: gckhnwecjsjkauynplll
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the secret points at staging
+        run: |
+          if [ -z "$STAGING_DB_URL" ]; then
+            echo "::warning::STAGING_DB_URL secret is not set. Skipping."
+            echo "skip=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          # Shape check only. Nothing from the value is ever printed (the repo is public, so logs are public).
+          case "$STAGING_DB_URL" in
+            postgresql://*|postgres://*) echo "Value looks like a connection string." ;;
+            *) echo "::error::STAGING_DB_URL is not a full postgresql:// connection string (paste the whole Session pooler URI)."; exit 1 ;;
+          esac
+          case "$STAGING_DB_URL" in
+            *"$PROD_REF"*) echo "::error::STAGING_DB_URL points at production. Refusing."; exit 1 ;;
+            *"$STAGING_REF"*) echo "Staging project confirmed." ;;
+            *) echo "::error::STAGING_DB_URL does not contain the staging project ref."; exit 1 ;;
+          esac
+
+      - name: Reset the public schema
+        if: env.skip != '1'
+        run: |
+          psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DROP SCHEMA IF EXISTS public CASCADE;
+          CREATE SCHEMA public;
+          GRANT USAGE ON SCHEMA public TO postgres, anon, authenticated, service_role;
+          GRANT ALL ON SCHEMA public TO postgres, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO postgres, anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO postgres, anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres, anon, authenticated, service_role;
+          SQL
+
+      - name: Apply migrations in filename order
+        if: env.skip != '1'
+        run: |
+          set -o pipefail
+          fail=0
+          for f in $(ls supabase/migrations/*.sql | sort); do
+            echo "=== $f"
+            if ! psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 -q -f "$f" 2>&1 | tail -n 15; then
+              echo "::error file=$f::migration failed"
+              fail=1
+              break
+            fi
+          done
+          exit $fail
+
+      - name: Seed starter data (staging only)
+        if: env.skip != '1'
+        run: |
+          set -o pipefail
+          for f in supabase/scripts/seed_grocery_catalogue.sql supabase/scripts/link_listings_to_inventory.sql supabase/staging/fixtures.sql; do
+            echo "=== $f"
+            psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 -q -f "$f" 2>&1 | tail -n 10
+          done
+
+      - name: Order lifecycle and permission tests
+        if: env.skip != '1'
+        run: |
+          set -o pipefail
+          psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/staging/lifecycle_tests.sql 2>&1 | tail -n 60
+
+      - name: Summary of what exists
+        if: env.skip != '1' && always()
+        run: |
+          psql "$STAGING_DB_URL" -At -c "select 'tables', count(*) from information_schema.tables where table_schema='public' union all select 'functions', count(*) from pg_proc where pronamespace='public'::regnamespace union all select 'policies', count(*) from pg_policies where schemaname='public'"
