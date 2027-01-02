@@ -42,6 +42,11 @@ export function LocationCheckPage() {
   const [checkedNote, setCheckedNote] = useState<string | null>(null);
 
   const town = activeTown ?? launchedTowns[0] ?? null;
+  const setupNote = !supabaseConfigured
+    ? 'This build is not connected to the server (missing configuration).'
+    : town === null
+      ? 'Could not load the town list. Check your internet connection and try again.'
+      : null;
 
   useEffect(() => {
     if (phase !== 'locating') {
@@ -131,7 +136,7 @@ export function LocationCheckPage() {
       <LocOutScreen
         townName={town?.name}
         radiusKm={radiusKm}
-        checkedNote={checkedNote}
+        checkedNote={setupNote ?? checkedNote}
         onCheckAgain={() => void checkLocation()}
         onNotify={() => setWaitlistOpen(true)}
         onPickPlace={town ? () => setPhase('pick') : undefined}
