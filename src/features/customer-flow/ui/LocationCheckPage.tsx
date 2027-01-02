@@ -64,6 +64,17 @@ export function LocationCheckPage() {
       setPhase('inside');
     } else if (result) {
       setPhase('outside');
+    } else {
+      // No fix at all. Never sit on the spinner: the status effect above only fires when the
+      // status changes, so on a second attempt it would stay silent and leave a blank wait.
+      let denied = false;
+      try {
+        const permission = await navigator.permissions?.query({ name: 'geolocation' as PermissionName });
+        denied = permission?.state === 'denied';
+      } catch {
+        denied = false;
+      }
+      setPhase(denied ? 'denied' : 'gps_off');
     }
   };
 
@@ -114,7 +125,7 @@ export function LocationCheckPage() {
         radiusKm={radiusKm}
         onCheckAgain={() => void checkLocation()}
         onNotify={() => setWaitlistOpen(true)}
-        onPickPlace={() => setPhase('pick')}
+        onPickPlace={town ? () => setPhase('pick') : undefined}
         onBrowse={startShopping}
       />
     );
@@ -165,5 +176,15 @@ export function LocationCheckPage() {
     );
   }
 
-  return null;
+  // Anything else (for example the map picker before the town list has loaded): never show a blank page.
+  return (
+    <LocOutScreen
+      townName={town?.name}
+      radiusKm={radiusKm}
+      onCheckAgain={() => void checkLocation()}
+      onNotify={() => setWaitlistOpen(true)}
+      onPickPlace={town ? () => setPhase('pick') : undefined}
+      onBrowse={startShopping}
+    />
+  );
 }
